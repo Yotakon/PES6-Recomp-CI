@@ -17,6 +17,18 @@ juego en el repositorio.
 - Prologos `addiu sp,sp,-N` en `.text`: **3.930** (cota inferior de funciones;
   el análisis real de `jal`/tablas subirá la cifra).
 
+## Funciones (fase 1)
+
+`tools/funciones.py` descubre **6.369 funciones** y cubre **1.221.264 B de
+1.657.356 (73,7%)** de `.text`, en 3,7 s. Origen de las semillas: `jal` 4.038,
+punteros en datos 2.167, `lui`+`addiu` 163, entry 1. El 26,3% restante son
+tablas de salto, literales y código alcanzado solo por registro; se resolverá
+al modelar los `jr` con tabla.
+
+El entry `0x089943DC` empieza con `addiu sp,sp,-0x10` (`27BDFFF0`) y el
+cargador C++ (`src/loader`, `loader_test`) deja la imagen en el mapa real:
+`.text` en `0x08804000`, segmento `filesz 1.908.848`, `memsz 21.004.288`.
+
 ## Overlays (direcciones de carga que declara el propio ELF)
 
 Se cargan desde `0_text.afs` y se reubican en estos rangos:

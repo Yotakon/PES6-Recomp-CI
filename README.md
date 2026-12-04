@@ -11,9 +11,9 @@ overlays y los `0_text.afs`/`0_sound.afs` se leen de tu propia copia y quedan en
 
 ## Estado
 
-Fase 0: análisis del binario. `EBOOT.BIN` descifrado y verificado; secciones,
-overlays con su dirección de carga e imports (28 módulos / 229 NID) extraídos con
-`tools/elf_info.py`.
+Fase 1: binario cargado y mapeado. `EBOOT.BIN` descifrado, `.text` (1,66 MB) con
+**6.369 funciones** descubiertas (73,7% de los bytes) y cargador C++ que monta la
+imagen en sus direcciones reales. Imports: 28 módulos / 229 NID.
 
 ## Herramientas
 
@@ -26,6 +26,14 @@ tools/elf_info.py assets/pes6_eboot.elf
 tools/elf_info.py assets/pes6_eboot.elf --imports
 tools/elf_info.py assets/pes6_eboot.elf --overlays
 tools/elf_info.py assets/pes6_eboot.elf --json
+
+# Mapa de funciones
+tools/funciones.py assets/pes6_eboot.elf -o build/pes6/functions.json
+tools/funciones.py assets/pes6_eboot.elf --stats
+
+# Cargador
+cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release && cmake --build build/host -j2
+build/host/loader_test assets/pes6_eboot.elf
 ```
 
 ## Plan
