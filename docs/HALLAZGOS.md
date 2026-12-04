@@ -112,12 +112,37 @@ CPU es lo que reiniciaba OpenCode. La generacion por lotes tarda 9,4 s en total
 
 ## Filtrado del corpus (fase 2)
 
-`psp_analyze` propone 5.738 funciones, pero **1.267 están fuera de `.text`**
+`psp_analyze` propone 5.738 funciones, pero **1.317 están fuera de `.text`**
 (hasta `0x089D6068`): son punteros de datos materializados que el analizador
-marca como código. De las 4.471 que caen dentro de `.text`, solo una usa
-instrucciones no soportadas (VFPU pendiente).
+marca como código. `.text` termina en **`0x08998A0C`** (no en `0x08998B9C`; los
+primeros 50 stubs de import son `jr $ra` de 8 B y no son funciones). De las
+4.421 que caen dentro, solo una usa instrucciones no soportadas (VFPU pendiente
+en `sub_08990150`).
 
-`tools/filtrar_funciones.py` deja **4.470 funciones** listas para AOT. Sin ese
-filtro, un "función" de datos en `0x089A5A44` genera un `switch` de 375 bloques
+`tools/filtrar_funciones.py` deja **4.420 funciones** listas para AOT. Sin ese
+filtro, una "función" de datos en `0x089A5A44` genera un `switch` de 375 bloques
 que rompe el lowers (usa `local_pc` en la variante sin `local_pc` declarado).
-Con el filtro, el corpus son 15 lotes de 300 (34 MB de C++), 6,8 s de generación.
+Con el filtro, el corpus son 15 lotes de 300 (40 MB de C++), 6,8 s de generación.
+
+## Cadena AOT: dos fallos corregidos (2026-12-04)
+
+La primera compilación real del corpus descubrió dos fallos que impedían
+enlazar y que truncaban el código:
+
+1. **Instrucciones leídas como bytes.** `psp_recomp` en modo manual espera
+   `nombre,address,size(hex)`, pero el CSV de `psp_analyze` trae
+   `instructions`. Pasar `"60"` se interpretaba como `0x60` B (24 instrucciones)
+   en vez de 240 B. Antes del arreglo: 4.219 de 4.470 funciones truncadas y
+   139.807 de 261.845 instrucciones generadas (53,4 %). Arreglo:
+   `tools/preparar_csv_aot.py` convierte `instructions * 4` a `size` y
+   `generar_aot.sh` lo usa siempre.
+2. **Registro duplicado.** Cada unidad de `psp_recomp` define su propio
+   `register_generated_functions` y copia los 229 wrappers de imports. Con 15
+   unidades y el `generated_registry.cpp` propio, el enlace falla con
+   `duplicate symbol: psprecomp::register_generated_functions(...)`. Arreglo:
+   `tools/limpiar_unidad_aot.py` elimina esos bloques de cada `part_NNNN.cpp`.
+
+Tras los arreglos el corpus tiene **4.420 funciones, 261.795 instrucciones y
+1.047.180 B** (63,2 % de `.text`). Quedan **1.109 prólogos en huecos** (funciones
+alcanzadas por tabla de salto) y **435 destinos de `jal` en overlays**; el
+detalle y el plan están en [ESTADO.md](ESTADO.md).

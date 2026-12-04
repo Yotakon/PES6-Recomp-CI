@@ -11,9 +11,13 @@ overlays y los `0_text.afs`/`0_sound.afs` se leen de tu propia copia y quedan en
 
 ## Estado
 
-Fase 1: binario cargado y mapeado. `EBOOT.BIN` descifrado, `.text` (1,66 MB) con
-**6.369 funciones** descubiertas (73,7% de los bytes) y cargador C++ que monta la
-imagen en sus direcciones reales. Imports: 28 módulos / 229 NID.
+Fase 0-1 completas: `EBOOT.BIN` descifrado, `.text` (1.657.356 B) mapeado en sus
+direcciones reales, **6.369 funciones** heurísticas y cargador C++ funcional.
+Fase 2 en curso: **4.420 funciones** AOT (261.795 instrucciones, 63,2 % de
+`.text`), 15 lotes y 40 MB de C++; el binario enlaza y ejecuta el entry hasta la
+primera import (`sceKernelSetCompiledSdkVersion`). Faltan tablas de salto, los 37
+overlays y la capa de plataforma (229 imports, GE, audio, vídeo). Estado medido y
+plan en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Herramientas
 
@@ -30,6 +34,10 @@ tools/elf_info.py assets/pes6_eboot.elf --json
 # Mapa de funciones
 tools/funciones.py assets/pes6_eboot.elf -o build/pes6/functions.json
 tools/funciones.py assets/pes6_eboot.elf --stats
+
+# Corpus AOT: psp_analyze da instrucciones, psp_recomp espera bytes
+tools/preparar_csv_aot.py profiles/pes6/analysis/pes6_functions_aot.csv build/funciones_size.csv
+tools/limpiar_unidad_aot.py profiles/pes6/generated/part_0000.cpp --check
 
 # Cargador
 cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release && cmake --build build/host -j2

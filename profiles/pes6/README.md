@@ -10,9 +10,10 @@ juego ni código ya recompilado de terceros.
 | --- | --- |
 | `config/pes6_ules00476.toml` | Identidad del título, base de carga y politica |
 | `analysis/pes6_functions.csv` | 5.738 funciones descubiertas por `psp_analyze` |
+| `analysis/pes6_functions_aot.csv` | 4.420 funciones dentro de `.text` y soportadas |
 | `analysis/pes6_imports.csv` | 229 NID con nombre y dirección de stub |
 | `host/main.cpp` | Bootstrap: carga el ELF, registra el AOT y puede ejecutar |
-| `scripts/generar_aot.sh` | Generación por lotes (pico de CPU bajo) |
+| `scripts/generar_aot.sh` | Generación por lotes (convierte `instructions` a `size` y limpia el registro) |
 | `generated/` | Corpus AOT (derivado del juego, **ignorado por git**) |
 
 ## Cadena
@@ -26,12 +27,16 @@ ninja -C build/psprecomp psp_analyze psp_recomp
 mkdir -p build/pes6/analysis
 build/psprecomp/psp_analyze assets/pes6_EBOOT.ELF build/pes6/analysis/report.json
 
-# 3. AOT por lotes de 300 (unos 9 s los 20 lotes)
+# 2b. filtro (.text real: 0x08804000-0x08998A0C)
+python3 tools/filtrar_funciones.py profiles/pes6/analysis/pes6_functions.csv \
+        profiles/pes6/analysis/pes6_functions_aot.csv 0x08804000 0x08998A0C
+
+# 3. AOT por lotes de 300 (convierte el CSV y quita el registro duplicado)
 profiles/pes6/scripts/generar_aot.sh
 
-# 4. binario (en el movil, -O0: ~28 s por lote)
+# 4. binario (en el movil, -O0)
 cmake -S . -B build/all -G Ninja -DCMAKE_BUILD_TYPE=Release
-ninja -C build/all -j1 pes6_native
+ninja -C build/all -j2 pes6_native
 
 # 5. info
 build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
@@ -39,3 +44,6 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
 
 `-O1` tarda 6m36 por lote en el teléfono y dispara el consumo; se deja `-O0`
 para el bring-up y se subirá la optimización en CI o en un PC.
+
+El estado real (fallos corregidos, cobertura, overlays y plan) está en
+[`docs/ESTADO.md`](../../docs/ESTADO.md).
