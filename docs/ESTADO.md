@@ -138,6 +138,10 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
   `dlheaparea.ovl`); varios comparten direccion y nunca coexisten.
 - No se han extraido del `0_text.afs` ni analizado: no hay mapa de funciones,
   ni AOT, ni dispatcher por modulo.
+- El `psp_0_text.afs` local (673.185.792 B) no empieza por `AFS\0` ni contiene
+  `~PSP`/ELF; el contenedor no esta identificado (tabla de registros de 16 B al
+  principio). Antes de extraer overlays hay que resolver ese formato o partir
+  de la ISO.
 - El loader actual solo monta segmentos del ELF; el runtime no sabe cargar un
   PRX de overlay ni reubicarlo.
 - Hace falta un dispatch `(overlay_id, direccion)` porque la direccion sola es
