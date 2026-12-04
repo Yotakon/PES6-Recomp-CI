@@ -18,7 +18,9 @@ SALIDA=$2
 TMP=${TMPDIR:-$PREFIX/tmp}/pes6recomp-pspdecrypt
 if [ ! -x "$TMP/pspdecrypt" ]; then
     mkdir -p "$TMP"
-    git clone --depth 1 https://github.com/John-K/pspdecrypt.git "$TMP/src"
+    if [ ! -d "$TMP/src/.git" ]; then
+        git clone --depth 1 https://github.com/John-K/pspdecrypt.git "$TMP/src"
+    fi
     ( cd "$TMP/src" && make -j2 >/dev/null )
     cp "$TMP/src/pspdecrypt" "$TMP/pspdecrypt"
 fi
