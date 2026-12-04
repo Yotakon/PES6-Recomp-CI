@@ -1,8 +1,10 @@
 # Arquitectura
 
-Todo el código es propio. No se reutiliza ningún recompilador ni runtime de
-terceros; solo se usan herramientas de análisis (python, capstone opcional) y
-pspdecrypt para el descifrado inicial.
+Base: **PSPRecomp** (MIT), fijado en `third_party/PSPRecomp` al commit
+`f6e7d415`. De ahí salen el decodificador Allegrex, el emisor C++, el runtime
+(memoria, hilos, HLE) y `psp_analyze`/`psp_recomp`. Todo lo específico del
+juego es propio: `profiles/pes6` (config, análisis, bootstrap y host Android). No
+se reutiliza ningún perfil de otro título ni código ya recompilado de terceros.
 
 ## Módulos y orden de implementación
 

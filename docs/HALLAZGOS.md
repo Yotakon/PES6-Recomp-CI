@@ -81,3 +81,31 @@ Lista completa de NID: `tools/elf_info.py <elf> --imports`.
   vídeo y audio ATRAC3+ que reimplementar.
 - `sceNetAdhoc*` y `sceWlanDrv` (26 NID) son solo para el modo Wireless: se
   pueden dejar como stubs en la primera fase.
+
+## Analisis con PSPRecomp (fase 2)
+
+`psp_analyze` (framework f6e7d415) sobre el mismo ELF:
+
+- `entry_relative` y `entry_runtime` coinciden: `0x089943DC` (el binario ya esta
+  reubicado; `load_base 0x08804000`).
+- Relocalizaciones aplicadas: **0** (`total 0`, sin secciones `.rel`).
+- Segmentos: el primero `filesz 1.908.848`, `memsz 21.004.288`; los 37 huecos de
+  overlays aparecen como segmentos de `memsz` reservado.
+- Funciones analizadas: **5.738** (frente a las 6.369 heuristicas de
+  `tools/funciones.py`; la diferencia son destinos alcanzados solo por registro
+  que el analizador del framework descarta hasta resolver el `jr`).
+- Sitios de llamada indirecta: **435**.
+- Imports: **229**, con nombre resuelto por su `NidRegistry` (los 28 modulos).
+
+## Coste de compilacion del corpus
+
+20 lotes de 300 funciones, 61 MB de C++:
+
+| Optimizacion | Tiempo por lote (300 fn) | Total 20 lotes |
+| --- | --- | --- |
+| `-O0` | 28 s | ~10 min |
+| `-O1` | 6 min 36 s | ~2 h 15 min |
+
+En el telefono se usa `-O0`, `-j1`, `nice -n 19` y `taskset -c 0-3`; el pico de
+CPU es lo que reiniciaba OpenCode. La generacion por lotes tarda 9,4 s en total
+(0,06 s por lote de 200-300 funciones en modo manual).
