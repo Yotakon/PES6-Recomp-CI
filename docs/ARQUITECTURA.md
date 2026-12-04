@@ -1,0 +1,48 @@
+# Arquitectura
+
+Todo el código es propio. No se reutiliza ningún recompilador ni runtime de
+terceros; solo se usan herramientas de análisis (python, capstone opcional) y
+pspdecrypt para el descifrado inicial.
+
+## Módulos y orden de implementación
+
+| Fase | Módulo | Contenido | Criterio de salida |
+| --- | --- | --- | --- |
+| 0 | `tools/` | Descifrado, ELF, overlays, imports | Hecho (`elf_info.py`) |
+| 1 | `src/loader` | Imagen de memoria 32 MB, carga del ELF y de overlays desde AFS, reloc por sección | El ELF se carga en las direcciones reales y `main` arranca |
+| 2 | `src/cpu` | Decodificador Allegrex (MIPS32r2 + MMI) y VFPU; emisor C++ por función; tablas de salto | 3.930+ funciones generadas y compilando |
+| 3 | `src/runtime` | Hilos, semáforos, alarmas, DMA, `sceIo`, `sceCtrl`, `sceDisplay`, timers | Bucle de `ThreadManForUser` funcionando |
+| 4 | `src/ge` | Comandos GE (display lists) → Vulkan/GLES; texturas, blending, vertex formats | Menú 2D |
+| 5 | `src/audio` | `sceSasCore`, `sceAudio`, ATRAC3+ (`sceAtrac3plus`), XA/RIFF | Música y efectos |
+| 6 | `src/video` | `sceMpeg` (PSMF/MPEG-2 + audio ATRAC3+) | Cinemáticas |
+| 7 | `src/host` | SDL3: ventana, mandos, touch, guardado | APK de debug |
+
+## Decisiones
+
+- **Direcciones reales**: el guest se ejecuta en su mapa original
+  (`0x08804000` y siguientes). Así los punteros del juego y los overlays son
+  válidos sin traducción, y cualquier dump de PPSSPP sirve como oráculo.
+- **AOT puro**: el decodificador emite C++ con una función por dirección; nunca
+  hay intérprete en el binario final. Para depurar se puede añadir un
+  intérprete de referencia solo en herramientas, no en el APK.
+- **HLE por NID**: cada import se resuelve por `(módulo, NID)`, con la tabla
+  generada desde `.lib.stub` en tiempo de build.
+- **GE como backend**: el juego no escribe registros de GPU directamente: manda
+  display lists. Se procesan en un hilo de render y se traducen a Vulkan.
+- **Overlays bajo demanda**: cargar desde `0_text.afs` por id y despachar por
+  nombre; las direcciones compartidas impiden usar la dirección como clave.
+
+## Rendimiento y legalidad
+
+- El APK no incluye datos: se pide la ISO `ULES00476` al arrancar y se leen
+  `0_text.afs`/`0_sound.afs` de la copia del usuario.
+- El código C++ generado desde el ELF es derivado del juego: no se publica.
+  El repositorio solo lleva herramientas, perfil y host.
+
+## Riesgos
+
+- VFPU y GE concentran la dificultad; sin ellos no hay ni menú.
+- `sceMpeg` está implementado en el código del juego con sus propios buffers;
+  cualquier desviación de tamaños rompe la decodificación.
+- Los overlays comparten direcciones: el análisis debe ser por imagen, no por
+  mapa global.

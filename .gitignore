@@ -1,0 +1,7 @@
+assets/
+build/
+*.ELF
+*.elf
+*.iso
+*.cso
+__pycache__/
