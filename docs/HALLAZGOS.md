@@ -109,3 +109,15 @@ Lista completa de NID: `tools/elf_info.py <elf> --imports`.
 En el telefono se usa `-O0`, `-j1`, `nice -n 19` y `taskset -c 0-3`; el pico de
 CPU es lo que reiniciaba OpenCode. La generacion por lotes tarda 9,4 s en total
 (0,06 s por lote de 200-300 funciones en modo manual).
+
+## Filtrado del corpus (fase 2)
+
+`psp_analyze` propone 5.738 funciones, pero **1.267 están fuera de `.text`**
+(hasta `0x089D6068`): son punteros de datos materializados que el analizador
+marca como código. De las 4.471 que caen dentro de `.text`, solo una usa
+instrucciones no soportadas (VFPU pendiente).
+
+`tools/filtrar_funciones.py` deja **4.470 funciones** listas para AOT. Sin ese
+filtro, un "función" de datos en `0x089A5A44` genera un `switch` de 375 bloques
+que rompe el lowers (usa `local_pc` en la variante sin `local_pc` declarado).
+Con el filtro, el corpus son 15 lotes de 300 (34 MB de C++), 6,8 s de generación.

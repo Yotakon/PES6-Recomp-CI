@@ -24,6 +24,7 @@ OUT=profiles/pes6/generated
 TMP=${TMPDIR:-$PREFIX/tmp}/pes6recomp-lotes
 mkdir -p "$OUT" "$TMP"
 rm -f "$OUT"/part_*.cpp "$OUT/generated_units.hpp" "$OUT/generated_registry.cpp"
+rm -f "$TMP"/f_* "$TMP/chunk.csv"
 head -1 "$CSV" > "$TMP/head.csv"
 tail -n +2 "$CSV" | split -l "$LOTE" -d -a 4 - "$TMP/f_"
 
