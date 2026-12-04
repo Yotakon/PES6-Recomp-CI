@@ -1,0 +1,31 @@
+set(PES6_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+set(PES6_GENERATED_DIR "${PES6_PROFILE_DIR}/generated")
+
+if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
+    message(WARNING
+        "perfil pes6 sin corpus generado: ejecuta scripts/generar.sh; se construye "
+        "solo el bootstrap para comprobar la cadena de compilacion")
+    add_executable(pes6_native "${PES6_PROFILE_DIR}/host/main.cpp")
+    target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host")
+    target_link_libraries(pes6_native PRIVATE psprecomp_core)
+    return()
+endif()
+
+file(GLOB PES6_AOT CONFIGURE_DEPENDS "${PES6_GENERATED_DIR}/*.cpp")
+
+add_executable(pes6_native
+    "${PES6_PROFILE_DIR}/host/main.cpp"
+    ${PES6_AOT})
+
+target_include_directories(pes6_native PRIVATE
+    "${PES6_GENERATED_DIR}"
+    "${PES6_PROFILE_DIR}/host")
+
+target_link_libraries(pes6_native PRIVATE psprecomp_core ${CMAKE_DL_LIBS})
+
+set(PES6_AOT_OPT "-O0" CACHE STRING
+    "Optimizacion del corpus AOT (-O0 compila 14x mas rapido en el movil)")
+if(NOT MSVC)
+    set_source_files_properties(${PES6_AOT} PROPERTIES COMPILE_OPTIONS
+        "${PES6_AOT_OPT};-g0")
+endif()

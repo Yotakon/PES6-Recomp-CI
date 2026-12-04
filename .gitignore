@@ -5,3 +5,5 @@ build/
 *.iso
 *.cso
 __pycache__/
+profiles/pes6/generated/
+profiles/pes6/progress/
