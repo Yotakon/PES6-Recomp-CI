@@ -18,6 +18,7 @@ void register_generated_functions(Runtime &runtime);
 void register_pes6_hle(Runtime &runtime);
 void register_pes6_resume(Runtime &runtime);
 void pes6_install_core_hle(Runtime &runtime);
+void pes6_install_audio_hle(Runtime &runtime);
 void pes6_install_ge(Runtime &runtime);
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen,
@@ -117,6 +118,7 @@ int main(int argc, char **argv) {
         psprecomp::register_pes6_hle(runtime);
         psprecomp::register_pes6_resume(runtime);
         psprecomp::pes6_install_core_hle(runtime);
+        psprecomp::pes6_install_audio_hle(runtime);
         psprecomp::pes6_install_ge(runtime);
         psprecomp::pes6_register_leaf_returns(runtime);
 
