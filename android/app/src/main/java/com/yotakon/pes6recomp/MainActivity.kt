@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pickElf: MaterialButton
     private lateinit var generate: MaterialButton
     private lateinit var upload: MaterialButton
+    private lateinit var saveZip: MaterialButton
     private lateinit var unitGroup: MaterialButtonToggleGroup
     private lateinit var openRelease: MaterialSwitch
     private lateinit var repoField: EditText
@@ -77,6 +78,7 @@ class MainActivity : AppCompatActivity() {
         pickElf = findViewById(R.id.pickElf)
         generate = findViewById(R.id.generate)
         upload = findViewById(R.id.upload)
+        saveZip = findViewById(R.id.saveZip)
         unitGroup = findViewById(R.id.unitGroup)
         openRelease = findViewById(R.id.openRelease)
         repoField = findViewById(R.id.repo)
@@ -176,6 +178,7 @@ class MainActivity : AppCompatActivity() {
         pickElf.setOnClickListener { chooseElf() }
         generate.setOnClickListener { generateCorpus() }
         upload.setOnClickListener { uploadCorpus() }
+        saveZip.setOnClickListener { guardarZip() }
     }
 
     private fun updateThemeIcon(night: Boolean) {
@@ -331,7 +334,42 @@ class MainActivity : AppCompatActivity() {
             val size = CorpusZip.directorySize(generatedDir) / 1024 / 1024
             message("Corpus: $files ficheros, $size MB, $seconds s")
             generated = files > 0
-            runOnUiThread { upload.isEnabled = generated }
+            runOnUiThread {
+                upload.isEnabled = generated
+                saveZip.isEnabled = generated
+            }
+        }
+    }
+
+    private fun guardarZip() {
+        if (!generated) {
+            message("genera el corpus primero")
+            return
+        }
+        runTask("Guardando corpus en Descargas...") {
+            val zip = File(cacheDir, "generated.zip")
+            CorpusZip.zipDirectory(generatedDir, zip)
+            val nombre = "pes6_corpus_${System.currentTimeMillis()}.zip"
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, nombre)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/zip")
+                    put(android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = contentResolver.insert(
+                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri == null) throw IllegalStateException("no se pudo crear el fichero")
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    zip.inputStream().use { it.copyTo(out) }
+                } ?: throw IllegalStateException("sin salida")
+            } else {
+                val dest = File(
+                    android.os.Environment.getExternalStoragePublicDirectory(
+                        android.os.Environment.DIRECTORY_DOWNLOADS), nombre)
+                zip.copyTo(dest, overwrite = true)
+            }
+            message("corpus guardado en Descargas: $nombre (${zip.length() / 1024 / 1024} MB)")
         }
     }
 
