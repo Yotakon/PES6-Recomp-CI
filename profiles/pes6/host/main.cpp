@@ -1,7 +1,8 @@
-// Bootstrap mínimo del perfil PES 6: carga el ELF descifrado en la RAM guest,
-// registra el corpus AOT y ejecuta la entry con un stack y gp válidos.
+// Bootstrap del perfil PES 6: carga el ELF, registra el AOT y ejecuta la entry
+// con contexto inicial (sp/gp/ra). Los hilos que el juego crea se ejecutan
+// secuencialmente con su propio stack.
 //
-//   pes6_native [EBOOT.ELF] [--run N] [--trace M]
+//   pes6_native [EBOOT.ELF] [--run N]     (PES6_TRACE=N traza despachos)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,18 +17,65 @@ void register_generated_functions(Runtime &runtime);
 void register_pes6_hle(Runtime &runtime);
 void register_pes6_resume(Runtime &runtime);
 void pes6_install_core_hle(Runtime &runtime);
+void pes6_register_leaf_returns(Runtime &runtime);
+bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen,
+                              std::uint32_t *argp);
+std::size_t pes6_dropped_threads();
+}  // namespace psprecomp
+
+namespace {
+
+// Mapa de RAM del guest (32 MB): imagen 0x08804000-0x09C0C000, heap HLE
+// 0x09C10000-0x09F00000, stacks de hilos y k0/k1 en 0x09F00000-0x0A000000.
+// Ver hle_core.cpp.
+constexpr std::uint32_t kMainSp = 0x09FFFFC0u;
+constexpr std::uint32_t kThreadSpTop = 0x09FF0000u;
+constexpr std::uint32_t kThreadSpStride = 0x20000u;  // 128 KB por hilo
+constexpr std::uint32_t kThreadSpFloor = 0x09F00000u;
+constexpr std::uint32_t kK0 = 0x09FFF000u;
+constexpr std::uint32_t kK1 = 0x09FFF400u;
+constexpr int kThreadRuns = 8;
+
+struct RunInit {
+    bool pending = false;
+    std::uint32_t sp = 0;
+    std::uint32_t a0 = 0;
+    std::uint32_t a1 = 0;
+};
+
+RunInit g_init;
+std::uint32_t g_gp = 0;
+std::uint64_t g_trace_left = 0;
+
+void init_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
+               std::uint32_t pc, std::int32_t) {
+    if (g_trace_left) {
+        --g_trace_left;
+        std::fprintf(stderr, "[trace] pc=0x%08X ra=0x%08X sp=0x%08X\n", pc,
+                     ctx.gpr[31], ctx.gpr[29]);
+    }
+    if (!g_init.pending) return;
+    g_init.pending = false;
+    ctx.gpr[28] = g_gp;
+    ctx.gpr[29] = g_init.sp;
+    ctx.gpr[4] = g_init.a0;
+    ctx.gpr[5] = g_init.a1;
+    ctx.gpr[31] = 0u;
+    // k0/k1: el codigo de Sony los usa como punteros de trabajo tras un syscall.
+    // Van en el tramo alto de la RAM, fuera de heap y stacks.
+    ctx.gpr[26] = kK0;
+    ctx.gpr[27] = kK1;
 }
+
+}  // namespace
 
 int main(int argc, char **argv) {
     const char *elf_path = "assets/pes6_EBOOT.ELF";
     std::uint64_t dispatches = 0;
-    std::uint64_t trace = 0;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--run") == 0 && i + 1 < argc) {
             dispatches = std::strtoull(argv[++i], nullptr, 0);
-        } else if (std::strcmp(argv[i], "--trace") == 0 && i + 1 < argc) {
-            trace = std::strtoull(argv[++i], nullptr, 0);
         } else if (argv[i][0] != '-') {
             elf_path = argv[i];
         }
@@ -45,26 +93,45 @@ int main(int argc, char **argv) {
         psprecomp::register_pes6_hle(runtime);
         psprecomp::register_pes6_resume(runtime);
         psprecomp::pes6_install_core_hle(runtime);
+        psprecomp::pes6_register_leaf_returns(runtime);
+
         const auto entry = elf.runtime_entry();
         std::printf("entry 0x%08X  funciones %zu  imports %zu  relocs %u\n",
                     entry, runtime.function_count(), imports, relocs.total);
-
         if (!dispatches) return 0;
 
-        static std::uint32_t gp = module ? module->gp : 0u;
-        static bool initialised = false;
-        psprecomp::set_runtime_pre_dispatch_hook(
-            [](psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
-               std::uint32_t, std::int32_t) {
-                if (initialised) return;
-                ctx.gpr[28] = gp;         // gp del modulo
-                ctx.gpr[29] = 0x09F00000u;  // stack del hilo principal
-                ctx.gpr[31] = 0u;
-                initialised = true;
-            });
+        g_gp = module ? module->gp : 0u;
+        if (const char *trace = std::getenv("PES6_TRACE")) {
+            g_trace_left = std::strtoull(trace, nullptr, 0);
+        }
+        psprecomp::set_runtime_pre_dispatch_hook(init_hook);
 
-        runtime.run(entry, dispatches);
-        std::printf("parada: %s\n", runtime.stop_reason().c_str());
+        const auto run_one = [&](std::uint32_t pc, std::uint32_t sp,
+                                 std::uint32_t a0, std::uint32_t a1,
+                                 const char *tag) {
+            g_init = {true, sp, a0, a1};
+            runtime.run(pc, dispatches);
+            std::printf("[%s] pc=0x%08X parada: %s\n", tag, pc,
+                        runtime.stop_reason().c_str());
+        };
+
+        run_one(entry, kMainSp, 0u, 0u, "main");
+
+        std::uint32_t te = 0, tl = 0, tp = 0;
+        int threads = 0;
+        while (threads < kThreadRuns && psprecomp::pes6_take_pending_thread(&te, &tl, &tp)) {
+            const std::uint32_t sp = kThreadSpTop - kThreadSpStride * static_cast<std::uint32_t>(threads);
+            if (sp <= kThreadSpFloor) {
+                std::printf("sin stack para el hilo entry=0x%08X\n", te);
+                break;
+            }
+            std::printf("hilo pendiente entry=0x%08X arglen=%u argp=0x%08X sp=0x%08X\n",
+                        te, tl, tp, sp);
+            run_one(te, sp, tl, tp, "thread");
+            ++threads;
+        }
+        const auto dropped = psprecomp::pes6_dropped_threads();
+        if (dropped) std::printf("hilos descartados por cola llena: %zu\n", dropped);
     } catch (const std::exception &e) {
         std::fprintf(stderr, "error: %s\n", e.what());
         return 1;

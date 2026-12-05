@@ -13,12 +13,35 @@
 namespace psprecomp {
 namespace {
 
-std::uint32_t g_heap_next = 0x09C00000u;          // crece hacia arriba
+// Mapa de RAM del guest (32 MB en 0x08800000-0x0A000000):
+//   0x08804000-0x09C0C000  imagen del ELF (filesz 0x1D2070, memsz 0x1408000)
+//   0x09C10000-0x09F00000  heap del HLE (crece hacia arriba; ~2,94 MB)
+//   0x09F00000-0x0A000000  stacks de hilos y k0/k1
+// El heap NO puede empezar en 0x09C00000: el segmento reservado del ELF
+// termina en 0x09C0C000 y el juego usa esa zona como bss. PES 6 pide bloques
+// de 2.404.352 B al arrancar (medido), asi que el tramo debe ser continuo.
+constexpr std::uint32_t kImageStart = 0x08804000u;
+constexpr std::uint32_t kImageEnd = 0x09C0C000u;
+constexpr std::uint32_t kHeapStart = 0x09C10000u;
+constexpr std::uint32_t kHeapEnd = 0x09F00000u;
+constexpr std::uint32_t kGuestBase = 0x08800000u;
+constexpr std::uint32_t kGuestTop = 0x0A000000u;
+
+std::uint32_t g_heap_next = kHeapStart;           // crece hacia arriba
 std::map<std::uint32_t, std::uint32_t> g_blocks;  // uid -> direccion
 std::uint32_t g_next_uid = 0x1000u;
 std::map<int, FILE *> g_files;
 int g_next_fd = 3;
 std::uint32_t g_buttons = 0;
+struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
+std::map<std::uint32_t, ThreadInfo> g_threads;
+// Cola de hilos arrancados: el boot crea y arranca varios seguidos, asi que una
+// sola ranura perdia todos menos el ultimo.
+constexpr std::size_t kPendingMax = 16;
+struct PendingThread { std::uint32_t entry = 0, arglen = 0, argp = 0; };
+PendingThread g_pending[kPendingMax];
+std::size_t g_pending_head = 0, g_pending_tail = 0;
+std::size_t g_pending_dropped = 0;
 std::uint16_t g_lx = 128, g_ly = 128;
 
 const auto g_t0 = std::chrono::steady_clock::now();
@@ -43,19 +66,87 @@ void ret0(AllegrexContext &ctx, std::uint32_t value = 0u) { ctx.gpr[2] = value; 
 
 }  // namespace
 
+// Cualquier `jr $ra` del .text puede ser destino de un puntero de funcion que
+// el analisis estatico no ve. Registrarlos como retorno evita parar el arranque
+// en hojas triviales (p. ej. 0x08854370).
+std::map<std::uint32_t, std::uint32_t> leaf_jump_targets;
+
+void pes6_register_leaf_returns(Runtime &rt) {
+    static void (*const leaf)(Runtime &, AllegrexContext &) =
+        [](Runtime &, AllegrexContext &ctx) { ctx.pc = ctx.gpr[31]; };
+    static void (*const jump_thunk)(Runtime &, AllegrexContext &) =
+        [](Runtime &, AllegrexContext &ctx) {
+            const auto it = leaf_jump_targets.find(ctx.pc);
+            ctx.pc = it == leaf_jump_targets.end() ? ctx.gpr[31] : it->second;
+        };
+    constexpr std::uint32_t lo = 0x08804000u, hi = 0x08998A0Cu;
+    std::size_t n = 0;
+    for (std::uint32_t a = lo; a < hi; a += 4u) {
+        const std::uint32_t w = rt.memory().load32(a);
+        if (w == 0x03E00008u && !rt.has_function(a)) {
+            rt.register_function(a, leaf, "leaf_jr_ra");
+            ++n;
+        } else if ((w >> 26u) == 2u && !rt.has_function(a)) {
+            // Thunk `j destino`: se usa como puntero de funcion en tablas.
+            const std::uint32_t target = ((a + 4u) & 0xF0000000u) | ((w & 0x03FFFFFFu) << 2u);
+            leaf_jump_targets[a] = target;
+            rt.register_function(a, jump_thunk, "leaf_jmp");
+            ++n;
+        }
+    }
+    std::fprintf(stderr, "[hle] %zu hojas jr $ra registradas\n", n);
+}
+
+bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen, std::uint32_t *argp) {
+    if (g_pending_head == g_pending_tail) return false;
+    const PendingThread &slot = g_pending[g_pending_head % kPendingMax];
+    ++g_pending_head;
+    *entry = slot.entry;
+    *arglen = slot.arglen;
+    *argp = slot.argp;
+    return true;
+}
+
+std::size_t pes6_dropped_threads() { return g_pending_dropped; }
+
 void pes6_install_core_hle(Runtime &rt) {
     auto &mem = rt.memory();
 
     // ---- SysMemUserForUser -------------------------------------------------
     rt.register_hle("SysMemUserForUser", 0x7591C7DBu, [](Runtime &, AllegrexContext &c) { ret0(c); });
     rt.register_hle("SysMemUserForUser", 0xF77D77CBu, [](Runtime &, AllegrexContext &c) { ret0(c); });
-    rt.register_hle("SysMemUserForUser", 0x237DBD4Fu, [](Runtime &, AllegrexContext &c) {
-        const std::uint32_t size = (c.gpr[5] + 63u) & ~63u;  // a1 = tamano
-        const std::uint32_t addr = g_heap_next;
-        g_heap_next += size;
+    // SceUID sceKernelAllocPartitionMemory(partitionid, name, type, size, addr)
+    // a0=particion, a1=nombre, a2=tipo (0 bajo, 1 alto, 2 direccion), a3=tamano,
+    // 5o argumento (direccion) en la pila.
+    rt.register_hle("SysMemUserForUser", 0x237DBD4Fu, [](Runtime &rt, AllegrexContext &c) {
+        const std::uint32_t type = c.gpr[6];
+        // El 5o argumento (alineacion, p. ej. 0x1000) viaja en $t0 en las
+        // llamadas de Sony; con type=3 hay que respetarlo.
+        const std::uint32_t align = std::max<std::uint32_t>(c.gpr[8], 64u);
+        const std::uint32_t size = (c.gpr[7] + align - 1u) & ~(align - 1u);
+        std::uint32_t addr;
+        if (type == 2u) {
+            addr = rt.memory().load32(c.gpr[29] + 16u);
+            if (addr < kGuestBase || addr + size > kGuestTop ||
+                (addr < kImageEnd && addr + size > kImageStart)) {
+                std::fprintf(stderr, "[hle] alloc type=2 rechazado: 0x%08X+%u fuera de rango\n",
+                             addr, size);
+                ret0(c, 0u);
+                return;
+            }
+        } else if (g_heap_next + size > kHeapEnd) {
+            std::fprintf(stderr, "[hle] heap HLE agotado: pide %u B en 0x%08X (fin 0x%08X)\n",
+                         size, g_heap_next, kHeapEnd);
+            ret0(c, 0u);
+            return;
+        } else {
+            addr = (g_heap_next + align - 1u) & ~(align - 1u);
+            g_heap_next = addr + size;
+        }
         const std::uint32_t uid = g_next_uid++;
         g_blocks[uid] = addr;
-        std::fprintf(stderr, "[hle] alloc %u B -> 0x%08X (uid %u)\n", size, addr, uid);
+        std::fprintf(stderr, "[hle] alloc type=%u %u B -> 0x%08X (uid %u)\n",
+                     type, size, addr, uid);
         ret0(c, uid);
     });
     rt.register_hle("SysMemUserForUser", 0x9D9A5BA1u, [](Runtime &, AllegrexContext &c) {
@@ -120,10 +211,28 @@ void pes6_install_core_hle(Runtime &rt) {
     rt.register_hle("ThreadManForUser", 0x446D8DE6u, [](Runtime &rt, AllegrexContext &c) {
         char name[32]{};
         for (int i = 0; i < 31; ++i) name[i] = static_cast<char>(rt.memory().load8(c.gpr[4] + i));
-        std::fprintf(stderr, "[hle] create thread '%s' entry=0x%08X prio=%u\n", name, c.gpr[5], c.gpr[7]);
-        ret0(c, g_next_uid++);
+        const std::uint32_t uid = g_next_uid++;
+        g_threads[uid] = {c.gpr[5], c.gpr[6], name};
+        std::fprintf(stderr, "[hle] create thread '%s' uid=%u entry=0x%08X prio=%u\n",
+                     name, uid, c.gpr[5], c.gpr[7]);
+        ret0(c, uid);
     });
-    for (std::uint32_t nid : {0xF475845Du, 0x278C0DF5u, 0xCEADEB47u, 0x68DA9E36u}) {
+    rt.register_hle("ThreadManForUser", 0xF475845Du, [](Runtime &rt, AllegrexContext &c) {
+        const std::uint32_t uid = c.gpr[4];
+        const auto it = g_threads.find(uid);
+        if (it != g_threads.end()) {
+            if (g_pending_tail - g_pending_head >= kPendingMax) {
+                ++g_pending_dropped;
+                std::fprintf(stderr, "[hle] cola de hilos llena (16): se descarta uid=%u\n", uid);
+            } else {
+                g_pending[g_pending_tail % kPendingMax] = {it->second.entry, c.gpr[5], c.gpr[6]};
+                ++g_pending_tail;
+            }
+            std::fprintf(stderr, "[hle] start thread uid=%u entry=0x%08X\n", uid, it->second.entry);
+        }
+        ret0(c);
+    });
+    for (std::uint32_t nid : {0x278C0DF5u, 0xCEADEB47u, 0x68DA9E36u}) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) { ret0(c); });
     }
     rt.register_hle("ThreadManForUser", 0xD6DA4BA1u, [](Runtime &, AllegrexContext &c) { ret0(c, g_next_uid++); });
@@ -203,6 +312,19 @@ void pes6_install_core_hle(Runtime &rt) {
         ret0(c);
     });
     rt.register_hle("IoFileMgrForUser", 0x54F5FB11u, [](Runtime &, AllegrexContext &c) { ret0(c); });
+    // ---- modulos (PRX): se aceptan y se marcan como cargados ----
+    rt.register_hle("ModuleMgrForUser", 0x2E0911AAu, [](Runtime &rt, AllegrexContext &c) {
+        const std::string path = rt.memory().read_c_string(c.gpr[4], 256);
+        const std::uint32_t uid = 0x2000u + (g_next_uid++ & 0x3FFu);
+        std::fprintf(stderr, "[hle] load module '%s' -> uid %u\n", path.c_str(), uid);
+        ret0(c, uid);
+    });
+    for (std::uint32_t nid : {0xD8B73127u, 0x8F2DF740u, 0xD1FF982Au, 0xF0A26395u}) {
+        rt.register_hle("ModuleMgrForUser", nid, [](Runtime &, AllegrexContext &c) {
+            if (c.gpr[4]) c.gpr[2] = 0u;  // modres/status
+            ret0(c);
+        });
+    }
     rt.register_hle("LoadExecForUser", 0x4AC57943u, [](Runtime &, AllegrexContext &c) { ret0(c); });
 }
 

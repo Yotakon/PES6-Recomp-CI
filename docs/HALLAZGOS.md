@@ -218,3 +218,35 @@ no soportada y el corpus AOT la descartaba.
   `sub_08990150`: el corpus base pasa a **4.421 funciones / 261.803
   instrucciones** y el merge con verificados a **4.654 / 274.616**.
 
+
+## Mapa de RAM del guest y heap del HLE (2026-12-04)
+
+El `PT_LOAD` del ELF descifrado reserva `memsz = 0x1408000` desde `0x08804000`,
+es decir **la imagen termina en `0x09C0C000`**. El HLE de arranque tenía
+`g_heap_next = 0x09C00000`, así que la primera `sceKernelAllocPartitionMemory`
+devolvía una dirección dentro del `.bss` reservado del juego (48 KB de solape) y
+cualquier escritura del guest ahí corrompía el heap real.
+
+Reparto acordado (RAM de 32 MB, `0x08800000-0x0A000000`):
+
+| Rango | Uso |
+| --- | --- |
+| `0x08804000-0x09C0C000` | imagen del ELF (`filesz 0x1D2070`, `memsz 0x1408000`) |
+| `0x09C10000-0x09F00000` | heap HLE (crece hacia arriba, ~2,94 MB) |
+| `0x09F00000-0x0A000000` | stacks de hilos (main `0x09FFFFC0`, 128 KB por hilo) y `k0`/`k1` (`0x09FFF000`, `0x09FFF400`) |
+
+Primer dato del runtime (run de 300.000 despachos): el boot pide
+`sceKernelAllocPartitionMemory` de **2.404.352 B** y el primer reparto (tope
+0x09D80000) lo rechazaba; el juego usaba el `0` devuelto y moría con
+`Guest memory access outside PSP RAM/EDRAM at 0x00000000` en `sub_08979A80`.
+Por eso el heap empieza en `0x09C10000` (fin real de la imagen + margen) y los
+stacks se mueven al tramo alto de 1 MB.
+
+Reglas aplicadas en `hle_core.cpp`:
+
+- `alloc type=2` (dirección fija) se rechaza con `0` si la dirección o su rango
+  caen fuera de `0x08800000-0x0A000000` o pisan `0x08804000-0x09C0C000`.
+- Las asignaciones por defecto fallan con `0` y log si superan `0x09F00000`.
+- `sceKernelStartThread` encola en vez de guardar una sola ranura: el boot
+  arranca varios hilos seguidos y antes se perdían todos menos el último. Cola
+  de 16, con contador de descartes que `main` imprime al final.

@@ -56,11 +56,19 @@ def main():
 
     md = Cs(CS_ARCH_MIPS, CS_MODE_MIPS32 + CS_MODE_LITTLE_ENDIAN)
     labels = {}  # addr -> funcion contenedora
-    for addr, _ in funcs:
-        end = addr + sizes[addr]
+    for addr, insns in funcs:
+        # El recorrido de extents puede parar en un `jr` intermedio; el conteo
+        # de instrucciones de psp_analyze cubre hasta el final real del bloque.
+        end = addr + max(sizes[addr], 4 * insns)
         off = addr - base
-        chunk = text[off:off + sizes[addr]]
-        for ins in md.disasm(chunk, addr):
+        chunk = text[off:off + (end - addr)]
+        # Decodificar palabra a palabra: capstone aborta el resto del bloque al
+        # toparse con una instruccion Allegrex que no conoce.
+        for pc in range(0, len(chunk), 4):
+            got = list(md.disasm(chunk[pc:pc + 4], addr + pc, 1))
+            if not got:
+                continue
+            ins = got[0]
             m = ins.mnemonic
             if m in CTRL:
                 try:
