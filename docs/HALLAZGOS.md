@@ -281,20 +281,16 @@ programa entero por cada una de las 5.738 semillas.
 
 `analyze_program_linear` recorre una sola vez con una lista de trabajo global:
 decodifica solo codigo alcanzable desde las semillas y marca como entrada todo
-destino de salto/fallthrough/continuacion. Resultado medido con el ELF real y
-`unit_span=0x4000` en el telefono:
+destino de salto/fallthrough/continuacion. Resultado medido con el ELF real:
 
-| Metrica | Valor |
-| --- | --- |
-| Semillas | 5.738 |
-| Instrucciones emitidas | 296.456 |
-| Entradas de bloque registradas | 73.206 |
-| Unidades | 117 |
-| Corpus | 37 MB |
-| Tiempo | ~9 min (4 nucleos, `-O0` al compilar) |
+| Unidad | Instrucciones | Entradas | Unidades | Corpus |
+| --- | --- | --- | --- | --- |
+| 16 KB (`0x4000`) | 296.456 | 73.206 | 117 | 37 MB |
+| 8 KB (`0x2000`) | 296.456 | 73.267 | 233 | 37 MB |
 
-`generated_unit_0000.cpp` compila con `clang++ -std=c++20 -O0` (objeto de
-570 KB). Con `unit_span=0x2000` (8 KB, el defecto de la app y de `aot-auto`)
-salen 233 unidades en vez de 117; el codigo emitido es el mismo. El corpus
+El codigo emitido es el mismo; solo cambia el troceado. La generacion tarda
+~9 min en el telefono con 4 nucleos. `generated_unit_0000.cpp` compila con
+`clang++ -std=c++20 -O0` (objeto de 570 KB) y el corpus completo enlaza
+`pes6_native` en CI. El corpus
 manual no cambia: su CSV, extents, resume stubs y ciclo de fallos siguen usando
 el analisis profundo.
