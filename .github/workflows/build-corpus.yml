@@ -44,8 +44,11 @@ jobs:
       - name: Compilar pes6_native
         run: ninja -C build -j2 pes6_native
 
+      # OJO: este binario es el host de consola del runner (Linux x86_64).
+      # Sirve para validar que el corpus compila y enlaza; NO es el port
+      # Android ARM64, que requiere NDK aarch64-linux-android + capa host.
       - uses: actions/upload-artifact@v4
         with:
-          name: pes6_native-auto
+          name: pes6_native-linux-x86_64 (prueba, no Android)
           path: build/pes6/pes6_native
           if-no-files-found: error

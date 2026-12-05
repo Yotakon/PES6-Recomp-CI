@@ -5,6 +5,17 @@ C++ nativo, con Android ARM64 como objetivo principal. Sin emulador ni JIT: el
 código MIPS Allegrex del `EBOOT.BIN` y sus 37 overlays se traduce a C++ y se
 compila para el host.
 
+## Plataforma
+
+**Destino único: Android ARM64 (`arm64-v8a`)**, Android 10+ con Vulkan 1.1.
+Todo el trabajo de host (SDL3, Vulkan, audio, input) se hace contra ese destino.
+
+Los binarios de consola que se compilan con el compilador del sistema (por
+ejemplo `pes6_native` en GitHub Actions, x86_64) son **solo una prueba de
+compilación/enlace del corpus**: no son el entregable ni se ejecutan en el
+telefono. Un ejecutable para el telefono exige NDK `aarch64-linux-android` y la
+capa host Android.
+
 El repositorio **no contiene código ni datos del juego**. El ELF descifrado, los
 overlays y los `0_text.afs`/`0_sound.afs` se leen de tu propia copia y quedan en
 `assets/` (ignorado por git).
