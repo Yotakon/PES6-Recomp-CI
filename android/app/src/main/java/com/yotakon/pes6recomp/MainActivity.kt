@@ -305,6 +305,20 @@ class MainActivity : AppCompatActivity() {
         }
         generated = false
         upload.isEnabled = false
+        val handler = android.os.Handler(mainLooper)
+        var visto = 0
+        val poll = object : Runnable {
+            override fun run() {
+                val texto = try { NativeBuilder.pollLog() } catch (e: Exception) { "" }
+                if (texto.length > visto) {
+                    val delta = texto.substring(visto)
+                    visto = texto.length
+                    runOnUiThread { logView.append(delta) }
+                }
+                if (tareaEnCurso) handler.postDelayed(this, 1000)
+            }
+        }
+        handler.postDelayed(poll, 1000)
         runTask("Generando corpus AOT (--auto)...") {
             CorpusZip.clearGenerated(generatedDir)
             val start = SystemClock.elapsedRealtime()

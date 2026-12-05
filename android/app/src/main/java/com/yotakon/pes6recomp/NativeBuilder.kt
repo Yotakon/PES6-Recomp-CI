@@ -12,4 +12,7 @@ object NativeBuilder {
      */
     external fun generateAuto(elfPath: String, outputDir: String, unitSpan: Int = 0x2000,
                              seedsPath: String? = null): String
+
+    /** Ultimo log acumulado del generador (para mostrar progreso en vivo). */
+    external fun pollLog(): String
 }

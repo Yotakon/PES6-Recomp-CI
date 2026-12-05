@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include <exception>
+#include <mutex>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -17,10 +18,34 @@ extern int psprecomp_codegen_main(int argc, char **argv);
 
 namespace {
 
+std::mutex g_log_mutex;
+std::string g_log;
+
+class TeeBuf : public std::streambuf {
+protected:
+    std::streamsize xsputn(const char *data, std::streamsize size) override {
+        std::lock_guard<std::mutex> lock(g_log_mutex);
+        if (g_log.size() < 512u * 1024u) g_log.append(data, static_cast<std::size_t>(size));
+        return size;
+    }
+    int overflow(int ch) override {
+        if (ch != EOF) {
+            std::lock_guard<std::mutex> lock(g_log_mutex);
+            if (g_log.size() < 512u * 1024u) g_log.push_back(static_cast<char>(ch));
+        }
+        return ch;
+    }
+};
+
 std::string run_codegen(std::vector<std::string> args, bool &ok) {
     std::ostringstream captured;
-    std::streambuf *old_out = std::cout.rdbuf(captured.rdbuf());
-    std::streambuf *old_err = std::cerr.rdbuf(captured.rdbuf());
+    TeeBuf tee;
+    {
+        std::lock_guard<std::mutex> lock(g_log_mutex);
+        g_log.clear();
+    }
+    std::streambuf *old_out = std::cout.rdbuf(&tee);
+    std::streambuf *old_err = std::cerr.rdbuf(&tee);
 
     std::vector<char *> argv;
     argv.reserve(args.size() + 1);
@@ -41,7 +66,8 @@ std::string run_codegen(std::vector<std::string> args, bool &ok) {
     std::cout.rdbuf(old_out);
     std::cerr.rdbuf(old_err);
     ok = rc == 0;
-    return captured.str();
+    std::lock_guard<std::mutex> lock(g_log_mutex);
+    return g_log;
 }
 
 std::string to_string(JNIEnv *env, jstring value) {
@@ -54,6 +80,12 @@ std::string to_string(JNIEnv *env, jstring value) {
 }
 
 }  // namespace
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_yotakon_pes6recomp_NativeBuilder_pollLog(JNIEnv *env, jclass) {
+    std::lock_guard<std::mutex> lock(g_log_mutex);
+    return env->NewStringUTF(g_log.c_str());
+}
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_yotakon_pes6recomp_NativeBuilder_generateAuto(
