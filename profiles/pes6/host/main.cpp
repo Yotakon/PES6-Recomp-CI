@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <map>
 
 #include "psprecomp/allegrex_context.hpp"
 #include "psprecomp/elf32.hpp"
@@ -45,10 +46,14 @@ struct RunInit {
 
 RunInit g_init;
 std::uint32_t g_gp = 0;
+std::uint32_t g_last_pc = 0;
+std::FILE *g_misses = nullptr;
+bool g_skip_misses = true;
 std::uint64_t g_trace_left = 0;
 
 void init_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
                std::uint32_t pc, std::int32_t) {
+    g_last_pc = pc;
     if (g_trace_left) {
         --g_trace_left;
         std::fprintf(stderr, "[trace] pc=0x%08X ra=0x%08X sp=0x%08X\n", pc,
@@ -65,6 +70,24 @@ void init_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
     // Van en el tramo alto de la RAM, fuera de heap y stacks.
     ctx.gpr[26] = kK0;
     ctx.gpr[27] = kK1;
+}
+
+// Despacho sin funcion: se anota y, si el modo skip esta activo, se emula el
+// retorno a $ra para seguir ejecutando y recoger mas fallos en la misma pasada.
+std::map<std::uint32_t, unsigned> g_miss_count;
+constexpr unsigned kMaxMissPerPc = 4;
+
+bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
+               std::uint32_t pc) {
+    if (g_misses != nullptr) {
+        std::fprintf(g_misses, "0x%08X,0x%08X,0x%08X,0x%08X\n", pc, g_last_pc,
+                     ctx.gpr[31], ctx.gpr[29]);
+    }
+    if (!g_skip_misses) return false;
+    if (++g_miss_count[pc] > kMaxMissPerPc) return false;
+    if (ctx.gpr[31] == 0u || ctx.gpr[31] == pc) return false;
+    ctx.pc = ctx.gpr[31];
+    return true;
 }
 
 }  // namespace
@@ -105,6 +128,17 @@ int main(int argc, char **argv) {
             g_trace_left = std::strtoull(trace, nullptr, 0);
         }
         psprecomp::set_runtime_pre_dispatch_hook(init_hook);
+
+        if (const char *miss_path = std::getenv("PES6_MISSES")) {
+            g_misses = std::fopen(miss_path, "w");
+            if (g_misses != nullptr) {
+                std::fprintf(g_misses, "pc,last,ra,sp\n");
+                std::fprintf(stderr, "[miss] registro en %s (skip=%d)\n", miss_path,
+                             g_skip_misses ? 1 : 0);
+            }
+        }
+        if (std::getenv("PES6_NO_SKIP") != nullptr) g_skip_misses = false;
+        psprecomp::set_runtime_miss_hook(miss_hook);
 
         const auto run_one = [&](std::uint32_t pc, std::uint32_t sp,
                                  std::uint32_t a0, std::uint32_t a1,

@@ -37,6 +37,7 @@ def main():
     ap.add_argument("elf")
     ap.add_argument("funciones")
     ap.add_argument("prologos", nargs="?")
+    ap.add_argument("--misses", help="CSV de PES6_MISSES (pc,last,ra,sp)")
     ap.add_argument("-o", "--out", required=True)
     a = ap.parse_args()
 
@@ -50,7 +51,11 @@ def main():
             off = pc - base
             got = list(md.disasm(text[off:off + 4], pc, 1))
             if not got:
-                break
+                # Instruccion Allegrex que capstone no conoce (p. ej. `max`,
+                # 0x02C2102C): cuenta como una instruccion y sigue.
+                n += 1
+                pc += 4
+                continue
             m = got[0].mnemonic
             n += 1
             if m in ("jr", "j"):
@@ -96,6 +101,10 @@ def main():
     if a.prologos:
         for r in csv.DictReader(open(a.prologos)):
             add(int(r["address"], 0), r.get("evidence") or "prologo_hueco")
+
+    if a.misses:
+        for r in csv.DictReader(open(a.misses)):
+            add(int(r["pc"], 0), "fallo_runtime")
 
     with open(a.out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLS, extrasaction="ignore")
