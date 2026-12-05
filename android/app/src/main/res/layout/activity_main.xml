@@ -72,6 +72,14 @@
             android:inputType="text"
             android:text="corpus" />
 
+        <EditText
+            android:id="@+id/ref"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="rama para compilar"
+            android:inputType="text"
+            android:text="main" />
+
         <Button
             android:id="@+id/upload"
             android:layout_width="match_parent"

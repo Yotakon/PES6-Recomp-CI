@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private lateinit var repoField: EditText
     private lateinit var tokenField: EditText
     private lateinit var tagField: EditText
+    private lateinit var refField: EditText
 
     private val prefs by lazy { getSharedPreferences("pes6recomp", MODE_PRIVATE) }
     private val elfFile by lazy { File(filesDir, "pes6_EBOOT.ELF") }
@@ -48,10 +49,12 @@ class MainActivity : Activity() {
         repoField = findViewById(R.id.repo)
         tokenField = findViewById(R.id.token)
         tagField = findViewById(R.id.tag)
+        refField = findViewById(R.id.ref)
 
         repoField.setText(prefs.getString("repo", "Yotakon/PES6-Recomp"))
         tokenField.setText(prefs.getString("token", ""))
         tagField.setText(prefs.getString("tag", "corpus"))
+        refField.setText(prefs.getString("ref", "main"))
 
         if (elfFile.isFile) {
             elfLabel.text = "ELF: ${elfFile.name} (${elfFile.length() / 1024 / 1024} MB)"
@@ -126,6 +129,7 @@ class MainActivity : Activity() {
         val token = tokenField.text.toString().trim()
         val repo = repoField.text.toString().trim()
         val tag = tagField.text.toString().trim().ifEmpty { "corpus" }
+        val ref = refField.text.toString().trim().ifEmpty { "main" }
         if (token.isEmpty()) {
             message("falta el token de GitHub")
             return
@@ -134,7 +138,8 @@ class MainActivity : Activity() {
             message("el repositorio debe ser usuario/repositorio")
             return
         }
-        prefs.edit().putString("token", token).putString("repo", repo).putString("tag", tag).apply()
+        prefs.edit().putString("token", token).putString("repo", repo)
+            .putString("tag", tag).putString("ref", ref).apply()
 
         runTask("Empaquetando y subiendo el corpus...") {
             val client = GitHubClient(token, repo)
@@ -151,7 +156,7 @@ class MainActivity : Activity() {
             client.uploadAsset(release.id, zip, "generated.zip")
             message("asset subido: generated.zip")
 
-            client.dispatchWorkflow("build-corpus.yml", "main", mapOf("tag" to tag))
+            client.dispatchWorkflow("build-corpus.yml", ref, mapOf("tag" to tag))
             message("workflow build-corpus.yml lanzado; el APK queda en Actions > Artifacts")
             zip.delete()
             runOnUiThread {
