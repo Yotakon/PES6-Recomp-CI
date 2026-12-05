@@ -54,3 +54,12 @@ que toque `android/`.
 - El ELF descifrado, no el `EBOOT.BIN`.
 - Repositorio privado: el corpus es codigo derivado del juego y no debe
   publicarse.
+
+## Interfaz e icono
+
+La app usa Material 3 (`Theme.Material3.DayNight`), con dos pestanas (Generar y
+GitHub), tarjetas, selector de unidad (8/16/32/128 KB, por defecto 8 KB) y tema
+claro/oscuro desde la barra. El icono es adaptativo: fondo con degradado azul y
+la marca PSP Recomp Fork en la capa foreground, dentro de la zona segura; el
+launcher aplica su mascara (circulo, squircle, cuadrado redondeado, etc.). Para
+Android < 8 hay PNG normales y redondos en `mipmap-*dpi`.
