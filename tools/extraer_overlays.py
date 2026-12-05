@@ -37,6 +37,12 @@ Uso
   ./extraer_overlays.py --afs over.afs -o analysis/ovl --sin-analizar
   ./extraer_overlays.py --afs over.afs --listar
   ./extraer_overlays.py --afs over.afs -o analysis/ovl --con-psp-analyze
+  ./extraer_overlays.py --afs over.afs -o analysis/ovl \
+      --generar-aot profiles/pes6/overlays/generated
+
+`--generar-aot DIR` genera un corpus `psp_recomp --auto` por overlay, renombra
+los simbolos para que no choquen entre modulos y escribe `registro_overlays.*`
+(la carga la hace el host llamando a `registrar_overlay_aot`).
 
 Salidas en `-o`:
   index.json/index.csv      metadatos de los 37 (36 presentes + area4_dummy)
