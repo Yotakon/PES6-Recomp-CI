@@ -38,6 +38,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var openRelease: MaterialSwitch
     private lateinit var repoField: EditText
     private lateinit var tokenField: EditText
+    private lateinit var tokenLayout: com.google.android.material.textfield.TextInputLayout
+    private lateinit var validarToken: MaterialButton
+    private lateinit var tokenGuardado: TextView
     private lateinit var tagField: EditText
     private lateinit var refField: EditText
 
@@ -74,23 +77,57 @@ class MainActivity : AppCompatActivity() {
         openRelease = findViewById(R.id.openRelease)
         repoField = findViewById(R.id.repo)
         tokenField = findViewById(R.id.token)
+        tokenLayout = findViewById(R.id.tokenLayout)
+        validarToken = findViewById(R.id.validarToken)
+        tokenGuardado = findViewById(R.id.tokenGuardado)
         tagField = findViewById(R.id.tag)
         refField = findViewById(R.id.ref)
 
         repoField.setText(prefs.getString("repo", "Yotakon/PES6-Recomp"))
-        val tokenGuardado = prefs.getString("token", "").orEmpty()
+        val tokenPrevio = prefs.getString("token", "").orEmpty()
         tokenField.setText("")
-        tokenField.hint = if (tokenGuardado.isNotEmpty())
+        tokenField.hint = if (tokenPrevio.isNotEmpty())
             "Token guardado (escribe otro para cambiarlo)" else "token de GitHub"
         tagField.setText(prefs.getString("tag", "corpus"))
         refField.setText(prefs.getString("ref", "main"))
 
         // Guardar cada campo en cuanto se escribe (el token sobrevive al cierre).
-        persist(tokenField, "token", borrarSiVacio = true)
         persist(repoField, "repo")
         persist(tagField, "tag")
         persist(refField, "ref")
         cargandoCampos = false
+
+        mostrarTokenGuardado(tokenPrevio.isNotEmpty())
+
+        validarToken.setOnClickListener {
+            val token = tokenField.text.toString().trim()
+            val repo = repoField.text.toString().trim()
+            if (token.isEmpty()) {
+                message("escribe el token")
+                return@setOnClickListener
+            }
+            if (!repo.contains('/')) {
+                message("el repositorio debe ser usuario/repositorio")
+                return@setOnClickListener
+            }
+            runTask("Validando token...") {
+                try {
+                    val who = GitHubClient(token, repo).checkRepo()
+                    prefs.edit().putString("token", token).apply()
+                    message("token válido para $who; guardado")
+                    runOnUiThread {
+                        tokenField.setText("")
+                        mostrarTokenGuardado(true)
+                    }
+                } catch (e: Exception) {
+                    message("token inválido: ${e.message}")
+                }
+            }
+        }
+        tokenGuardado.setOnClickListener {
+            mostrarTokenGuardado(false)
+            tokenField.requestFocus()
+        }
 
         unitGroup.check(R.id.btnSpan8)
         updateThemeIcon(night)
@@ -186,6 +223,12 @@ class MainActivity : AppCompatActivity() {
             if (cursor.moveToFirst()) return cursor.getString(0)
         }
         return null
+    }
+
+    private fun mostrarTokenGuardado(guardado: Boolean) {
+        tokenLayout.visibility = if (guardado) View.GONE else View.VISIBLE
+        validarToken.visibility = if (guardado) View.GONE else View.VISIBLE
+        tokenGuardado.visibility = if (guardado) View.VISIBLE else View.GONE
     }
 
     private fun persist(field: EditText, key: String, borrarSiVacio: Boolean = false) {
