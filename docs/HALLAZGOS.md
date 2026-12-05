@@ -196,6 +196,9 @@ declarado por el EBOOT):
 completo y `main_a_ovl.csv` los 834 destinos con sus overlays candidatos.
 `analysis/ovl/elf/<nombre>.elf` se puede pasar directamente a `psp_analyze` o
 `psp_recomp`; los bytes extraídos quedan en `raw/` (ignorados por git).
+Validado con `psp_analyze` (`game.elf`: 4.734 funciones automáticas) y con
+`psp_recomp` (3 funciones de `bootset.ovl` generadas), así que los ELF
+sintéticos sirven para la cadena AOT sin cambios.
 
 ## Lower VFPU4 g1 op 28-31 y `break` (2026-12-04)
 
