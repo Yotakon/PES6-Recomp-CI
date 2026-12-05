@@ -266,7 +266,9 @@ std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned
     } else {
         left = right = static_cast<std::int32_t>(ctx.gpr[5]);
         address = ctx.gpr[6];
-        if (left < 0 || left > 0xFFFF) {
+        // Un volumen negativo significa "no cambies este lado", igual que en
+        // sceAudioOutputPanned.
+        if (left > 0xFFFF) {
             set_ret(ctx, kAudioErrInvalidVolume);
             return 0;
         }

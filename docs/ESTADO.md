@@ -130,10 +130,12 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 - El contexto inicial se fija con un hook de pre-despacho: `$gp` del módulo,
   `$sp=0x09F00000`, `$ra=0`. El entry `0x089943DC` ya no falla en la primera
   escritura.
-- El perfil registra **229 stubs HLE** generados (`hle_stubs.cpp`) y **31
+- El perfil registra **229 stubs HLE** generados (`hle_stubs.cpp`), **31
   handlers reales** de arranque (`hle_core.cpp`: SysMem, ThreadMan, IoFileMgr,
-  sceCtrl, sceDisplay, tiempo y ficheros), además de 26.435 trampolines de
-  reanudación (`resume_stubs.cpp`). El arranque completo sigue sin verificar.
+  sceCtrl, sceDisplay, tiempo y ficheros) y, cuando se añade la llamada
+  `pes6_install_audio_hle(rt)`, **40 handlers de audio** (`hle_audio.cpp`:
+  sceAudio, sceSasCore y sceAtrac3plus). Tambien hay 26.435 trampolines de
+  reanudacion (`resume_stubs.cpp`). El arranque completo sigue sin verificar.
 - `config/pes6_ules00476.toml` y `config/pes6/title.toml` son declarativos: ningun
   script los lee. Las rutas y direcciones estan duplicadas en los scripts.
 
