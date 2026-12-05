@@ -789,10 +789,10 @@ std::uint32_t sas_set_key_on(Runtime &rt, AllegrexContext &ctx) {
         voice->last_sample = 0;
         voice->current_sample = 0;
     } else {
-        // Precarga la primera muestra para que el primer frame no sea un cero
-        // extra; el decoder ya respeta el bit de loop.
+        // Precarga dos muestras: la interpolacion empieza en la primera y el
+        // primer frame no repite el valor inicial.
         voice->last_sample = vag_next_sample(rt, *voice);
-        voice->current_sample = voice->last_sample;
+        voice->current_sample = vag_next_sample(rt, *voice);
     }
     set_ret(ctx, 0u);
     return 0;
