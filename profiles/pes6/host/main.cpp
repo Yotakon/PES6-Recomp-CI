@@ -15,6 +15,7 @@ namespace psprecomp {
 void register_generated_functions(Runtime &runtime);
 void register_pes6_hle(Runtime &runtime);
 void register_pes6_resume(Runtime &runtime);
+void pes6_install_core_hle(Runtime &runtime);
 }
 
 int main(int argc, char **argv) {
@@ -43,6 +44,7 @@ int main(int argc, char **argv) {
         psprecomp::register_generated_functions(runtime);
         psprecomp::register_pes6_hle(runtime);
         psprecomp::register_pes6_resume(runtime);
+        psprecomp::pes6_install_core_hle(runtime);
         const auto entry = elf.runtime_entry();
         std::printf("entry 0x%08X  funciones %zu  imports %zu  relocs %u\n",
                     entry, runtime.function_count(), imports, relocs.total);
