@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private val elfFile by lazy { File(filesDir, "pes6_EBOOT.ELF") }
     private val generatedDir by lazy { File(filesDir, "generated") }
 
+    @Volatile
     private var generated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,8 +108,8 @@ class MainActivity : Activity() {
         }
         generated = false
         upload.isEnabled = false
-        CorpusZip.clearGenerated(generatedDir)
         runTask("Generando corpus AOT (--auto)...") {
+            CorpusZip.clearGenerated(generatedDir)
             val start = SystemClock.elapsedRealtime()
             val log = NativeBuilder.generateAuto(elf.absolutePath, generatedDir.absolutePath)
             val seconds = (SystemClock.elapsedRealtime() - start) / 1000
@@ -175,6 +176,11 @@ class MainActivity : Activity() {
 
     private fun setBusy(busy: Boolean) {
         progress.visibility = if (busy) View.VISIBLE else View.GONE
+        if (busy) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         pickElf.isEnabled = !busy
         generate.isEnabled = !busy && elfFile.isFile
         upload.isEnabled = !busy && generated

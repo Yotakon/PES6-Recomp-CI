@@ -122,7 +122,11 @@ class GitHubClient(private val token: String, private val repo: String) {
     }
 
     private fun readBody(connection: HttpURLConnection): String {
-        val stream = if (connection.responseCode >= 400) connection.errorStream else connection.inputStream
+        val stream = try {
+            if (connection.responseCode >= 400) connection.errorStream else connection.inputStream
+        } catch (e: IOException) {
+            return ""
+        }
         return stream?.bufferedReader()?.use { it.readText() } ?: ""
     }
 

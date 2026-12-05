@@ -40,6 +40,12 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:text="El modo --auto analiza todo .text y puede usar varios GB de RAM y tardar minutos. Deja la pantalla encendida."
+            android:textSize="11sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="GitHub" />
 
