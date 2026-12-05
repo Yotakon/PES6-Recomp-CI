@@ -37,6 +37,45 @@ unsigned g_words_shown = 0;
 std::uint32_t g_next_list_id = 0x2000u;
 std::uint32_t g_next_callback_id = 0x3000u;
 std::map<std::uint32_t, std::uint32_t> g_list_stall;  // id -> stall
+struct PendingList {
+    std::uint32_t cbid = 0;
+    std::uint32_t arg = 0;
+    std::uint32_t list = 0;
+};
+std::map<std::uint32_t, PendingList> g_pending_lists;  // id -> callback pendiente
+
+// PspGeCallbackData: signal_func, signal_arg, finish_func, finish_arg.
+struct GeCallback {
+    std::uint32_t signal_func = 0;
+    std::uint32_t signal_arg = 0;
+    std::uint32_t finish_func = 0;
+    std::uint32_t finish_arg = 0;
+};
+std::map<std::uint32_t, GeCallback> g_callbacks;
+
+// El GE de verdad avisa al juego cuando termina una lista; PES 6 recicla sus
+// buffers de comandos desde ese callback. Sin invocarlo, el pool se agota, el
+// juego limpia el puntero de buffer actual y el escritor revienta en +8.
+bool log_event();  // definido abajo
+
+void fire_callback(Runtime &rt, AllegrexContext &caller, std::uint32_t func,
+                   std::uint32_t id, std::uint32_t arg) {
+    if (func == 0u) return;
+    if (const char *off = std::getenv("PES6_GE_CALLBACKS"); off && *off == '0') return;
+    AllegrexContext cb{};
+    cb.gpr[4] = id;
+    cb.gpr[5] = arg;
+    cb.gpr[28] = caller.gpr[28];          // gp del modulo
+    cb.gpr[29] = (caller.gpr[29] - 0x800u) & ~0xFu;
+    cb.gpr[31] = 0u;
+    if (!rt.invoke_isolated_aot(func, cb)) {
+        std::fprintf(stderr, "[ge] callback 0x%08X no registrado en el AOT\n", func);
+        return;
+    }
+    if (log_event()) {
+        std::fprintf(stderr, "[ge] callback 0x%08X id=%u arg=0x%08X\n", func, id, arg);
+    }
+}
 
 void init_config() {
     if (g_dump_init) return;
@@ -89,6 +128,20 @@ void capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
                      list);
         return;
     }
+    // Con stall=0 no hay longitud: se corta en el terminador habitual de una
+    // display list (0x0C000000 fin / 0x0D000000 fin con interrupcion) para no
+    // analizar 16 KB de relleno.
+    if (stall == 0u) {
+        const std::size_t words = got / 4u;
+        for (std::size_t i = 0; i < words; ++i) {
+            std::uint32_t w = 0u;
+            std::memcpy(&w, data + i * 4u, 4u);
+            if (w == 0x0C000000u || w == 0x0D000000u) {
+                got = (i + 1u) * 4u;
+                break;
+            }
+        }
+    }
     const auto stats = pes6::ge::scan(data, got);
     if (g_dump_enabled) {
         std::string path;
@@ -130,10 +183,15 @@ void pes6_install_ge(Runtime &rt) {
         rt.register_hle("sceGe_user", nid, [nid](Runtime &rt_, AllegrexContext &c) {
             const std::uint32_t list = c.gpr[4];
             const std::uint32_t stall = c.gpr[5];
+            const std::uint32_t cbid = c.gpr[6];
+            const std::uint32_t arg = c.gpr[7];
             const std::uint32_t id = g_next_list_id++;
             g_list_stall[id] = stall;
             capture_list(rt_, list, stall,
                          nid == 0xAB49E76Au ? "enqueue" : "enqueue-head", id);
+            // El finish no se dispara aqui: en hardware llega cuando el GE
+            // termina la lista, y el juego lo observa con ListSync/DrawSync.
+            if (g_callbacks.count(cbid) != 0u) g_pending_lists[id] = {cbid, arg, list};
             c.gpr[2] = id;
         });
     }
@@ -150,15 +208,36 @@ void pes6_install_ge(Runtime &rt) {
         c.gpr[2] = 0u;
     });
 
-    // Sync/draw-sync: las listas ya se han procesado de forma sincrona.
-    for (std::uint32_t nid : {0x03444EB4u, 0xB287BD61u}) {
-        rt.register_hle("sceGe_user", nid, [](Runtime &, AllegrexContext &c) {
-            if (log_event()) {
-                std::fprintf(stderr, "[ge] sync id=%u mode=%u\n", c.gpr[4], c.gpr[5]);
+    // Sync/draw-sync: aqui es donde el juego espera que la lista haya
+    // terminado, asi que es el momento de disparar el finish callback.
+    rt.register_hle("sceGe_user", 0x03444EB4u, [](Runtime &rt_, AllegrexContext &c) {
+        const std::uint32_t id = c.gpr[4];
+        if (log_event()) std::fprintf(stderr, "[ge] sync id=%u mode=%u\n", id, c.gpr[5]);
+        const auto it = g_pending_lists.find(id);
+        if (it != g_pending_lists.end()) {
+            const PendingList pending = it->second;
+            g_pending_lists.erase(it);
+            const auto cb = g_callbacks.find(pending.cbid);
+            if (cb != g_callbacks.end()) {
+                fire_callback(rt_, c, cb->second.finish_func, pending.cbid,
+                              pending.arg ? pending.arg : cb->second.finish_arg);
             }
-            c.gpr[2] = 0u;
-        });
-    }
+        }
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("sceGe_user", 0xB287BD61u, [](Runtime &rt_, AllegrexContext &c) {
+        if (log_event()) std::fprintf(stderr, "[ge] draw-sync mode=%u\n", c.gpr[4]);
+        auto pending = std::move(g_pending_lists);
+        g_pending_lists.clear();
+        for (const auto &entry : pending) {
+            const auto cb = g_callbacks.find(entry.second.cbid);
+            if (cb != g_callbacks.end()) {
+                fire_callback(rt_, c, cb->second.finish_func, entry.second.cbid,
+                              entry.second.arg ? entry.second.arg : cb->second.finish_arg);
+            }
+        }
+        c.gpr[2] = 0u;
+    });
 
     rt.register_hle("sceGe_user", 0xB448EC0Du, [](Runtime &, AllegrexContext &c) {
         if (log_event()) {
@@ -171,15 +250,27 @@ void pes6_install_ge(Runtime &rt) {
         c.gpr[2] = 0u;
     });
 
-    rt.register_hle("sceGe_user", 0xA4FC06A4u, [](Runtime &, AllegrexContext &c) {
+    rt.register_hle("sceGe_user", 0xA4FC06A4u, [](Runtime &rt_, AllegrexContext &c) {
+        const std::uint32_t data = c.gpr[4];
+        GeCallback cb{};
+        if (data != 0u) {
+            cb.signal_func = rt_.memory().load32(data);
+            cb.signal_arg = rt_.memory().load32(data + 4u);
+            cb.finish_func = rt_.memory().load32(data + 8u);
+            cb.finish_arg = rt_.memory().load32(data + 12u);
+        }
         const std::uint32_t id = g_next_callback_id++;
+        g_callbacks[id] = cb;
         if (log_event()) {
-            std::fprintf(stderr, "[ge] set-callback id=%u data=0x%08X\n", id, c.gpr[5]);
+            std::fprintf(stderr,
+                         "[ge] set-callback id=%u signal=0x%08X finish=0x%08X\n", id,
+                         cb.signal_func, cb.finish_func);
         }
         c.gpr[2] = id;
     });
     rt.register_hle("sceGe_user", 0x05DB22CEu, [](Runtime &, AllegrexContext &c) {
         if (log_event()) std::fprintf(stderr, "[ge] unset-callback id=%u\n", c.gpr[4]);
+        g_callbacks.erase(c.gpr[4]);
         c.gpr[2] = 0u;
     });
 }

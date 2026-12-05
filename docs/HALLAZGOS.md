@@ -319,3 +319,40 @@ de NID, PPSSPP solo como oraculo).
   `tools/ge_list_test.cpp` (target `ge_list_test` + `ctest`). Probadas con
   listas sinteticas; falta la lista real, que llega cuando el boot alcance GE o
   los overlays.
+
+## GE: puntero nulo del buffer de comandos (2026-12-05)
+
+Sintoma: `Guest memory access outside PSP RAM/EDRAM at 0x00000008` en
+`sub_08985034` (escritor de comandos), con `a0=0x00088000` (offset real dentro
+de EDRAM, no un puntero).
+
+Cadena medida con `PSPRECOMP_WATCH_WRITE=0x08AA2E2C PSPRECOMP_WATCH_WRITE_SIZE=0x2D8`:
+
+- El contexto grafico del juego vive en **`0x08AA2E5C`** (zona reservada del ELF,
+  cero al cargar). Lo inicializa `sub_08987490`, llamado desde `0x08983D74`.
+- `+0x0C` = indice de buffer actual (init `-1`); `+0x48` = buffer de comandos
+  actual (init 0); `+0x4C` = 4 buffers; `+0x144` = tabla de indices.
+- Secuencia real: init escribe `+0x48=0`; el asignador lo pone a `0x08AA30A0`
+  (slot 2); tras encolar la primera lista, el camino de "sin buffer libre" de
+  `0x08984228` deja `+0x0C=-1` y `+0x48=0`; el llamador ignora el error y el
+  siguiente `sw` en `0x08985034` revienta en `+8`.
+
+Causa: el juego recicla esos buffers con los callbacks del GE
+(`sceGeSetCallback`), y el HLE anterior devolvia un id falso sin invocarlos.
+Ahora se lee `PspGeCallbackData` (signal/finish) y el finish se dispara al
+`sceGeListSync`/`sceGeDrawSync` que observa el juego. El nulo persiste: falta
+que la tabla de indices quede en el estado que deja el GE real, que se puede
+comparar con PPSSPP (dump de los 0x2D8 bytes de `0x08AA2E5C` justo tras el
+`ListEnQueue`).
+
+### Listas reales capturadas (G0)
+
+Con `PES6_GE_DUMP=build/ge/lists` el boot deja dos listas:
+
+| Lista | Palabras | Contenido |
+| --- | --- | --- |
+| `0x089AD3F8` | 222 (hasta `0x0C000000`) | inicializacion de estado: `0x01`, `0x02`, `0x10`, `0x12`-`0x21`, ... |
+| `0x089D78C0` | 55 | textura `0xE2E3E4E5`, `0x36/0x53/0x5B/0x48/0x49`, `0x9C-0x9F` (vertices), `0x4C/0x4D` |
+
+`stall=0` en ambas: el corte se hace en el terminador `0x0C000000`. El
+histograma ya es representativo (`tools/ge_hist.py build/ge/lists`).
