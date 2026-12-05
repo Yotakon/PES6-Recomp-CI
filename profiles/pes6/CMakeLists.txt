@@ -5,7 +5,9 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
     message(WARNING
         "perfil pes6 sin corpus generado: ejecuta scripts/generar.sh; se construye "
         "solo el bootstrap para comprobar la cadena de compilacion")
-    add_executable(pes6_native "${PES6_PROFILE_DIR}/host/main.cpp")
+    add_executable(pes6_native "${PES6_PROFILE_DIR}/host/main.cpp"
+        "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
+        "${PES6_PROFILE_DIR}/host/resume_stubs.cpp")
     target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host")
     target_link_libraries(pes6_native PRIVATE psprecomp_core)
     return()
@@ -15,6 +17,8 @@ file(GLOB PES6_AOT CONFIGURE_DEPENDS "${PES6_GENERATED_DIR}/*.cpp")
 
 add_executable(pes6_native
     "${PES6_PROFILE_DIR}/host/main.cpp"
+    "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
+    "${PES6_PROFILE_DIR}/host/resume_stubs.cpp"
     ${PES6_AOT})
 
 target_include_directories(pes6_native PRIVATE
