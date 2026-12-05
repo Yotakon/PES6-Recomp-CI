@@ -31,19 +31,30 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Keystore de firma
+      - name: Keystore de firma (secreto unico ANDROID_KEY)
         env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
         run: |
-          mkdir -p android/keystore
-          printf '%s' "$KEYSTORE_B64" | base64 -d > android/keystore/pes6recomp.jks
+          if [ -z "$ANDROID_KEY" ]; then
+            echo "sin ANDROID_KEY: se compilara debug"
+            exit 0
+          fi
+          printf '%s' "$ANDROID_KEY" | base64 -d > /tmp/android_key.json
+          python3 - <<'PY'
+          import base64, json, os
+          key = json.load(open('/tmp/android_key.json'))
+          os.makedirs('android/keystore', exist_ok=True)
+          with open('android/keystore/pes6recomp.jks', 'wb') as fh:
+              fh.write(base64.b64decode(key['keystore']))
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write(f"KEYSTORE_PASSWORD={key['password']}\n")
+              env.write(f"KEY_ALIAS={key['alias']}\n")
+              env.write(f"KEY_PASSWORD={key['password']}\n")
+          PY
 
       - name: Compilar APK
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -f android/keystore/pes6recomp.jks ]; then
             gradle -p android assembleRelease --no-daemon
