@@ -86,6 +86,16 @@ class GitHubClient(private val token: String, private val repo: String) {
         }
     }
 
+    /** Lee un fichero de texto del repositorio (contents API, base64). */
+    fun fileContents(path: String): String {
+        val (code, body) = request("GET", "$api/repos/$repo/contents/$path")
+        if (code != 200) fail("no se pudo leer $path", code, body)
+        val content = JSONObject(body).optString("content", "")
+        if (content.isEmpty()) return ""
+        val raw = android.util.Base64.decode(content, android.util.Base64.DEFAULT)
+        return String(raw, Charsets.UTF_8)
+    }
+
     fun dispatchWorkflow(workflow: String, ref: String, inputs: Map<String, String>) {
         val payload = JSONObject()
             .put("ref", ref)

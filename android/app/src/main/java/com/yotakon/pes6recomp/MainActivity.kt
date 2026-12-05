@@ -191,15 +191,38 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    /** Copia las semillas empaquetadas a filesDir y devuelve su ruta. */
-    private fun ensureSeeds(): File? = try {
-        assets.open("pes6_semillas_auto.csv").use { input ->
-            seedsFile.outputStream().use { input.copyTo(it) }
+    /**
+     * Semillas: primero el repo (con el token guardado), luego el asset
+     * empaquetado. Asi se pueden actualizar sin recompilar el APK.
+     */
+    private fun ensureSeeds(): File? {
+        val token = prefs.getString("token", "").orEmpty().trim()
+        val repo = prefs.getString("repo", "Yotakon/PES6-Recomp").orEmpty().trim()
+        if (token.isNotEmpty() && repo.contains('/')) {
+            try {
+                val text = GitHubClient(token, repo)
+                    .fileContents("profiles/pes6/analysis/pes6_semillas_auto.csv")
+                if (text.isNotBlank()) {
+                    seedsFile.writeText(text)
+                    val count = text.lineSequence().count { it.isNotBlank() }
+                    message("semillas del repo: $count direcciones")
+                    return seedsFile
+                }
+            } catch (e: Exception) {
+                message("semillas del repo no disponibles (${e.message}); uso las empaquetadas")
+            }
         }
-        seedsFile
-    } catch (e: Exception) {
-        message("sin semillas: ${e.message}")
-        null
+        return try {
+            assets.open("pes6_semillas_auto.csv").use { input ->
+                seedsFile.outputStream().use { input.copyTo(it) }
+            }
+            val count = seedsFile.readLines().count { it.isNotBlank() }
+            message("semillas empaquetadas: $count direcciones")
+            seedsFile
+        } catch (e: Exception) {
+            message("sin semillas: ${e.message}")
+            null
+        }
     }
 
     private fun unitSpan(): Int = when (unitGroup.checkedButtonId) {
