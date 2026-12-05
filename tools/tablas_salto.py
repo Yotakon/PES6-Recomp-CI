@@ -145,8 +145,15 @@ def find_prologues(image, lo, hi, intervals):
     return sorted(set(found))
 
 
-def const_of(image, window, reg, index):
-    """Resuelve `lui` + (`addiu`|`ori`) de un registro dentro de la ventana."""
+def const_of(image, window, reg, index, depth=0):
+    """Resuelve `lui` + (`addiu`|`ori`) de un registro dentro de la ventana.
+
+    Encadena registros: `v0 = a3 - 0x281c` con `a3 = lui 0x089b` da
+    0x089AD7E4. Sin esto no se detectan las tablas cuyo puntero se construye en
+    dos pasos, que es el caso de sub_08984DC0 (tabla 0x089AD7E4).
+    """
+    if depth > 4:
+        return None
     high = None
     low = None
     for k in range(index - 1, max(-1, index - 20), -1):
@@ -157,11 +164,19 @@ def const_of(image, window, reg, index):
         if insn.mnemonic == "lui":
             high = int(parts[1].strip(), 0)
         elif insn.mnemonic in ("addiu", "ori") and len(parts) >= 3:
-            low = int(parts[2].strip(), 0)
+            value = int(parts[2].strip(), 0)
+            base = const_of(image, window, parts[1].strip(), k, depth + 1)
+            if base is not None:
+                if insn.mnemonic == "ori":
+                    return (base | (value & 0xFFFF)) & 0xFFFFFFFF
+                return (base + value) & 0xFFFFFFFF
+            low = value
         if high is not None and low is not None:
             if insn.mnemonic == "ori":
                 return (high << 16) | (low & 0xFFFF)
             return (high << 16) + low
+    if high is not None and low is None:
+        return high << 16  # `lui` sin `addiu`: base tal cual
     return None
 
 
@@ -237,6 +252,37 @@ def scan_jump_tables(image, lo, hi, wanted):
             for target in found:
                 targets.setdefault(target, []).append(table)
     return tables, targets
+
+
+def table_coverage(image, tables, intervals, lo, hi):
+    """Destinos de tabla que caen DENTRO de una funcion ya conocida.
+
+    El generador emite cada funcion como un bloque de C++ con sus etiquetas
+    internas, pero un `jr` por tabla sale del flujo y el runtime no encuentra
+    nada en ese PC: el destino no es una funcion nueva, es un bloque que falta
+    en la funcion que lo contiene. Esta lista es el trabajo pendiente del
+    codegen (caso real: 0x08984DEC dentro de sub_08984DC0).
+    """
+    rows = []
+    for table in tables:
+        base = table["table"]
+        for i in range(64):
+            value = image.word(base + 4 * i)
+            if not image.is_code(value, lo, hi):
+                continue
+            owner = None
+            for start, end in intervals:
+                if start <= value < end:
+                    owner = start
+                    break
+            if owner is None or owner == value:
+                continue
+            rows.append({"jr": f"0x{table['jr']:08X}",
+                         "table": f"0x{base:08X}",
+                         "index": i,
+                         "target": f"0x{value:08X}",
+                         "owner": f"0x{owner:08X}"})
+    return rows
 
 
 def scan_data_pointers(image, elf, lo, hi, wanted):
@@ -344,6 +390,8 @@ def main():
     parser.add_argument("--hi", default=hex(DEFAULT_HI), help="fin de .text")
     parser.add_argument("--solo-prologos", action="store_true",
                         help="no busca tablas ni punteros; solo prólogos")
+    parser.add_argument("--tablas-csv",
+                        help="CSV de destinos de tabla dentro de funciones ya conocidas")
     parser.add_argument("--check", action="store_true",
                         help="no escribe CSV; solo resume")
     parser.add_argument("--max-size", type=int, default=0x2000,
@@ -433,16 +481,30 @@ def main():
             }, fh, indent=1)
         print(f"informe: {args.json}")
 
+    if args.tablas_csv:
+        coverage = table_coverage(image, tables, intervals, lo, hi)
+        os.makedirs(os.path.dirname(args.tablas_csv) or ".", exist_ok=True)
+        with open(args.tablas_csv, "w", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=["jr", "table", "index",
+                                                    "target", "owner"])
+            writer.writeheader()
+            writer.writerows(coverage)
+        print(f"destinos de tabla dentro de funciones conocidas: {len(coverage)} "
+              f"-> {args.tablas_csv}")
     if args.check:
         return 0
-    if args.out:
+    if args.out and not rows:
+        print("sin candidatos: no se escribe --out")
+    elif args.out:
         os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
         with open(args.out, "w", newline="") as fh:
             writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
             writer.writeheader()
             writer.writerows(rows)
         print(f"escrito: {args.out} ({len(rows)} filas)")
-    if args.verified:
+    if args.verified and not rows:
+        print("sin candidatos: no se escribe --verified")
+    elif args.verified:
         os.makedirs(os.path.dirname(args.verified) or ".", exist_ok=True)
         with open(args.verified, "w", newline="") as fh:
             writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))

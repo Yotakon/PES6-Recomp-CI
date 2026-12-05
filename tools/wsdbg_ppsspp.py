@@ -301,11 +301,13 @@ def cmd_ge_ctx(ws, args):
     if not args.watch:
         return
     end = time.time() + args.watch
-    last = (snap["flag"], snap["top"], snap["buffer"])
+    last = (snap["flag"], snap["top"], snap["buffer"],
+            tuple(e[4] for e in snap["entries"]))
     while time.time() < end:
         time.sleep(0.2)
         snap = ge_snapshot(read_bytes(ws, GE_BASE, GE_SPAN))
-        cur = (snap["flag"], snap["top"], snap["buffer"])
+        cur = (snap["flag"], snap["top"], snap["buffer"],
+               tuple(e[4] for e in snap["entries"]))
         if cur != last:
             last = cur
             print("-- cambio")

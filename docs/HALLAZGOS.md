@@ -380,3 +380,36 @@ indice siguiente o `-1`, y `+0x48` apunta a la entrada en uso. En nuestro boot
 la init deja la pila vacia (`+0x0C=-1`, todos los enlaces `-1`), el juego empuja
 una entrada (slot 2 = `0x08AA30A0`) y el siguiente pop falla, que es el camino
 que anula `+0x48` antes del crash en `0x08985034`.
+
+## GE: oraculo real y causa del puntero nulo (2026-12-05)
+
+La ISO de PES 6 no estaba en el dispositivo; se descargo del release
+`material-C` del repo PES-PSP (`ULES00476.iso`, 1.248.329.728 B). Con
+`tools/oraculo_ge.sh ISO [puerto] [segundos]` se lanza PPSSPPHeadless
+(`--debugger-run`) y se vuelca el contexto del GE con `wsdbg_ppsspp.py ge-ctx`.
+
+Primera comparacion (estado de reposo del juego real): `flag=1`, `top=-1`,
+`buffer=0x00000000`, enlaces `-1`; el slot 2 tiene `+4=0x489E3B40`,
+`+8=0x489E3BC0`. **Coincide con nuestro runtime**: el nulo no venia de
+inicializar mal el contexto.
+
+La causa real es de flujo: `sub_08984DC0` (a0<5) salta por tabla en
+`0x089AD7E4` a `0x08984DEC` — el caso que ejecuta `sceGeDrawSync` y el epilogo.
+El generador no emite ese bloque, el PC se quedaba sin funcion, el modo
+`skip-misses` devolvia a `$ra` y el juego seguia con el pool de buffers
+incoherente; el siguiente `pop` fallaba, ponia `+0x48=0` y el escritor
+`0x08985034` reventaba en `+8`.
+
+Con `0x08984DEC` registrado como funcion nativa (DrawSync + `lw ra,0(sp)`,
+`sp+=16`, `pc=ra`) el boot deja de caer y llega al limite de despachos, creando
+mas hilos (`0x0882CE60`, `0x0882CE14`). Es un parche de una direccion: el arreglo
+general es que el codegen emita los destinos de tabla como bloques.
+
+### Herramientas
+
+- `tools/tablas_salto.py`: resuelve `lui` + `addiu` encadenados
+  (`v0 = a3 - 0x281c`, `a3 = lui 0x089b`), que antes no veia; y `--tablas-csv`
+  lista los destinos de tabla que caen dentro de funciones ya conocidas y por
+  tanto no se generan como bloque (**1.255** con el corpus actual).
+- `tools/wsdbg_ppsspp.py` + `tools/oraculo_ge.sh`: oraculo listo y probado
+  contra PPSSPPHeadless b912959.
