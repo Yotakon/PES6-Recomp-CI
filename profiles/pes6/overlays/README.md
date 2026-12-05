@@ -1,0 +1,90 @@
+# Overlays de PES 6 PSP (`over.afs`)
+
+Subsistema **ovl**. Aquí vive todo lo específico de los módulos de código que el
+EBOOT carga desde `PSP_GAME/USRDIR/over.afs`; el ELF principal y su AOT son de
+otro subsistema.
+
+Formato del contenedor, medidas y mapa de funciones:
+[`docs/HALLAZGOS.md`](../../../docs/HALLAZGOS.md#overlays-overafs-y-formato-mwo3-2026-12-04).
+
+## Contenido
+
+| Ruta | Qué es |
+| --- | --- |
+| `analysis/pes6_ovl_modules.csv` | 37 módulos: id, carga, texto/datos/bss, tipo y funciones |
+| `analysis/pes6_ovl_targets.csv` | 834 destinos `jal` del EBOOT fuera de `.text`, con overlays candidatos |
+| `scripts/generar_analisis.sh` | refresca `analysis/ovl/` (mapa y llamadas completas) y copia los resúmenes aquí |
+| `scripts/generar_aot.sh` | genera AOT por overlay con `psp_recomp --auto` |
+| `generated/` | corpus AOT por overlay y `registro_overlays.*` (**ignorado por git**) |
+| `host/overlay_aot.hpp` | declaración que debe usar el cargador al montar un overlay |
+
+El extractor canónico es [`tools/extraer_overlays.py`](../../../tools/extraer_overlays.py).
+Los ELF sintéticos quedan en `analysis/ovl/elf/<nombre>.elf` con `.text` en la
+dirección de carga y `.data` en `load + text + 0x40`.
+
+## Estado medido
+
+- 36 módulos `MWo3` reales + `area4_dummy` declarado sin payload.
+- 23 con código y 13 de datos/heap; los de datos no necesitan AOT.
+- Texto 7.060.412 B, datos 1.704.388 B, bss 15.724.928 B.
+- 34.980 funciones heurísticas (91,6 % del texto); `game.ovl` es el mayor
+  (3,45 MB de texto, 12.011 funciones).
+- 834 destinos `jal` del EBOOT fuera de `.text` (454 desde el AOT actual);
+  387 tienen función conocida en algún overlay.
+- 14.110 llamadas de overlays al texto de otro overlay: el dispatch por
+  `(overlay_id, pc)` es obligatorio, no basta la dirección.
+
+## Análisis
+
+```sh
+# extrae, genera un ELF por módulo y analiza (2-3 min en el teléfono)
+profiles/pes6/overlays/scripts/generar_analisis.sh
+
+# o solo listar / un módulo
+tools/extraer_overlays.py --afs assets/pes6_over.afs --listar
+tools/extraer_overlays.py --afs assets/pes6_over.afs --solo game.ovl -o analysis/ovl
+```
+
+Requiere `assets/pes6_over.afs` y `assets/pes6_EBOOT.ELF`. Nada de bytes del
+juego entra en git: `analysis/ovl/{raw,elf}` y `overlays/generated/` están
+ignorados.
+
+## AOT por overlay
+
+```sh
+# un módulo (recomendado; game.ovl tarda varios minutos solo en analizar)
+profiles/pes6/overlays/scripts/generar_aot.sh bootset.ovl
+
+# todos los módulos con código (largo)
+profiles/pes6/overlays/scripts/generar_aot.sh
+```
+
+`generar_aot.sh` llama a `psp_recomp <elf> --auto <dir> <load> 0x20000
+<seeds.txt>` usando como semillas el mapa heurístico del overlay. Después:
+
+1. Renombra los símbolos de cada unidad:
+   `recomp_unit_NNNN` → `recomp_unit_ovl_<slug>_NNNN` (el prefijo
+   `recomp_unit_` se conserva para que `Runtime` la marque encadenable),
+   `register_generated_unit_N` → `ovl_<slug>_reg_N` y
+   `register_generated_functions` → `ovl_<slug>_register`.
+2. Elimina la llamada a `runtime.register_generated_unit(...)`: el registro
+   denso asume una única base/span y con overlays se desactiva; se usa la tabla
+   exacta de `register_function`.
+3. Genera `generated/registro_overlays.cpp` con
+   `bool registrar_overlay_aot(Runtime&, const char* nombre)`.
+
+Varios overlays comparten ventana (`0x08D4E800` lo usan `game`, `select`,
+`lobby`...). El cargador debe llamar a `registrar_overlay_aot` **después** de
+copiar el módulo a RAM: las entradas del nuevo overlay sobrescriben las del
+anterior en esa ventana. Las llamadas entre módulos salen por
+`Runtime::invoke_chained_call`/dispatch por PC, así que solo resuelven si el
+otro overlay también está registrado.
+
+## Pendiente
+
+- Cargador real de `over.afs` (copiar texto/datos a `load` y `load+text+0x40` y
+  llamar a `registrar_overlay_aot`).
+- Generar y compilar el corpus de `game.ovl` y compañía: el análisis `--auto`
+  de 3,45 MB tarda varios minutos; conviene hacerlo por módulos.
+- Cobertura de funciones: 91,6 % heurística; los huecos son datos/tablas y
+  prólogos sin referencia estática.

@@ -452,6 +452,122 @@ def resumen_md(overlays, filas_func, filas_llam, filas_main, totales):
     return "\n".join(L)
 
 
+def _slug(nombre):
+    return nombre.replace(".ovl", "").replace("-", "_")
+
+
+def _renombrar_unidad(directorio, slug):
+    """Renombra simbolos de una unidad --auto para que no choquen entre overlays.
+
+    El prefijo `recomp_unit_` se conserva porque Runtime::register_function lo
+    usa para marcar la entrada como encadenable.
+    """
+    import glob
+    import re
+    patrones = [
+        (re.compile(r"recomp_unit_(\d+)"), r"recomp_unit_ovl_%s_\1" % slug),
+        (re.compile(r"register_generated_unit_(\d+)"), r"ovl_%s_reg_\1" % slug),
+        (re.compile(r"register_generated_functions"), r"ovl_%s_register" % slug),
+    ]
+    for ruta in glob.glob(os.path.join(directorio, "*.cpp")) + \
+            glob.glob(os.path.join(directorio, "*.hpp")):
+        with open(ruta) as fh:
+            texto = fh.read()
+        for patron, reemplazo in patrones:
+            texto = patron.sub(reemplazo, texto)
+        # El registro denso asume una unica base/span; con overlays se desactiva
+        # a proposito y se usa la tabla exacta de registro_function.
+        texto = re.sub(r"^[ \t]*runtime\.register_generated_unit\([^\n]*\n",
+                       "", texto, flags=re.M)
+        with open(ruta, "w") as fh:
+            fh.write(texto)
+
+
+def generar_aot(overlays, destino, psp_recomp, span, verbose=False):
+    """Genera un corpus --auto por overlay y el registro de carga por modulo."""
+    import glob
+    import shutil
+    import subprocess
+
+    if not os.path.exists(psp_recomp):
+        sys.exit("falta %s: compila psp_recomp" % psp_recomp)
+    os.makedirs(destino, exist_ok=True)
+    for ov in overlays:
+        if not ov.present or ov.text_size <= 0x40:
+            continue
+        if ov.estado() == "datos":
+            continue
+        slug = _slug(ov.name)
+        salida = os.path.join(destino, slug)
+        if os.path.isdir(salida):
+            shutil.rmtree(salida)
+        elf = os.path.join(ov._elf_dir, slug + ".elf")
+        if not os.path.exists(elf):
+            continue
+        semillas = os.path.join(salida, "seeds.txt")
+        os.makedirs(salida, exist_ok=True)
+        if ov.funcs:
+            with open(semillas, "w") as fh:
+                for addr in sorted(ov.funcs):
+                    fh.write("0x%08X\n" % addr)
+        cmd = [psp_recomp, elf, "--auto", salida, "0x%08X" % ov.load,
+               str(span)]
+        if ov.funcs:
+            cmd.append(semillas)
+        if verbose:
+            print("AOT %s (%d semillas)" % (ov.name, len(ov.funcs)),
+                  file=sys.stderr)
+        res = subprocess.run(cmd, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True)
+        if res.returncode != 0:
+            print("aviso: psp_recomp fallo en %s:\n%s"
+                  % (ov.name, res.stdout[-800:]), file=sys.stderr)
+            shutil.rmtree(salida, ignore_errors=True)
+            continue
+        _renombrar_unidad(salida, slug)
+        unidades = len(glob.glob(os.path.join(salida, "generated_unit_*.cpp")))
+        with open(os.path.join(salida, "overlay.json"), "w") as fh:
+            json.dump({"overlay": ov.name, "slug": slug, "load": ov.load,
+                       "unidades": unidades, "semillas": len(ov.funcs)}, fh,
+                      indent=1)
+
+    # El registro se construye con TODOS los modulos ya generados, para que
+    # generar uno a uno no borre los anteriores.
+    generados = []
+    for ruta in sorted(glob.glob(os.path.join(destino, "*", "overlay.json"))):
+        with open(ruta) as fh:
+            generados.append(json.load(fh))
+    generados.sort(key=lambda g: g["slug"])
+
+    # registro de carga: un unico punto para el dispatcher de overlays
+    hpp = os.path.join(destino, "registro_overlays.hpp")
+    cpp = os.path.join(destino, "registro_overlays.cpp")
+    with open(hpp, "w") as fh:
+        fh.write("#pragma once\n\n")
+        fh.write("namespace psprecomp {\nclass Runtime;\n\n")
+        for g in generados:
+            fh.write("void ovl_%s_register(Runtime &);\n" % g["slug"])
+        fh.write("\nbool registrar_overlay_aot(Runtime &, const char *nombre);\n")
+        fh.write("} // namespace psprecomp\n")
+    with open(cpp, "w") as fh:
+        fh.write('#include "registro_overlays.hpp"\n')
+        fh.write('#include "psprecomp/runtime.hpp"\n')
+        fh.write("#include <cstring>\n\n")
+        fh.write("namespace psprecomp {\n")
+        fh.write("bool registrar_overlay_aot(Runtime &rt, const char *nombre) {\n")
+        fh.write("    if (nombre == nullptr) return false;\n")
+        for g in generados:
+            fh.write('    if (std::strcmp(nombre, "%s") == 0) { '
+                     "ovl_%s_register(rt); return true; }\n"
+                     % (g["slug"], g["slug"]))
+        fh.write("    return false;\n}\n} // namespace psprecomp\n")
+    with open(os.path.join(destino, "registro_overlays.json"), "w") as fh:
+        json.dump({"span": span, "overlays": generados}, fh, indent=1)
+    print("AOT overlays: %d modulos, %d unidades -> %s"
+          % (len(generados), sum(g["unidades"] for g in generados), destino))
+    return generados
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__,
@@ -469,9 +585,17 @@ def main():
                     help="extrae pero no descubre funciones")
     ap.add_argument("--sin-prologos", action="store_true",
                     help="no siembra prologos (mas rapido, menos cobertura)")
-    ap.add_argument("--aot", default="profiles/pes6/analysis/pes6_functions_aot.csv",
+    ap.add_argument("--aot-csv",
+                    default="profiles/pes6/analysis/pes6_functions_aot.csv",
                     help="CSV del corpus AOT para separar las llamadas que "
                          "bloquean el port")
+    ap.add_argument("--generar-aot", default=None, metavar="DIR",
+                    help="genera AOT por overlay en DIR (p. ej. "
+                         "profiles/pes6/overlays/generated)")
+    ap.add_argument("--psp-recomp", default="build/psprecomp/psp_recomp",
+                    help="binario psp_recomp para --generar-aot")
+    ap.add_argument("--span", default="0x20000",
+                    help="tamano de unidad de psp_recomp --auto (0x20000)")
     ap.add_argument("--con-psp-analyze", action="store_true",
                     help="ejecuta tambien psp_analyze sobre cada ELF")
     ap.add_argument("--psp-analyze", default="build/psprecomp/psp_analyze",
@@ -563,7 +687,7 @@ def main():
     filas_main = []
     main_destinos = main_aot = main_en_texto = main_resueltos = 0
     main_aot_resueltos = 0
-    aot = cargar_aot(a.aot)
+    aot = cargar_aot(a.aot_csv)
     if os.path.exists(a.eboot):
         em = Elf(a.eboot)
         t = em.section(".text")
@@ -611,6 +735,10 @@ def main():
                                ",".join(func) or "-",
                                ",".join(sorted(set(zona))) or "-",
                                desde_aot))
+
+    if a.generar_aot:
+        generar_aot(overlays, a.generar_aot, a.psp_recomp,
+                    int(a.span, 0), a.verbose)
 
     # indices
     with open(os.path.join(outdir, "index.json"), "w") as fh:

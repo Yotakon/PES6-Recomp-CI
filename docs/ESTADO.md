@@ -153,6 +153,8 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 - Extraidos y analizados con `tools/extraer_overlays.py`: **36 modulos `MWo3`
   reales + `area4_dummy`** (id 0x23) que el EBOOT declara pero no tiene payload;
   comparte ventana con `ime.ovl` en `0x090FD800`.
+- Perfil propio en `profiles/pes6/overlays/`: `analysis/pes6_ovl_*`, scripts de
+  analisis/AOT, `host/overlay_aot.hpp` y `generated/` (ignorado por git).
 - El contenedor es `over.afs` (9.666.560 B), no `0_text.afs`. Formato en
   [HALLAZGOS.md](HALLAZGOS.md#overlays-overafs-y-formato-mwo3-2026-12-04);
   `analysis/ovl/elf/<nombre>.elf` tiene `.text` en `load` y `.data` en

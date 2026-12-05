@@ -18,6 +18,7 @@ juego ni código ya recompilado de terceros.
 | `host/main.cpp` | Bootstrap: carga el ELF, registra el AOT y puede ejecutar |
 | `scripts/generar_aot.sh` | Generación por lotes (convierte `instructions` a `size` y limpia el registro) |
 | `generated/` | Corpus AOT (derivado del juego, **ignorado por git**) |
+| `overlays/` | Subsistema de overlays `MWo3`: análisis, AOT por módulo y registro |
 
 ## Cadena
 

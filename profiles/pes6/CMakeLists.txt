@@ -29,6 +29,15 @@ endif()
 
 file(GLOB PES6_AOT CONFIGURE_DEPENDS "${PES6_GENERATED_DIR}/*.cpp")
 
+# Corpus AOT de overlays (opcional): profiles/pes6/overlays/generated/<slug>/
+set(PES6_OVL_DIR "${PES6_PROFILE_DIR}/overlays")
+file(GLOB PES6_OVL_AOT CONFIGURE_DEPENDS
+    "${PES6_OVL_DIR}/generated/*/*.cpp"
+    "${PES6_OVL_DIR}/generated/registro_overlays.cpp")
+if(PES6_OVL_AOT)
+    list(APPEND PES6_AOT ${PES6_OVL_AOT})
+endif()
+
 add_executable(pes6_native
     "${PES6_PROFILE_DIR}/host/main.cpp"
     "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
@@ -40,6 +49,8 @@ add_executable(pes6_native
 
 target_include_directories(pes6_native PRIVATE
     "${PES6_GENERATED_DIR}"
+    "${PES6_OVL_DIR}/generated"
+    "${PES6_OVL_DIR}/host"
     "${PES6_PROFILE_DIR}/host"
     "${CMAKE_SOURCE_DIR}/src")
 
