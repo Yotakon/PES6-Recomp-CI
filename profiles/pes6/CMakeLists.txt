@@ -17,7 +17,7 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "solo el bootstrap para comprobar la cadena de compilacion")
     add_executable(pes6_native "${PES6_PROFILE_DIR}/host/main.cpp"
         "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
-        "${PES6_RESUME_SOURCE}"
+        "${PES6_PROFILE_DIR}/host/bootstrap_stubs.cpp"
         "${PES6_PROFILE_DIR}/host/hle_core.cpp")
     target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host")
     target_link_libraries(pes6_native PRIVATE psprecomp_core)
