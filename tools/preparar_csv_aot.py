@@ -8,19 +8,25 @@
 El CSV de `psp_analyze`/`report_functions_auto.csv` tiene como tercera columna
 el numero de instrucciones (decimal), no el tamano. Pasarlo directamente hace
 que el generador interprete "60" como 0x60 bytes (24 instrucciones) y trunque
-cada funcion. Este conversor escribe un CSV intermedio con el tamano correcto
-(`instrucciones * 4`, que incluye los delay slots).
+cada funcion.
+
+Ademas `psp_analyze` **no cuenta los delay slots**, asi que `instrucciones*4`
+tambien se queda corto (4 B por cada rama/salto/llamada). Con el ELF se
+recalcula el final real de cada funcion con `extremos_funciones`: el mayor pc
+alcanzable mas su hueco, que es lo que necesita el generador contiguo.
 
 Uso:
-  tools/preparar_csv_aot.py ENTRADA.csv SALIDA.csv
+  tools/preparar_csv_aot.py ENTRADA.csv SALIDA.csv --elf assets/pes6_EBOOT.ELF
+  tools/preparar_csv_aot.py ENTRADA.csv SALIDA.csv --elf ELF --seeds funciones.csv
   tools/preparar_csv_aot.py ENTRADA.csv SALIDA.csv --check
-  tools/preparar_csv_aot.py ENTRADA.csv SALIDA.csv --stats
 
 Salida: cabecera `name,address,size` y una fila por funcion unica.
 """
 import argparse
 import csv
 import sys
+
+from extremos_funciones import extents, load_text
 
 
 def read_rows(path):
@@ -35,6 +41,13 @@ def read_rows(path):
                 "se esperaba el CSV de psp_analyze"
             )
         return list(reader)
+
+
+def read_seeds(path):
+    if not path:
+        return frozenset()
+    with open(path, newline="") as fh:
+        return frozenset(int(row["address"], 0) for row in csv.DictReader(fh))
 
 
 def to_size(row):
@@ -52,6 +65,10 @@ def main():
     )
     ap.add_argument("entrada", help="CSV de psp_analyze (columna instructions)")
     ap.add_argument("salida", help="CSV intermedio para psp_recomp")
+    ap.add_argument("--elf", help="ELF descifrado; recalcula el final real "
+                    "(recomendado: instrucciones*4 trunca los delay slots)")
+    ap.add_argument("--seeds", help="CSV con todas las entradas conocidas; el "
+                    "recorrido se detiene al llegar a otra funcion")
     ap.add_argument("--check", action="store_true",
                     help="no escribe; valida y muestra un resumen")
     ap.add_argument("--stats", action="store_true",
@@ -59,11 +76,25 @@ def main():
     args = ap.parse_args()
 
     rows = read_rows(args.entrada)
+    seeds = read_seeds(args.seeds)
+    exact = None
+    if args.elf:
+        base, text = load_text(args.elf)
+        exact = extents(base, text, [int(r["address"], 0) for r in rows], seeds)
+    else:
+        print("aviso: sin --elf se usa instrucciones*4 y se truncan los delay "
+              "slots; pasa el ELF para el tamano exacto", file=sys.stderr)
+
     seen = set()
     out = []
     duplicates = 0
+    rewritten = 0
     for row in rows:
         address, instructions, size = to_size(row)
+        if exact is not None:
+            new_size = exact[address]
+            rewritten += new_size != size
+            size = new_size
         if address in seen:
             duplicates += 1
             continue
@@ -79,6 +110,8 @@ def main():
     print(f"instrucciones: {sum(instructions)}  bytes: {sum(sizes)}")
     print(f"tamano: min {min(sizes)} B  max {max(sizes)} B  "
           f"medio {sum(sizes) // len(sizes)} B")
+    if exact is not None:
+        print(f"tamano corregido por delay slots: {rewritten} funciones")
     if args.stats:
         buckets = {"<=64B": 0, "<=256B": 0, "<=1KiB": 0, ">1KiB": 0}
         for size in sizes:

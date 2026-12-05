@@ -35,6 +35,10 @@ tools/elf_info.py assets/pes6_eboot.elf --json
 tools/funciones.py assets/pes6_eboot.elf -o build/pes6/functions.json
 tools/funciones.py assets/pes6_eboot.elf --stats
 
+# Overlays de over.afs (MWo3): extrae los 37, genera ELF por modulo y analiza
+tools/extraer_overlays.py --afs assets/pes6_over.afs -o analysis/ovl
+tools/extraer_overlays.py --afs assets/pes6_over.afs --listar
+
 # Corpus AOT: psp_analyze da instrucciones, psp_recomp espera bytes
 tools/preparar_csv_aot.py profiles/pes6/analysis/pes6_functions_aot.csv build/funciones_size.csv
 tools/limpiar_unidad_aot.py profiles/pes6/generated/part_0000.cpp --check

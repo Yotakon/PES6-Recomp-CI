@@ -1,0 +1,691 @@
+#!/usr/bin/env python3
+"""Extrae y analiza los overlays de PES 6 PSP (`over.afs`, contenedor MWo3).
+
+Formato del contenedor (PSP, ULES00476)
+=======================================
+
+`over.afs` son trozos de 0x8000 B alineados a 0x8000. Los primeros 0x8000 B son
+un arbol de bloques del propio contenedor (pares u32 offset/tamano que se
+solapan; no hace falta para extraer). A partir de 0x8000 cada modulo empieza por
+la firma `MWo3` y esta alineado a 0x8000:
+
+    offset  tam  campo
+    0x00     4   "MWo3"
+    0x04     4   id (1..0x25; 0x23 = area4_dummy no esta en el fichero)
+    0x08     4   load_addr (direccion de carga en RAM, 0x08800000-0x0A000000)
+    0x0C     4   text_size
+    0x10     4   data_size
+    0x14     4   bss_size  (reserva extra; no se guarda en el fichero)
+    0x18     4   end = load_addr + 0x40 + text_size + data_size
+    0x1C     4   end (duplicado)
+    0x20  0x40   nombre ASCII ("game.ovl")
+    0x60  0x20   ceros
+    0x80  ...    text[text_size] seguido de data[data_size]
+
+En RAM el texto se copia en `load_addr` y los datos en
+`load_addr + text_size + 0x40` (hay un hueco de 0x40 B entre ambos; lo confirman
+los `lui/addiu` que apuntan a datos). El hueco no viaja en el fichero.
+
+Los overlays comparten ventanas de carga (p. ej. `game.ovl` y `select.ovl`
+cargan en 0x08D4E800), asi que una direccion sola es ambigua: el mapa de
+funciones debe ir por modulo.
+
+Uso
+===
+
+  ./extraer_overlays.py --afs over.afs -o analysis/ovl
+  ./extraer_overlays.py --afs over.afs -o analysis/ovl --sin-analizar
+  ./extraer_overlays.py --afs over.afs --listar
+  ./extraer_overlays.py --afs over.afs -o analysis/ovl --con-psp-analyze
+
+Salidas en `-o`:
+  index.json/index.csv      metadatos de los 37 (36 presentes + area4_dummy)
+  raw/<id>_<nombre>.bin     text+data tal cual
+  elf/<nombre>.elf          ELF sintetico (text/data en sus direcciones reales)
+  funciones.csv             mapa heuristico de funciones por overlay
+  llamadas.csv              cada `jal` dentro de funcion (generado, ignorado)
+  llamadas_cruzadas.csv     solo llamadas a otro overlay / datos / fuera
+  main_a_ovl.csv            los `jal` del EBOOT que caen en overlays
+  resumen.md                tablas y totales
+  reports/<nombre>.json     solo con --con-psp-analyze (psp_analyze)
+
+`raw/`, `elf/` y `reports/` son datos derivados del juego y estan ignorados por
+git; `index.*`, `funciones.csv`, `llamadas.csv`, `main_a_ovl.csv` y
+`resumen.md` solo contienen direcciones y metricas.
+"""
+import argparse
+import bisect
+import json
+import os
+import struct
+import sys
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+
+try:
+    from elf_info import Elf
+    from funciones import discover
+except ImportError as exc:  # pragma: no cover
+    sys.exit("faltan modulos de tools/: %s" % exc)
+
+MAGIC = b"MWo3"
+PAGE = 0x8000
+CABECERA = 0x80
+HUECO_DATOS = 0x40
+
+# Rangos del ELF principal (ULES00476)
+MAIN_TEXTO = (0x08804000, 0x08998A0C)
+MAIN_STUBS = (0x08998A0C, 0x08999134)
+RAM_PSP = (0x08800000, 0x0A000000)
+
+
+class Overlay:
+    def __init__(self, oid, name, offset, load, text, data, bss, end, end2,
+                 span=None):
+        self.id = oid
+        self.name = name
+        self.offset = offset
+        self.load = load
+        self.text_size = text
+        self.data_size = data
+        self.bss_size = bss
+        self.end = end
+        self.end2 = end2
+        self.span = span
+        self.present = True
+        self.elf = None
+        self.funcs = {}
+        self.jals = []
+        self.jal_total = 0
+        self.main_targets = 0
+        self.main_funcs = 0
+
+    @property
+    def data_addr(self):
+        return self.load + self.text_size + HUECO_DATOS
+
+    @property
+    def text_end(self):
+        return self.load + self.text_size
+
+    @property
+    def data_end(self):
+        return self.data_addr + self.data_size
+
+    @property
+    def bss_end(self):
+        return self.data_end + self.bss_size
+
+    def estado(self):
+        if not self.present:
+            return "ausente"
+        if self.text_size == 0:
+            return "vacio"
+        if self.text_size <= 0x40 and not self._texto_es_codigo():
+            return "datos+heap" if self.bss_size > 0x10000 else "datos"
+        if self.bss_size and self.text_size <= 0x40:
+            return "datos+heap"
+        return "codigo"
+
+    def _texto_es_codigo(self):
+        """True si el inicio del texto parece codigo y no una tabla de punteros."""
+        if self.elf is None or self.text_size < 4:
+            return False
+        w = struct.unpack_from("<I", self.elf.d, self.elf.section(".text")["off"])[0]
+        return w != 0 and not (RAM_PSP[0] <= w < RAM_PSP[1])
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "present": self.present,
+            "offset": self.offset,
+            "load": self.load,
+            "text_size": self.text_size,
+            "data_size": self.data_size,
+            "bss_size": self.bss_size,
+            "data_addr": self.data_addr,
+            "end": self.end,
+            "span": self.span,
+            "tipo": self.estado(),
+        }
+
+
+def parse_afs(data, verbose=False):
+    """Devuelve la lista de modulos MWo3 encontrados, validados."""
+    overlays = []
+    ids = {}
+    for off in range(0, len(data) - CABECERA, PAGE):
+        if data[off:off + 4] != MAGIC:
+            continue
+        campos = struct.unpack_from("<8I", data, off)
+        _, oid, load, text, dsize, bss, end, end2 = campos
+        if not (1 <= oid <= 0x40):
+            continue
+        if not (RAM_PSP[0] <= load < RAM_PSP[1]):
+            continue
+        nombre = data[off + 0x20:off + 0x60].split(b"\0")[0]
+        try:
+            nombre = nombre.decode("ascii")
+        except UnicodeDecodeError:
+            continue
+        if not nombre.endswith(".ovl"):
+            continue
+        if off + CABECERA + text + dsize > len(data):
+            continue
+        if end != load + HUECO_DATOS + text + dsize:
+            if verbose:
+                print("aviso: fin incoherente en %s (%08X != %08X)"
+                      % (nombre, end, load + HUECO_DATOS + text + dsize),
+                      file=sys.stderr)
+        if oid in ids:
+            print("aviso: id %#x repetido (%s y %s)" % (oid, ids[oid], nombre),
+                  file=sys.stderr)
+        ids[oid] = nombre
+        overlays.append(Overlay(oid, nombre, off, load, text, dsize, bss,
+                                end, end2))
+    overlays.sort(key=lambda o: o.id)
+    # tamano ocupado: hasta el siguiente MWo3 valido
+    for i, ov in enumerate(overlays):
+        fin = overlays[i + 1].offset if i + 1 < len(overlays) else len(data)
+        ov.span = fin - ov.offset
+    return overlays
+
+
+def leer_eboot(path):
+    """Nombres y direcciones que declara el ELF principal (incluye area4_dummy)."""
+    if not path or not os.path.exists(path):
+        return {}
+    e = Elf(path)
+    out = {}
+    for s in e.sections():
+        if s["addr"] and (s["name"].endswith(".ovl")
+                          or s["name"].endswith("_dummy")):
+            out[s["name"]] = s["addr"]
+    return out
+
+
+def completa_con_eboot(overlays, declarados):
+    """Anade los declarados en el EBOOT que no estan en over.afs."""
+    presentes = {o.name for o in overlays}
+    siguiente = max((o.id for o in overlays), default=0) + 1
+    # area4_dummy es el unico hueco real y comparte ventana con ime.ovl
+    huecos = [n for n in declarados if n not in presentes]
+    for nombre in sorted(huecos):
+        oid = 0x23 if nombre.startswith("area4") else siguiente
+        siguiente = max(siguiente, oid + 1)
+        ov = Overlay(oid, nombre, -1, declarados[nombre], 0, 0, 0, 0, 0, 0)
+        ov.present = False
+        overlays.append(ov)
+    overlays.sort(key=lambda o: o.id)
+    return overlays
+
+
+def construir_elf(ov, data_ref):
+    """ELF32 MIPS con .text y .data en sus direcciones reales."""
+    base = ov.offset + CABECERA
+    text = data_ref[base:base + ov.text_size]
+    data = data_ref[base + ov.text_size:base + ov.text_size + ov.data_size]
+
+    # Si el texto empieza por un puntero, no es una funcion: no sembrar entry.
+    entry = ov.load
+    if text:
+        w = struct.unpack_from("<I", text, 0)[0]
+        if w == 0 or RAM_PSP[0] <= w < RAM_PSP[1]:
+            entry = 0
+
+    shstr = b"\0.text\0.data\0.shstrtab\0"
+    off_text = 0x100
+    off_data = off_text + len(text)
+    off_shstr = (off_data + len(data) + 15) & ~15
+    shoff = (off_shstr + len(shstr) + 15) & ~15
+    ehsize = 52
+    phentsize = 32
+    shentsize = 40
+    phnum = 2
+    shnum = 4
+    ident = b"\x7fELF\x01\x01\x01" + b"\0" * 9
+    eh = struct.pack("<16sHHIIIIIHHHHHH", ident, 2, 8, 1, entry, ehsize, shoff,
+                     0x10A23001, ehsize, phentsize, phnum, shentsize, shnum, 3)
+    ph_text = struct.pack("<IIIIIIII", 1, off_text, ov.load, ov.load,
+                          len(text), len(text), 7, 0x1000)
+    ph_data = struct.pack("<IIIIIIII", 1, off_data, ov.data_addr, ov.data_addr,
+                          len(data), len(data), 7, 0x1000)
+
+    def sh(name, typ, flags, addr, off, size, align):
+        return struct.pack("<IIIIIIIIII", name, typ, flags, addr, off, size,
+                           0, 0, align, 0)
+
+    out = bytearray(eh + ph_text + ph_data)
+    out += b"\0" * (off_text - len(out))
+    out += text + data
+    out += b"\0" * (off_shstr - len(out))
+    out += shstr
+    out += b"\0" * (shoff - len(out))
+    out += sh(0, 0, 0, 0, 0, 0, 0)
+    out += sh(1, 1, 6, ov.load, off_text, len(text), 0x1000)
+    out += sh(7, 1, 3, ov.data_addr, off_data, len(data), 0x1000)
+    out += sh(19, 3, 0, 0, off_shstr, len(shstr), 1)
+
+    ov._entry_sembrado = entry != 0
+    return bytes(out), text + data
+
+
+def clasificar(ov, target, overlays):
+    """Clasifica un destino de `jal` respecto al overlay actual."""
+    if ov.load <= target < ov.text_end:
+        return "local_texto", ""
+    if ov.data_addr <= target < ov.data_end:
+        return "local_datos", ""
+    if ov.data_end <= target < ov.bss_end:
+        return "local_bss", ""
+    if MAIN_TEXTO[0] <= target < MAIN_TEXTO[1]:
+        return "principal", ""
+    if MAIN_STUBS[0] <= target < MAIN_STUBS[1]:
+        return "stub_import", ""
+    texto = [o.name for o in overlays
+             if o.present and o.load <= target < o.text_end]
+    if texto:
+        return "otro_ovl_texto", ",".join(texto)
+    datos = [o.name for o in overlays
+             if o.present and o.data_addr <= target < o.data_end]
+    if datos:
+        return "otro_ovl_datos", ",".join(datos)
+    bss = [o.name for o in overlays
+           if o.present and o.data_end <= target < o.bss_end]
+    if bss:
+        return "otro_ovl_bss", ",".join(bss)
+    return "fuera", ""
+
+
+def escanear_jal(texto, load):
+    """[(desde, destino)] de los `jal` del bloque de texto."""
+    out = []
+    for i in range(0, len(texto) - 3, 4):
+        w = struct.unpack_from("<I", texto, i)[0]
+        if (w >> 26) == 3:
+            desde = load + i
+            destino = ((desde + 4) & 0xF0000000) | ((w & 0x03FFFFFF) << 2)
+            out.append((desde, destino))
+    return out
+
+
+def analizar_overlay(ov, overlays, data_ref, prologos=True):
+    elf_path = os.path.join(ov._elf_dir, ov.name.replace(".ovl", ".elf"))
+    ov.elf = Elf(elf_path)
+    ov.funcs, _ = discover(ov.elf, prologos=prologos,
+                           usar_entry=getattr(ov, "_entry_sembrado", False))
+    base = ov.offset + CABECERA
+    texto = data_ref[base:base + ov.text_size]
+    crudos = escanear_jal(texto, ov.load)
+    ov.jal_total = len(crudos)
+    intervalos = sorted((f["addr"], f["addr"] + f["size"])
+                        for f in ov.funcs.values() if f["size"] > 0)
+    inicios = [a for a, _ in intervalos]
+    ov.jals = [j for j in crudos
+               if _en_funcion(j[0], intervalos, inicios)]
+    return ov
+
+
+def _en_funcion(addr, intervalos, inicios):
+    """True si la direccion cae dentro de una funcion descubierta."""
+    i = bisect.bisect_right(inicios, addr) - 1
+    return i >= 0 and addr < intervalos[i][1]
+
+
+def escribir_csv(path, cabecera, filas):
+    import csv
+    with open(path, "w", newline="") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(cabecera)
+        w.writerows(filas)
+
+
+def cargar_aot(path):
+    """Intervalos [inicio, fin) del corpus AOT (CSV de psp_analyze)."""
+    if not path or not os.path.exists(path):
+        return None
+    import bisect
+    import csv
+    intervalos = []
+    for r in csv.DictReader(open(path)):
+        try:
+            a = int(r["address"], 0)
+            n = int(r.get("instructions") or 0)
+        except (KeyError, ValueError):
+            continue
+        intervalos.append((a, a + n * 4))
+    intervalos.sort()
+    return (intervalos, [x[0] for x in intervalos])
+
+
+def en_aot(addr, aot):
+    if not aot:
+        return False
+    import bisect
+    intervalos, inicios = aot
+    i = bisect.bisect_right(inicios, addr) - 1
+    return i >= 0 and addr < intervalos[i][1]
+
+
+def resumen_md(overlays, filas_func, filas_llam, filas_main, totales):
+    L = []
+    L.append("# Overlays de PES 6 PSP (ULES00476)\n")
+    L.append("Generado por `tools/extraer_overlays.py`. Los bytes de los modulos")
+    L.append("no se versionan; este resumen solo tiene direcciones y metricas.\n")
+    L.append("## Contenedor `over.afs`\n")
+    L.append("- 36 modulos `MWo3` reales en el fichero; el 37 declarado por el")
+    L.append("  EBOOT (`area4_dummy`, id 0x23) no tiene payload: es un alias de")
+    L.append("  `ime.ovl`, que carga en la misma ventana (`0x090FD800`).")
+    L.append("- Cabecera de 0x80 B por modulo: id, carga, tamanos de texto/datos/bss,")
+    L.append("  fin y nombre. Texto en `load`, datos en `load + text + 0x40`.")
+    L.append("- Varios overlays comparten direccion de carga; no coexisten. El mapa")
+    L.append("  de funciones y el dispatch deben ir por modulo, no por direccion.\n")
+
+    L.append("## Modulos\n")
+    L.append("| id | overlay | carga | texto | datos | bss | tipo | funciones |")
+    L.append(" insns | cob. | jal | main | main fn |")
+    L.append("| ---: | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |")
+    L.append(" ---: | ---: | ---: | ---: |")
+    for ov in overlays:
+        nf = len(ov.funcs)
+        ins = sum(f["insns"] for f in ov.funcs.values())
+        cob = (100.0 * sum(f["size"] for f in ov.funcs.values())
+               / ov.text_size) if ov.text_size else 0.0
+        L.append("| %d | `%s` | `0x%08X` | %d | %d | %d | %s | %d | %d |"
+                 " %.1f%% | %d/%d | %d | %d |"
+                 % (ov.id, ov.name, ov.load, ov.text_size, ov.data_size,
+                    ov.bss_size, ov.estado(), nf, ins, cob, len(ov.jals),
+                    ov.jal_total, ov.main_targets, ov.main_funcs))
+
+    L.append("\n## Totales\n")
+    L.append("- Modulos: %d presentes + %d ausente(s)."
+             % (totales["presentes"], totales["ausentes"]))
+    L.append("- Texto: %d B (%d instrucciones); datos: %d B; bss: %d B."
+             % (totales["texto"], totales["texto"] // 4, totales["datos"],
+                totales["bss"]))
+    L.append("- Funciones heuristicas: %d; instrucciones cubiertas: %d (%.1f%%)."
+             % (totales["funciones"], totales["insns"], totales["cobertura"]))
+    L.append("- `jal` dentro de funciones de overlays: %d (de %d `jal` en todo"
+             " el texto, el resto son datos/tablas). Locales %d, al ELF"
+             " principal %d, a stubs %d, a texto de otro overlay %d,"
+             " sospechosos %d."
+             % (totales["jals"], totales["jals_total"],
+                totales["jals_local"],
+                totales["jals_principal"], totales["jals_stub"],
+                totales["jals_otro_texto"], totales["jals_sospechosos"]))
+    L.append("- `jal` del EBOOT fuera de `.text`/stubs: %d destinos, de ellos"
+             " %d desde el corpus AOT. %d caen en texto de overlay y %d"
+             " coinciden con una funcion descubierta."
+             % (totales["main_destinos"], totales["main_aot"],
+                totales["main_en_texto"], totales["main_resueltos"]))
+    L.append("- De los destinos llamados desde AOT, %d tienen funcion conocida"
+             " en algun overlay." % totales["main_aot_resueltos"])
+    L.append("- Correccion: las 435 de `ESTADO.md` son sitios de llamada"
+             " indirecta de `psp_analyze`, no destinos `jal`; el total real"
+             " depende de si se cuenta todo `.text` o solo el corpus AOT.")
+
+    L.append("\n## Destinos de `jal` del EBOOT en overlays\n")
+    L.append("Solo se cuentan destinos fuera de `.text`/stubs. `candidatos` son")
+    L.append("los overlays cuya ventana contiene la direccion; como comparten")
+    L.append("base, hay que resolver con el modulo activo. `aot` indica cuantas")
+    L.append("llamadas salen del corpus AOT actual (las que bloquean el port).\n")
+    L.append("| destino | veces | aot | candidatos | funcion | zona |")
+    L.append("| ---: | ---: | ---: | --- | --- | --- |")
+    for f in filas_main[:80]:
+        L.append("| `0x%08X` | %d | %d | %s | %s | %s |"
+                 % (f[1], f[0], f[5], f[2], f[3], f[4]))
+    if len(filas_main) > 80:
+        L.append("| ... | | | (%d mas en `main_a_ovl.csv`) | | |"
+                 % (len(filas_main) - 80))
+
+    L.append("\n## Metodo\n")
+    L.append("- Funciones: semillas `jal`, punteros en `.data`, pares `lui/addiu`")
+    L.append("  y prologos `addiu sp,sp,-N`; desensamblado con capstone hasta")
+    L.append("  terminador (`jr $ra`, `j`, `jr`) sin invadir otra semilla.")
+    L.append("- Un modulo cuyo texto empieza por 0 o por un puntero se trata como")
+    L.append("  stub/datos: no se siembra la direccion de carga como funcion.")
+    L.append("- Cobertura por debajo del 100%% en modulos con datos embebidos o")
+    L.append("  tablas de salto: igual que en el ELF principal, hay huecos.")
+    L.append("")
+    return "\n".join(L)
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--afs", required=True, help="over.afs de PES 6 PSP")
+    ap.add_argument("-o", "--salida", default="analysis/ovl",
+                    help="directorio de salida (por defecto analysis/ovl)")
+    ap.add_argument("--eboot", default="assets/pes6_EBOOT.ELF",
+                    help="ELF principal para completar los 37 y validar cargas")
+    ap.add_argument("--listar", action="store_true",
+                    help="solo lista los modulos y sale")
+    ap.add_argument("--solo", default=None,
+                    help="procesa solo este overlay (pruebas; p. ej. game.ovl)")
+    ap.add_argument("--sin-analizar", action="store_true",
+                    help="extrae pero no descubre funciones")
+    ap.add_argument("--sin-prologos", action="store_true",
+                    help="no siembra prologos (mas rapido, menos cobertura)")
+    ap.add_argument("--aot", default="profiles/pes6/analysis/pes6_functions_aot.csv",
+                    help="CSV del corpus AOT para separar las llamadas que "
+                         "bloquean el port")
+    ap.add_argument("--con-psp-analyze", action="store_true",
+                    help="ejecuta tambien psp_analyze sobre cada ELF")
+    ap.add_argument("--psp-analyze", default="build/psprecomp/psp_analyze",
+                    help="ruta a psp_analyze")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    a = ap.parse_args()
+
+    data = open(a.afs, "rb").read()
+    overlays = parse_afs(data, a.verbose)
+    declarados = leer_eboot(a.eboot)
+    if declarados:
+        overlays = completa_con_eboot(overlays, declarados)
+    if not overlays:
+        sys.exit("no se encontro ningun modulo MWo3 en %s" % a.afs)
+    if a.solo:
+        overlays = [o for o in overlays if o.name == a.solo]
+        if not overlays:
+            sys.exit("no existe el overlay %s" % a.solo)
+
+    if a.listar:
+        print("%3s %-28s %-10s %8s %8s %8s %s"
+              % ("id", "overlay", "carga", "texto", "datos", "bss", "tipo"))
+        for ov in overlays:
+            print("%3d %-28s 0x%08X %8d %8d %8d %s"
+                  % (ov.id, ov.name, ov.load, ov.text_size, ov.data_size,
+                     ov.bss_size, ov.estado()))
+        print("-- %d modulos (%d presentes)"
+              % (len(overlays), sum(1 for o in overlays if o.present)))
+        return 0
+
+    outdir = a.salida
+    raw_dir = os.path.join(outdir, "raw")
+    elf_dir = os.path.join(outdir, "elf")
+    rep_dir = os.path.join(outdir, "reports")
+    for d in (outdir, raw_dir, elf_dir):
+        os.makedirs(d, exist_ok=True)
+    if a.con_psp_analyze:
+        os.makedirs(rep_dir, exist_ok=True)
+
+    filas_func = []
+    filas_llam = []
+    total_texto = total_datos = total_bss = 0
+    total_func = total_insns = total_jals = total_jal_raw = 0
+    cnt = {"local_texto": 0, "principal": 0, "stub_import": 0,
+           "otro_ovl_texto": 0, "local_datos": 0, "local_bss": 0,
+           "otro_ovl_datos": 0, "otro_ovl_bss": 0, "fuera": 0}
+
+    for ov in overlays:
+        if not ov.present:
+            continue
+        elf_bytes, plano = construir_elf(ov, data)
+        nombre_base = ov.name.replace(".ovl", "")
+        with open(os.path.join(raw_dir, "%02d_%s.bin" % (ov.id, nombre_base)),
+                  "wb") as fh:
+            fh.write(plano)
+        elf_path = os.path.join(elf_dir, nombre_base + ".elf")
+        with open(elf_path, "wb") as fh:
+            fh.write(elf_bytes)
+        ov._elf_dir = elf_dir
+        total_texto += ov.text_size
+        total_datos += ov.data_size
+        total_bss += ov.bss_size
+
+        if not a.sin_analizar:
+            analizar_overlay(ov, overlays, data, prologos=not a.sin_prologos)
+            for f in ov.funcs.values():
+                filas_func.append((ov.name, "0x%08X" % f["addr"], f["size"],
+                                   f["insns"], f["term"], f["reason"]))
+            total_func += len(ov.funcs)
+            total_insns += sum(f["insns"] for f in ov.funcs.values())
+            total_jal_raw += ov.jal_total
+            for desde, destino in ov.jals:
+                tipo, cands = clasificar(ov, destino, overlays)
+                filas_llam.append((ov.name, "0x%08X" % desde,
+                                   "0x%08X" % destino, tipo, cands))
+                total_jals += 1
+                cnt[tipo] = cnt.get(tipo, 0) + 1
+            if a.con_psp_analyze:
+                import subprocess
+                ruta = os.path.join(rep_dir, nombre_base + ".json")
+                subprocess.run([a.psp_analyze, elf_path, ruta], check=False,
+                               stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+                if os.path.exists(ruta):
+                    rep = json.load(open(ruta))
+                    ov.psp = rep["automatic_analysis"]
+
+    # destinos del EBOOT que no caen en .text/stubs
+    filas_main = []
+    main_destinos = main_aot = main_en_texto = main_resueltos = 0
+    main_aot_resueltos = 0
+    aot = cargar_aot(a.aot)
+    if os.path.exists(a.eboot):
+        em = Elf(a.eboot)
+        t = em.section(".text")
+        texto = em.d[t["off"]:t["off"] + t["size"]]
+        destinos = {}
+        for desde, destino in escanear_jal(texto, t["addr"]):
+            if MAIN_TEXTO[0] <= destino < MAIN_TEXTO[1]:
+                continue
+            if MAIN_STUBS[0] <= destino < MAIN_STUBS[1]:
+                continue
+            veces, desde_aot = destinos.get(destino, (0, 0))
+            destinos[destino] = (veces + 1, desde_aot + en_aot(desde, aot))
+        main_destinos = len(destinos)
+        main_aot = sum(1 for v, f in destinos.values() if f > 0)
+        for destino in sorted(destinos):
+            veces, desde_aot = destinos[destino]
+            cands = [o for o in overlays
+                     if o.present and o.load <= destino < o.bss_end]
+            if not cands:
+                continue
+            func = []
+            zona = []
+            en_texto = False
+            for o in cands:
+                if destino in o.funcs:
+                    func.append(o.name)
+                if destino < o.text_end:
+                    zona.append("texto")
+                    en_texto = True
+                    o.main_targets += 1
+                    if destino in o.funcs:
+                        o.main_funcs += 1
+                elif destino < o.data_end:
+                    zona.append("datos")
+                else:
+                    zona.append("bss")
+            if en_texto:
+                main_en_texto += 1
+            if func:
+                main_resueltos += 1
+                if desde_aot:
+                    main_aot_resueltos += 1
+            filas_main.append((veces, destino,
+                               ",".join(o.name for o in cands),
+                               ",".join(func) or "-",
+                               ",".join(sorted(set(zona))) or "-",
+                               desde_aot))
+
+    # indices
+    with open(os.path.join(outdir, "index.json"), "w") as fh:
+        json.dump({"juego": "ULES00476", "afs": os.path.basename(a.afs),
+                   "overlays": [o.to_dict() for o in overlays]}, fh, indent=1)
+    escribir_csv(os.path.join(outdir, "index.csv"),
+                 ["id", "overlay", "presente", "offset", "load", "texto",
+                  "datos", "bss", "fin", "span", "tipo", "main_targets",
+                  "main_funcs"],
+                 [(o.id, o.name, int(o.present), o.offset, "0x%08X" % o.load,
+                   o.text_size, o.data_size, o.bss_size, "0x%08X" % o.end,
+                   o.span, o.estado(), o.main_targets, o.main_funcs)
+                  for o in overlays])
+
+    if not a.sin_analizar:
+        escribir_csv(os.path.join(outdir, "funciones.csv"),
+                     ["overlay", "address", "size", "instructions", "term",
+                      "seed"], filas_func)
+        escribir_csv(os.path.join(outdir, "llamadas.csv"),
+                     ["overlay", "from", "target", "tipo", "candidatos"],
+                     filas_llam)
+        escribir_csv(os.path.join(outdir, "llamadas_cruzadas.csv"),
+                     ["overlay", "from", "target", "tipo", "candidatos"],
+                     [f for f in filas_llam
+                      if f[3] in ("otro_ovl_texto", "otro_ovl_datos",
+                                  "otro_ovl_bss", "local_datos",
+                                  "local_bss", "fuera")])
+        escribir_csv(os.path.join(outdir, "main_a_ovl.csv"),
+                     ["veces", "target", "candidatos", "funcion", "zona",
+                      "desde_aot"],
+                     [(f[0], "0x%08X" % f[1], f[2], f[3], f[4], f[5])
+                      for f in filas_main])
+        totales = {
+            "presentes": sum(1 for o in overlays if o.present),
+            "ausentes": sum(1 for o in overlays if not o.present),
+            "texto": total_texto, "datos": total_datos, "bss": total_bss,
+            "funciones": total_func, "insns": total_insns,
+            "cobertura": (100.0 * total_insns * 4 / total_texto)
+            if total_texto else 0.0,
+            "jals": total_jals, "jals_total": total_jal_raw,
+            "jals_local": cnt["local_texto"],
+            "jals_principal": cnt["principal"],
+            "jals_stub": cnt["stub_import"],
+            "jals_otro_texto": cnt["otro_ovl_texto"],
+            "jals_sospechosos": (cnt["local_datos"] + cnt["local_bss"]
+                                 + cnt["otro_ovl_datos"]
+                                 + cnt["otro_ovl_bss"] + cnt["fuera"]),
+            "main_destinos": main_destinos, "main_aot": main_aot,
+            "main_en_texto": main_en_texto,
+            "main_resueltos": main_resueltos,
+            "main_aot_resueltos": main_aot_resueltos,
+        }
+        with open(os.path.join(outdir, "resumen.md"), "w") as fh:
+            fh.write(resumen_md(overlays, filas_func, filas_llam, filas_main,
+                                totales))
+
+    print("modulos %d (%d presentes) -> %s"
+          % (len(overlays), sum(1 for o in overlays if o.present), outdir))
+    print("texto %d B, datos %d B, bss %d B"
+          % (total_texto, total_datos, total_bss))
+    if not a.sin_analizar:
+        print("funciones %d, instrucciones %d, jal %d (en funciones) de %d"
+              % (total_func, total_insns, total_jals, total_jal_raw))
+        print("  locales %d, principal %d, stubs %d, otro overlay %d, "
+              "sospechosos %d"
+              % (cnt["local_texto"], cnt["principal"], cnt["stub_import"],
+                 cnt["otro_ovl_texto"],
+                 cnt["local_datos"] + cnt["local_bss"] + cnt["otro_ovl_datos"]
+                 + cnt["otro_ovl_bss"] + cnt["fuera"]))
+        print("EBOOT fuera de .text: %d destinos (%d desde AOT), %d en texto "
+              "de overlay, %d con funcion (%d desde AOT)"
+              % (main_destinos, main_aot, main_en_texto, main_resueltos,
+                 main_aot_resueltos))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

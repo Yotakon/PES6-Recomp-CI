@@ -89,7 +89,7 @@ los primeros 50 stubs de import (`jr $ra` de 8 B) como si fueran funciones.
 | Bytes cubiertos (union) | 1.029.364 de 1.657.356 (62,1 %) |
 | C++ generado | 15 lotes / 40 MB base; 16 lotes / 42 MB con verificados |
 | Prologos `addiu sp,sp,-N` | 3.930: 2.821 cubiertos, **1.109 en huecos** |
-| Destinos `jal` unicos | 3.378: 2.812 AOT, 130 stubs de import, **435 en overlays** |
+| Destinos `jal` unicos | 5.080 en todo `.text`: 4.038 dentro, 208 stubs, **834 en overlays**; 454 de ellos desde el corpus AOT |
 
 Los 1.109 prólogos de los huecos **no son todos funciones de tabla de salto**.
 `tools/tablas_salto.py` los cruza con tablas, punteros y constantes:
@@ -108,17 +108,18 @@ candidatos con referencia estática y sin instrucciones no soportadas están en
 `pes6_prologos_verificados.csv`; los 1.109 completos, en
 `pes6_prologos_hueco.csv`. Los 870 sin referencia son candidatos (código muerto
 o punteros cargados desde los AFS en tiempo de ejecución); no se añaden por
-defecto. Los 435 destinos de `jal` fuera
-del ELF principal se reparten asi:
+defecto. Los destinos `jal` fuera del ELF principal son 834 (454 desde el
+corpus AOT) y se reparten así (destinos únicos, no sitios de llamada):
 
-| Ventana | Llamadas | Overlays que comparten ventana |
+| Ventana | Destinos | Overlays que comparten ventana |
 | --- | --- | --- |
-| `0x08D4E800` | 332 | `game.ovl`, `league_common`, `select`, `defaultdataset`, `lobby` |
-| `0x08CD5800` | 49 | `select1`, `formation` |
-| `0x08C16000` | 34 | `leagueWork`, `netlib`, training_* |
-| `0x08D17800` | 14 | `enter`, `title`, `bootset`, `result`, `ending`, `training_free`, `mc_conv` |
-| `0x08AA6000` | 3 | `memorycard`, `gameanime2_dummy` |
-| `0x090CB800` | 3 | `training_common`, `realcondition*` |
+| `0x08D4E800` | 539 | `game.ovl`, `league_common`, `select`, `defaultdataset`, `lobby` |
+| `0x08CD5800` | 110 | `select1`, `formation` |
+| `0x08C16000` | 100 | `leagueWork`, `netlib`, training_* |
+| `0x08D17800` | 41 | `enter`, `title`, `bootset`, `result`, `ending`, `training_free`, `mc_conv` |
+| `0x090CB800` | 26 | `training_common`, `realcondition*` |
+| `0x090FD800` | 11 | `ime`, `area4_dummy` |
+| `0x08AA6000` | 7 | `memorycard`, `gameanime2_dummy` |
 
 `game.ovl` es imprescindible incluso para el bucle principal, no solo para el
 menú. Sin AOT de overlays el binario se detiene en la primera llamada.
@@ -149,18 +150,24 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 
 ## Overlays
 
-- 37 modulos con ventanas de carga declaradas en el ELF (hasta 11 MB para
-  `dlheaparea.ovl`); varios comparten direccion y nunca coexisten.
-- No se han extraido del `0_text.afs` ni analizado: no hay mapa de funciones,
-  ni AOT, ni dispatcher por modulo.
-- El `psp_0_text.afs` local (673.185.792 B) no empieza por `AFS\0` ni contiene
-  `~PSP`/ELF; el contenedor no esta identificado (tabla de registros de 16 B al
-  principio). Antes de extraer overlays hay que resolver ese formato o partir
-  de la ISO.
-- El loader actual solo monta segmentos del ELF; el runtime no sabe cargar un
-  PRX de overlay ni reubicarlo.
-- Hace falta un dispatch `(overlay_id, direccion)` porque la direccion sola es
-  ambigua. No vale un unico mapa global.
+- Extraidos y analizados con `tools/extraer_overlays.py`: **36 modulos `MWo3`
+  reales + `area4_dummy`** (id 0x23) que el EBOOT declara pero no tiene payload;
+  comparte ventana con `ime.ovl` en `0x090FD800`.
+- El contenedor es `over.afs` (9.666.560 B), no `0_text.afs`. Formato en
+  [HALLAZGOS.md](HALLAZGOS.md#overlays-overafs-y-formato-mwo3-2026-12-04);
+  `analysis/ovl/elf/<nombre>.elf` tiene `.text` en `load` y `.data` en
+  `load + text + 0x40`, listo para `psp_analyze`/`psp_recomp`.
+- 23 modulos con codigo y 13 de datos/heap. Texto 7.060.412 B, datos
+  1.704.388 B, bss 15.724.928 B; **34.980 funciones** y 91,6 % del texto
+  cubierto. `game.ovl` concentra 3,45 MB de texto y 12.011 funciones.
+- `jal` dentro de funciones: 124.228; 14.110 van al texto de otro overlay y
+  20 son sospechosos. El EBOOT tiene 834 destinos fuera de `.text`/stubs
+  (454 desde el AOT actual); 387 coinciden con una funcion descubierta.
+- Falta el **AOT por modulo** y el **dispatch `(overlay_id, pc)`**; el loader
+  actual solo monta segmentos del ELF. La direccion sola no sirve porque los
+  overlays comparten ventanas.
+- El `psp_0_text.afs` local (673.185.792 B) sigue sin identificar (no es un AFS
+  estandar), pero ya no bloquea: los overlays estan en `over.afs`.
 
 ## Riesgos y decisiones abiertas
 
@@ -195,8 +202,9 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
    arranque; localizar la primera función/overlay que falte.
 3. **HLE de arranque**: completar ThreadMan, IoFileMgr, SysMem, ModuleMgr,
    LoadExec, Utils, sceCtrl y sceDisplay; después stubs de GE para el primer frame.
-4. **Overlays**: extraer cada PRX del `0_text.afs`, analizarlo y generar AOT por
-   módulo; añadir el dispatcher por `(overlay_id, pc)` y el cargador PRX.
+4. **Overlays**: extraidos y analizados (36 `MWo3` + dummy). Siguiente paso:
+   generar AOT por modulo desde `analysis/ovl/elf/*.elf`, anadir el dispatcher
+   `(overlay_id, pc)` y el cargador que copie texto/datos a sus ventanas.
 5. **GE**: display lists a Vulkan/GLES; texturas, blending y formatos de vértice.
 6. **Audio/vídeo/input**: sceSasCore + ATRAC3+, sceMpeg, mandos/touch.
 7. **Host Android**: SDL3, APK de debug y lectura de la ISO del usuario.

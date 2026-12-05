@@ -7,13 +7,20 @@ hace falta una entrada en esa direccion. Este generador emite, por cada destino
 de salto y cada retorno de `jal`/`jalr` dentro de una funcion, una funcion
 `pes6_resume_XXXX` que entra en la variante `_entry` de su funcion.
 
-Uso: resume_stubs.py ELF funciones.csv salida.cpp
+El final de cada funcion se toma de `extremos_funciones` (mayor pc alcanzable),
+no de `instructions*4`: psp_analyze no cuenta los delay slots, y con el conteo
+bruto el retorno de un `jal` al final de la funcion quedaba fuera y el
+dispatcher paraba con "No recompiled function registered at 0x...".
+
+Uso: resume_stubs.py ELF funciones.csv salida.cpp [--seeds todas.csv]
 """
+import argparse
 import csv
-import struct
 import sys
 
 from capstone import Cs, CS_ARCH_MIPS, CS_MODE_MIPS32, CS_MODE_LITTLE_ENDIAN
+
+from extremos_funciones import extents, load_text
 
 CTRL = {"b", "beq", "bne", "beqz", "bnez", "blez", "bgez", "bltz", "bgtz",
         "beql", "bnel", "blezl", "bgezl", "bltzl", "bgtzl",
@@ -21,42 +28,38 @@ CTRL = {"b", "beq", "bne", "beqz", "bnez", "blez", "bgez", "bltz", "bgtz",
 CALL = {"jal", "jalr", "jalx", "bal"}
 
 
-def load_text(elf_path):
-    d = open(elf_path, "rb").read()
-    (shoff,) = struct.unpack_from("<I", d, 32)
-    (shnum,) = struct.unpack_from("<H", d, 48)
-    (shstrndx,) = struct.unpack_from("<H", d, 50)
-    shs = [struct.unpack_from("<IIIIIIIIII", d, shoff + i * 40) for i in range(shnum)]
-    sstr = shs[shstrndx]
-    names = d[sstr[4]:sstr[4] + sstr[5]]
-
-    def nm(off):
-        end = names.find(b"\0", off)
-        return names[off:end].decode("latin1")
-
-    for s in shs:
-        if nm(s[0]) == ".text":
-            return s[3], d[s[4]:s[4] + s[5]]
-    raise SystemExit("sin .text")
+def read_seeds(path):
+    if not path:
+        return frozenset()
+    with open(path, newline="") as fh:
+        return frozenset(int(row["address"], 0) for row in csv.DictReader(fh))
 
 
 def main():
-    if len(sys.argv) != 4:
-        print(__doc__.strip().splitlines()[-1])
-        return 2
-    elf_path, csv_path, out_path = sys.argv[1:4]
+    ap = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ap.add_argument("elf")
+    ap.add_argument("funciones")
+    ap.add_argument("salida")
+    ap.add_argument("--seeds",
+                    help="CSV con todas las entradas conocidas (incluye huecos)")
+    args = ap.parse_args()
+    elf_path, csv_path, out_path = args.elf, args.funciones, args.salida
     base, text = load_text(elf_path)
     with open(csv_path, newline="") as fh:
         rows = list(csv.DictReader(fh))
     funcs = sorted((int(r["address"], 0), int(r["instructions"])) for r in rows)
     starts = {a for a, _ in funcs}
+    sizes = extents(base, text, [a for a, _ in funcs], read_seeds(args.seeds))
 
     md = Cs(CS_ARCH_MIPS, CS_MODE_MIPS32 + CS_MODE_LITTLE_ENDIAN)
     labels = {}  # addr -> funcion contenedora
-    for addr, insns in funcs:
-        end = addr + 4 * max(insns, 1)
+    for addr, _ in funcs:
+        end = addr + sizes[addr]
         off = addr - base
-        chunk = text[off:off + 4 * max(insns, 1)]
+        chunk = text[off:off + sizes[addr]]
         for ins in md.disasm(chunk, addr):
             m = ins.mnemonic
             if m in CTRL:

@@ -9,6 +9,10 @@ conocida.
 Uso:
   ./funciones.py EBOOT.ELF -o build/pes6/functions.json
   ./funciones.py EBOOT.ELF --stats
+  ./funciones.py OVERLAY.ELF --prologos --stats
+
+`--prologos` siembra ademas cada `addiu sp,sp,-N` (util en overlays y para
+los 1.109 prologos que psp_analyze deja en huecos del ELF principal).
 
 Salida JSON: [{addr, size, insns, term, reason}]
 """
@@ -88,7 +92,20 @@ def lui_addiu_targets(elf, limit=200000):
     return out
 
 
-def discover(elf, max_size=8192):
+def prologue_targets(elf):
+    """Prologos `addiu sp,sp,-N` alineados a 4 en .text."""
+    taddr, off, tsize = text_of(elf)
+    out = set()
+    for a in range(0, tsize - 4, 4):
+        ins = struct.unpack_from("<I", elf.d, off + a)[0]
+        if (ins & 0xFFFF0000) == 0x27BD0000:
+            imm = struct.unpack("<h", struct.pack("<H", ins & 0xFFFF))[0]
+            if imm < 0:
+                out.add(taddr + a)
+    return out
+
+
+def discover(elf, max_size=8192, prologos=False, usar_entry=True):
     taddr, off, tsize = text_of(elf)
     text = elf.d[off:off + tsize]
     end = taddr + tsize
@@ -98,13 +115,17 @@ def discover(elf, max_size=8192):
         if taddr <= a < end and a % 4 == 0 and a not in seeds:
             seeds[a] = why
 
-    add(elf.entry, "entry")
+    if usar_entry:
+        add(elf.entry, "entry")
     for a in sorted(jal_targets(elf)):
         add(a, "jal")
     for a in sorted(data_words(elf)):
         add(a, "ptr")
     for a in sorted(lui_addiu_targets(elf)):
         add(a, "lui")
+    if prologos:
+        for a in sorted(prologue_targets(elf)):
+            add(a, "prologo")
 
     md = Cs(CS_ARCH_MIPS, CS_MODE_MIPS32 + CS_MODE_LITTLE_ENDIAN)
     md.detail = False
@@ -153,10 +174,12 @@ def main():
     ap.add_argument("elf")
     ap.add_argument("-o", "--out", default="build/pes6/functions.json")
     ap.add_argument("--stats", action="store_true")
+    ap.add_argument("--prologos", action="store_true",
+                    help="siembra tambien los prologos addiu sp,sp,-N")
     a = ap.parse_args()
 
     e = Elf(a.elf)
-    funcs, tsize = discover(e)
+    funcs, tsize = discover(e, prologos=a.prologos)
     flist = sorted(funcs.values(), key=lambda f: f["addr"])
     total = sum(f["size"] for f in flist)
     if not a.stats:

@@ -144,8 +144,58 @@ enlazar y que truncaban el código:
 
 Tras los arreglos el corpus tiene **4.420 funciones, 261.795 instrucciones y
 1.047.180 B** (63,2 % de `.text`). Quedan **1.109 prólogos en huecos** (funciones
-alcanzadas por tabla de salto) y **435 destinos de `jal` en overlays**; el
-detalle y el plan están en [ESTADO.md](ESTADO.md).
+alcanzadas por tabla de salto) y destinos de `jal` en overlays; el detalle y el
+plan están en [ESTADO.md](ESTADO.md).
+
+## Overlays: `over.afs` y formato `MWo3` (2026-12-04)
+
+Los overlays no viajan en `0_text.afs`: la ISO PSP trae
+`PSP_GAME/USRDIR/over.afs` (9.666.560 B). El contenedor no es un AFS estándar;
+los primeros 0x8000 B son un árbol de bloques y a partir de ahí cada módulo va
+alineado a 0x8000 y empieza por `MWo3`:
+
+| offset | tam | campo |
+| --- | ---: | --- |
+| 0x00 | 4 | `MWo3` |
+| 0x04 | 4 | id (1..0x25; 0x23 = `area4_dummy`, sin payload) |
+| 0x08 | 4 | dirección de carga (`0x08800000`-`0x0A000000`) |
+| 0x0C | 4 | tamaño de texto |
+| 0x10 | 4 | tamaño de datos |
+| 0x14 | 4 | bss/reserva extra (no se guarda en el fichero) |
+| 0x18 | 4 | fin = carga + 0x40 + texto + datos |
+| 0x1C | 4 | fin (duplicado) |
+| 0x20 | 0x40 | nombre ASCII (`game.ovl`) |
+| 0x60 | 0x20 | ceros |
+| 0x80 | ... | `text[text_size]` y después `data[data_size]` |
+
+En RAM el texto se copia en `load` y los datos en `load + text + 0x40`: el
+hueco de 0x40 B lo rellena el cargador y los `lui/addiu` de los propios
+overlays apuntan a esa dirección. Los módulos comparten ventanas (p. ej.
+`game.ovl`, `select.ovl` y `lobby.ovl` cargan en `0x08D4E800`), así que el mapa
+de funciones y el futuro dispatch deben ir por `(overlay, pc)`, no por PC.
+
+Datos medidos con `tools/extraer_overlays.py` (36 módulos reales + el dummy
+declarado por el EBOOT):
+
+- 23 módulos con código y 13 de datos/heap (`dlheaparea` reserva 11.487.232 B
+  de bss, `gameanime2_dummy` 1.505.280, `leagueWork` 782.848).
+- Texto 7.060.412 B (1.765.103 instrucciones), datos 1.704.388 B, bss
+  15.724.928 B.
+- 34.980 funciones heurísticas, 1.616.866 instrucciones cubiertas (91,6 %).
+  `game.ovl` es el mayor: 3.450.424 B de texto y 12.011 funciones.
+- `jal` dentro de funciones: 124.228 de 131.060 en todo el texto (el resto son
+  datos/tablas): 60.891 locales, 48.937 al ELF principal, 270 a stubs de
+  import, 14.110 al texto de otro overlay y 20 fuera.
+- El EBOOT tiene **834 destinos `jal` únicos fuera de `.text`/stubs** (454 se
+  llaman desde el corpus AOT actual); 832 caen en texto de overlay, 2 en el
+  hueco/datos, y 387 coinciden con una función descubierta (238 desde AOT).
+- Corrección: los 435 que citaba `ESTADO.md` son los `indirect_call_sites` de
+  `psp_analyze`, no destinos `jal`.
+
+`analysis/ovl/resumen.md` tiene la tabla por módulo, `funciones.csv` el mapa
+completo y `main_a_ovl.csv` los 834 destinos con sus overlays candidatos.
+`analysis/ovl/elf/<nombre>.elf` se puede pasar directamente a `psp_analyze` o
+`psp_recomp`; los bytes extraídos quedan en `raw/` (ignorados por git).
 
 ## Lower VFPU4 g1 op 28-31 y `break` (2026-12-04)
 

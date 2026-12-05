@@ -7,3 +7,7 @@ build/
 __pycache__/
 profiles/pes6/generated/
 profiles/pes6/progress/
+analysis/ovl/raw/
+analysis/ovl/elf/
+analysis/ovl/reports/
+analysis/ovl/llamadas.csv

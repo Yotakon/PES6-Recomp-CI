@@ -34,4 +34,9 @@ set(PES6_AOT_OPT "-O0" CACHE STRING
 if(NOT MSVC)
     set_source_files_properties(${PES6_AOT} PROPERTIES COMPILE_OPTIONS
         "${PES6_AOT_OPT};-g0")
+    # resume_stubs.cpp son 161 k lineas generadas (~3.100 trampolines): -O3 tarda
+    # mas de 25 min por unidad en el movil, asi que se compila como el corpus.
+    set_source_files_properties(
+        "${PES6_PROFILE_DIR}/host/resume_stubs.cpp" PROPERTIES COMPILE_OPTIONS
+        "${PES6_AOT_OPT};-g0")
 endif()
