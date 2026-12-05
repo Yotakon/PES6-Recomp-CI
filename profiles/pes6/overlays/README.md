@@ -73,6 +73,10 @@ profiles/pes6/overlays/scripts/generar_aot.sh
 3. Genera `generated/registro_overlays.cpp` con
    `bool registrar_overlay_aot(Runtime&, const char* nombre)`.
 
+Sin `generated/`, CMake compila `host/overlay_aot_stub.cpp` y
+`registrar_overlay_aot` devuelve `false`; así el binario enlaza aunque todavía
+no se haya generado el AOT de overlays.
+
 Varios overlays comparten ventana (`0x08D4E800` lo usan `game`, `select`,
 `lobby`...). El cargador debe llamar a `registrar_overlay_aot` **después** de
 copiar el módulo a RAM: las entradas del nuevo overlay sobrescriben las del

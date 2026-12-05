@@ -186,9 +186,11 @@ def parse_afs(data, verbose=False):
         overlays.append(Overlay(oid, nombre, off, load, text, dsize, bss,
                                 end, end2))
     overlays.sort(key=lambda o: o.id)
-    # tamano ocupado: hasta el siguiente MWo3 valido
-    for i, ov in enumerate(overlays):
-        fin = overlays[i + 1].offset if i + 1 < len(overlays) else len(data)
+    # tamano ocupado: hasta el siguiente MWo3 en el fichero (no por id)
+    por_offset = sorted(overlays, key=lambda o: o.offset)
+    for i, ov in enumerate(por_offset):
+        fin = (por_offset[i + 1].offset if i + 1 < len(por_offset)
+               else len(data))
         ov.span = fin - ov.offset
     return overlays
 
@@ -492,6 +494,11 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False):
     if not os.path.exists(psp_recomp):
         sys.exit("falta %s: compila psp_recomp" % psp_recomp)
     os.makedirs(destino, exist_ok=True)
+    # Limpia restos de una generacion interrumpida (sin overlay.json).
+    for ruta in glob.glob(os.path.join(destino, "*")):
+        if os.path.isdir(ruta) and not os.path.exists(
+                os.path.join(ruta, "overlay.json")):
+            shutil.rmtree(ruta, ignore_errors=True)
     for ov in overlays:
         if not ov.present or ov.text_size <= 0x40:
             continue

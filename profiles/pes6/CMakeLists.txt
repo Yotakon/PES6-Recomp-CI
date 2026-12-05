@@ -34,8 +34,10 @@ set(PES6_OVL_DIR "${PES6_PROFILE_DIR}/overlays")
 file(GLOB PES6_OVL_AOT CONFIGURE_DEPENDS
     "${PES6_OVL_DIR}/generated/*/*.cpp"
     "${PES6_OVL_DIR}/generated/registro_overlays.cpp")
-if(PES6_OVL_AOT)
+if(EXISTS "${PES6_OVL_DIR}/generated/registro_overlays.cpp")
     list(APPEND PES6_AOT ${PES6_OVL_AOT})
+else()
+    list(APPEND PES6_AOT "${PES6_OVL_DIR}/host/overlay_aot_stub.cpp")
 endif()
 
 add_executable(pes6_native

@@ -13,7 +13,7 @@
    "bss_size": 12800,
    "data_addr": 145463852,
    "end": 145470720,
-   "span": -1703936,
+   "span": 98304,
    "tipo": "codigo"
   },
   {
@@ -27,7 +27,7 @@
    "bss_size": 1505280,
    "data_addr": 145383552,
    "end": 145383552,
-   "span": 98304,
+   "span": 32768,
    "tipo": "datos+heap"
   },
   {
@@ -41,7 +41,7 @@
    "bss_size": 782848,
    "data_addr": 146890880,
    "end": 146891008,
-   "span": 1703936,
+   "span": 32768,
    "tipo": "datos+heap"
   },
   {
@@ -55,7 +55,7 @@
    "bss_size": 147328,
    "data_addr": 147197320,
    "end": 147209856,
-   "span": 1540096,
+   "span": 327680,
    "tipo": "codigo"
   },
   {
@@ -69,7 +69,7 @@
    "bss_size": 768,
    "data_addr": 146893696,
    "end": 146913024,
-   "span": -393216,
+   "span": 32768,
    "tipo": "codigo"
   },
   {
@@ -83,7 +83,7 @@
    "bss_size": 384,
    "data_addr": 147036544,
    "end": 147043200,
-   "span": 655360,
+   "span": 163840,
    "tipo": "codigo"
   },
   {
@@ -97,7 +97,7 @@
    "bss_size": 1152,
    "data_addr": 146955744,
    "end": 146970368,
-   "span": -851968,
+   "span": 663617536,
    "tipo": "codigo"
   },
   {
@@ -111,7 +111,7 @@
    "bss_size": 41088,
    "data_addr": 147777844,
    "end": 147815936,
-   "span": -6586368,
+   "span": 163840,
    "tipo": "codigo"
   },
   {
@@ -125,7 +125,7 @@
    "bss_size": 30592,
    "data_addr": 147904252,
    "end": 147913600,
-   "span": -65536,
+   "span": 262144,
    "tipo": "codigo"
   },
   {
@@ -139,7 +139,7 @@
    "bss_size": 0,
    "data_addr": 147945600,
    "end": 147945600,
-   "span": 6815744,
+   "span": 32768,
    "tipo": "datos"
   },
   {
@@ -153,7 +153,7 @@
    "bss_size": 384,
    "data_addr": 147949784,
    "end": 147950848,
-   "span": -8847360,
+   "span": 32768,
    "tipo": "codigo"
   },
   {
@@ -167,7 +167,7 @@
    "bss_size": 4736,
    "data_addr": 147960516,
    "end": 147961856,
-   "span": 8257536,
+   "span": 32768,
    "tipo": "codigo"
   },
   {
@@ -181,7 +181,7 @@
    "bss_size": 12800,
    "data_addr": 148102492,
    "end": 148111616,
-   "span": -6324224,
+   "span": 196608,
    "tipo": "codigo"
   },
   {
@@ -195,7 +195,7 @@
    "bss_size": 2944,
    "data_addr": 147990640,
    "end": 148017152,
-   "span": 7372800,
+   "span": 98304,
    "tipo": "codigo"
   },
   {
@@ -209,7 +209,7 @@
    "bss_size": 128,
    "data_addr": 148162320,
    "end": 148170368,
-   "span": -1703936,
+   "span": 229376,
    "tipo": "codigo"
   },
   {
@@ -223,7 +223,7 @@
    "bss_size": 256,
    "data_addr": 147960464,
    "end": 147961600,
-   "span": -5242880,
+   "span": 32768,
    "tipo": "codigo"
   },
   {
@@ -237,7 +237,7 @@
    "bss_size": 98944,
    "data_addr": 151621240,
    "end": 151728128,
-   "span": 3702784,
+   "span": 3571712,
    "tipo": "codigo"
   },
   {
@@ -251,7 +251,7 @@
    "bss_size": 796544,
    "data_addr": 148701952,
    "end": 148737280,
-   "span": 2392064,
+   "span": 589824,
    "tipo": "codigo"
   },
   {
@@ -265,7 +265,7 @@
    "bss_size": 35456,
    "data_addr": 148352416,
    "end": 148384640,
-   "span": -8388608,
+   "span": 229376,
    "tipo": "codigo"
   },
   {
@@ -279,7 +279,7 @@
    "bss_size": 285184,
    "data_addr": 148177184,
    "end": 148803200,
-   "span": 6946816,
+   "span": 655360,
    "tipo": "codigo"
   },
   {
@@ -293,7 +293,7 @@
    "bss_size": 176256,
    "data_addr": 148249128,
    "end": 148252544,
-   "span": -360448,
+   "span": 98304,
    "tipo": "codigo"
   },
   {
@@ -307,7 +307,7 @@
    "bss_size": 63744,
    "data_addr": 149854228,
    "end": 149864960,
-   "span": 458752,
+   "span": 360448,
    "tipo": "codigo"
   },
   {
@@ -321,7 +321,7 @@
    "bss_size": 34432,
    "data_addr": 149982444,
    "end": 150017408,
-   "span": -7077888,
+   "span": 491520,
    "tipo": "codigo"
   },
   {
@@ -335,7 +335,7 @@
    "bss_size": 0,
    "data_addr": 149534848,
    "end": 149534848,
-   "span": 720896,
+   "span": 32768,
    "tipo": "datos"
   },
   {
@@ -349,7 +349,7 @@
    "bss_size": 197376,
    "data_addr": 150531356,
    "end": 151208832,
-   "span": 5210112,
+   "span": 1179648,
    "tipo": "codigo"
   },
   {
@@ -363,7 +363,7 @@
    "bss_size": 0,
    "data_addr": 150052992,
    "end": 150052992,
-   "span": 3080192,
+   "span": 32768,
    "tipo": "datos"
   },
   {
@@ -377,7 +377,7 @@
    "bss_size": 5504,
    "data_addr": 152003828,
    "end": 152025984,
-   "span": -983040,
+   "span": 229376,
    "tipo": "codigo"
   },
   {
@@ -461,7 +461,7 @@
    "bss_size": 0,
    "data_addr": 151828608,
    "end": 151828608,
-   "span": -2228224,
+   "span": 32768,
    "tipo": "datos"
   },
   {
@@ -475,7 +475,7 @@
    "bss_size": 640,
    "data_addr": 152039168,
    "end": 152039296,
-   "span": -5275648,
+   "span": 32768,
    "tipo": "codigo"
   },
   {
@@ -489,7 +489,7 @@
    "bss_size": 0,
    "data_addr": 152033344,
    "end": 0,
-   "span": 0,
+   "span": 32769,
    "tipo": "ausente"
   },
   {
@@ -503,7 +503,7 @@
    "bss_size": 11487232,
    "data_addr": 152135808,
    "end": 152135808,
-   "span": 1343488,
+   "span": 32768,
    "tipo": "datos+heap"
   },
   {
@@ -517,7 +517,7 @@
    "bss_size": 128,
    "data_addr": 163625088,
    "end": 163625344,
-   "span": 7569408,
+   "span": 32768,
    "tipo": "datos"
   }
  ]
