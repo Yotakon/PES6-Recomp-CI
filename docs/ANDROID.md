@@ -13,7 +13,8 @@ subirlo a GitHub para que Actions compile `pes6_native`.
    (`files/generated`).
 3. **Subir corpus y compilar**: empaqueta `generated/*` en `generated.zip`, lo
    sube como asset de la release del tag indicado (por defecto `corpus`) y lanza
-   `build-corpus.yml` con `workflow_dispatch`. El APK/binario queda en
+   `build-corpus.yml` en la rama indicada (por defecto `main`; mientras la app
+   no este fusionada, usa `app-android`). El APK/binario queda en
    *Actions > build-corpus > Artifacts*.
 
 El token de GitHub se guarda en `SharedPreferences` privadas de la app. Usa un
