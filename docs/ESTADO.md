@@ -12,7 +12,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 2. AOT del ELF principal | En curso | 4.421 funciones; 233 candidatos verificados; faltan 870 solo-prólogo y overlays |
 | 3. Runtime/HLE | En curso | 229 stubs + 31 handlers reales de arranque; sin verificar |
 | 4. GE | Sin empezar | Sin renderer |
-| 5. Audio | Sin empezar | Sin SAS/ATRAC3+ |
+| 5. Audio | En curso | sceAudio + sceSasCore con PCM real; ATRAC3+ silencioso (sin decoder) |
 | 6. Video | Sin empezar | Sin sceMpeg |
 | 7. Host Android | Sin empezar | Solo bootstrap de consola |
 
@@ -208,7 +208,10 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
    generar AOT por modulo desde `analysis/ovl/elf/*.elf`, anadir el dispatcher
    `(overlay_id, pc)` y el cargador que copie texto/datos a sus ventanas.
 5. **GE**: display lists a Vulkan/GLES; texturas, blending y formatos de vértice.
-6. **Audio/vídeo/input**: sceSasCore + ATRAC3+, sceMpeg, mandos/touch.
+6. **Audio/vídeo/input**: HLE de audio base en `profiles/pes6/host/hle_audio.cpp`
+   (sceAudio + sceSasCore reales, ATRAC3+ en silencio, sink opcional y volcado
+   PCM; ver [AUDIO.md](AUDIO.md)). Falta el decoder ATRAC3+, la reverb de SAS y
+   el sink SDL3/AAudio. Despues: sceMpeg, mandos/touch.
 7. **Host Android**: SDL3, APK de debug y lectura de la ISO del usuario.
 
 ## Reproducir

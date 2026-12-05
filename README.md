@@ -65,7 +65,8 @@ el workflow `build-corpus.yml` compila `pes6_native` desde ese asset. Detalle en
 ## Plan
 
 Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y los datos medidos en
-[docs/HALLAZGOS.md](docs/HALLAZGOS.md).
+[docs/HALLAZGOS.md](docs/HALLAZGOS.md). El HLE de audio esta en
+[docs/AUDIO.md](docs/AUDIO.md).
 
 ## Licencia
 

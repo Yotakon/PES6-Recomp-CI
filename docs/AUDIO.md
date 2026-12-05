@@ -1,0 +1,92 @@
+# Audio (2026-12-05)
+
+HLE propio de los tres modulos de audio que importa PES 6. Vive en
+`profiles/pes6/host/hle_audio.cpp` (+ `hle_audio.hpp`) y se registra desde
+`pes6_install_core_hle()` con:
+
+```cpp
+#include "hle_audio.hpp"
+...
+pes6_install_audio_hle(rt);
+```
+
+`profiles/pes6/CMakeLists.txt` ya incluye el fuente en las dos ramas del
+target `pes6_native` (con y sin corpus AOT).
+
+## Cobertura
+
+| Modulo | NID | Implementacion |
+| --- | --- | --- |
+| sceAudio | 9 | Canales 0-7, reserva/release, Output*(Blocking/Panned), formato mono/estereo, volumen y longitud de bloque |
+| sceSasCore | 21 | Init, Core/CoreWithMix, 32 voces VAG (PS-ADPCM) y ruido, pitch 12.12, volumen, ADSR simple/completo, key on/off, pause, end flag, envelope height |
+| sceAtrac3plus | 10 | Estado de ID, buffer y streaming; `DecodeData` devuelve silencio y end flag |
+
+### sceAudio
+
+- `sceAudioChReserve`: canal -1 = primer libre; `sampleCount` alineado a 64 y
+  <= 65536-64; formato 0 estereo / 1 mono.
+- `OutputBlocking` y `OutputPannedBlocking` entregan el bloque al sink de host
+  de forma sincrona y devuelven `sampleCount`. `OutputPanned` hace lo mismo sin
+  bloquear.
+- Volumen 0x8000 = unidad; se recorta a s16 despues de escalar.
+- El bloque se consume entero en la llamada, asi que `GetChannelRestLength`
+  devuelve 0. Un sink real debe bloquear si quiere marcar el ritmo de 44,1 kHz.
+
+### sceSasCore
+
+- Grain 0x40-0x800, multiplo de 0x20; salida estereo s16 de `grain` frames.
+- VAG: bloques de 16 B / 28 muestras, tabla de predictores PS-ADPCM, flags
+  6 (loop start), 3 (loop end) y 7 (fin). `SetVoice` recibe la direccion del
+  cuerpo ADPCM (sin cabecera) y su tamano en bytes.
+- Resampling lineal con `pitch` 12.12 (0x1000 = 1.0, max 0x4000).
+- Envolvente de 30 bits (`0x40000000` = altura maxima) con las curvas
+  linear/exponential/direct de la hardware. `SetSimpleADSR` usa los mismos
+  rates que PPSSPP para `ADSREnv1`/`ADSREnv2`.
+- Mezcla 32 voces en un buffer int32 y recorta a s16. `WithMix` escala el buffer
+  de entrada por los volumenes globales y suma la mezcla.
+- Sin reverb: `RevType/RevParam/RevVON/RevEVOL` validan y guardan, pero el
+  efecto wet no se procesa todavia (dry only).
+
+### sceAtrac3plus
+
+No hay decoder ATRAC3+ en el repo. Se mantiene el estado del ID, el buffer de
+streaming (`GetStreamDataInfo`, `AddStreamData`, `GetRemainFrame`), loop y
+segundo buffer, y `DecodeData` escribe `samples=0`, `end=1` para que el juego
+termine la pista en vez de esperar datos. La musica suena en silencio hasta
+integrar un decoder (ffmpeg/libatrac o un port propio).
+
+## Sink de host y volcado PCM
+
+```cpp
+void my_sink(const std::int16_t *frames, std::size_t count,
+             std::uint32_t rate, void *user) {
+    // frames = count * 2 s16 entrelazados (L,R,L,R...), rate = 44100
+}
+pes6_audio_set_sink(my_sink, nullptr);
+```
+
+Sin sink, `PES6_AUDIO_DUMP=<ruta>` vuelca PCM crudo s16le 44.100 Hz estereo
+(limite por defecto 60 s, configurable con `PES6_AUDIO_DUMP_SECONDS`). Se puede
+escuchar en el PC con:
+
+```sh
+ffplay -f s16le -ar 44100 -ac 2 pes6.pcm
+```
+
+`PES6_AUDIO_LOG=N` imprime las primeras N llamadas de inicializacion.
+
+## Verificacion
+
+Se probo con un harness fuera del repo que registra el HLE en un `Runtime`
+vacio: `SasInit` -> `SetVoice` con un bloque VAG sintetico -> `SetSimpleADSR` ->
+`SetVolume` -> `SetPitch` -> `SetKeyOn` -> `__sceSasCoreWithMix` produce PCM no
+nulo, y `sceAudioChReserve` + `OutputBlocking` entrega exactamente 256 frames al
+sink. El fuente compila sin avisos con `-Wall -Wextra`.
+
+## Pendiente
+
+1. Sink real en el host Android (SDL3/AAudio) con cola y bloqueo.
+2. Decoder ATRAC3+ (stereo, loop y streaming) y su integracion con
+   `sceAtracDecodeData`.
+3. Reverb/wet de SAS y ruido con frecuencia real.
+4. Confirmar en el juego los valores de `sceSasInit` y el primer frame de audio.
