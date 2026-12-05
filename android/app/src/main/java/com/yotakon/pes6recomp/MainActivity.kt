@@ -42,6 +42,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var refField: EditText
 
     private val prefs by lazy { getSharedPreferences("pes6recomp", MODE_PRIVATE) }
+
+    /** Evita que el watcher borre el token guardado al inicializar los campos. */
+    private var cargandoCampos = true
     private val elfFile by lazy { File(filesDir, "pes6_EBOOT.ELF") }
     private val generatedDir by lazy { File(filesDir, "generated") }
     private val seedsFile by lazy { File(filesDir, "pes6_semillas_auto.csv") }
@@ -75,15 +78,19 @@ class MainActivity : AppCompatActivity() {
         refField = findViewById(R.id.ref)
 
         repoField.setText(prefs.getString("repo", "Yotakon/PES6-Recomp"))
-        tokenField.setText(prefs.getString("token", ""))
+        val tokenGuardado = prefs.getString("token", "").orEmpty()
+        tokenField.setText("")
+        tokenField.hint = if (tokenGuardado.isNotEmpty())
+            "Token guardado (escribe otro para cambiarlo)" else "token de GitHub"
         tagField.setText(prefs.getString("tag", "corpus"))
         refField.setText(prefs.getString("ref", "main"))
 
         // Guardar cada campo en cuanto se escribe (el token sobrevive al cierre).
-        persist(tokenField, "token")
+        persist(tokenField, "token", borrarSiVacio = true)
         persist(repoField, "repo")
         persist(tagField, "tag")
         persist(refField, "ref")
+        cargandoCampos = false
 
         unitGroup.check(R.id.btnSpan8)
         updateThemeIcon(night)
@@ -181,12 +188,18 @@ class MainActivity : AppCompatActivity() {
         return null
     }
 
-    private fun persist(field: EditText, key: String) {
+    private fun persist(field: EditText, key: String, borrarSiVacio: Boolean = false) {
         field.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) {
-                prefs.edit().putString(key, s?.toString() ?: "").apply()
+                if (cargandoCampos) return
+                val text = s?.toString() ?: ""
+                if (text.isEmpty() && borrarSiVacio) {
+                    prefs.edit().remove(key).apply()
+                } else if (text.isNotEmpty()) {
+                    prefs.edit().putString(key, text).apply()
+                }
             }
         })
     }
@@ -259,6 +272,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun uploadCorpus() {
         val token = tokenField.text.toString().trim()
+            .ifEmpty { prefs.getString("token", "").orEmpty().trim() }
         val repo = repoField.text.toString().trim()
         val tag = tagField.text.toString().trim().ifEmpty { "corpus" }
         val ref = refField.text.toString().trim().ifEmpty { "main" }
