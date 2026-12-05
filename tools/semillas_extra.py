@@ -38,6 +38,7 @@ def main():
     ap.add_argument("funciones")
     ap.add_argument("prologos", nargs="?")
     ap.add_argument("--misses", help="CSV de PES6_MISSES (pc,last,ra,sp)")
+    ap.add_argument("--ventana", help="lo:hi; siembra entradas tras jr/j en ese rango")
     ap.add_argument("-o", "--out", required=True)
     a = ap.parse_args()
 
@@ -101,6 +102,17 @@ def main():
     if a.prologos:
         for r in csv.DictReader(open(a.prologos)):
             add(int(r["address"], 0), r.get("evidence") or "prologo_hueco")
+
+    if a.ventana:
+        lo_s, hi_s = a.ventana.split(":")
+        lo, hi = int(lo_s, 0), int(hi_s, 0)
+        for pc in range(lo, hi, 4):
+            prev = pc - 8
+            if prev < TEXT_LO:
+                continue
+            w = word(prev)
+            if (w >> 26) == 2 or (w >> 26) == 0 and (w & 0x3F) == 8:
+                add(pc, "ventana")
 
     if a.misses:
         for r in csv.DictReader(open(a.misses)):
