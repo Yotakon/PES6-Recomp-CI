@@ -47,5 +47,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pes6_native-auto
-          path: build/profiles/pes6/pes6_native
+          path: build/pes6/pes6_native
           if-no-files-found: error
