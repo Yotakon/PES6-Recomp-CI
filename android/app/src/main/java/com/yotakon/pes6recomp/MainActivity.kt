@@ -406,7 +406,20 @@ class MainActivity : AppCompatActivity() {
             message("asset subido: generated.zip")
 
             client.dispatchWorkflow("build-corpus.yml", ref, mapOf("tag" to tag))
-            message("workflow build-corpus.yml lanzado; el APK queda en Actions > Artifacts")
+            message("workflow build-corpus.yml lanzado; sigo su estado...")
+            var ultimo = ""
+            var url = ""
+            repeat(90) {
+                Thread.sleep(10_000)
+                val run = client.latestWorkflowRun("build-corpus.yml") ?: return@repeat
+                if (run.first != ultimo) {
+                    ultimo = run.first
+                    url = run.second
+                    message("build: $ultimo")
+                }
+                if (ultimo.contains("completed")) return@repeat
+            }
+            if (url.isNotEmpty()) message("run: $url")
             zip.delete()
             if (openRelease.isChecked) {
                 runOnUiThread { openUrl(release.htmlUrl) }

@@ -96,6 +96,19 @@ class GitHubClient(private val token: String, private val repo: String) {
         return String(raw, Charsets.UTF_8)
     }
 
+    /** Ultimo run del workflow: (estado, url) o null si aun no aparece. */
+    fun latestWorkflowRun(workflow: String): Pair<String, String>? {
+        val (code, body) = request(
+            "GET", "$api/repos/$repo/actions/workflows/$workflow/runs?per_page=1")
+        if (code != 200) return null
+        val runs = JSONObject(body).optJSONArray("workflow_runs") ?: return null
+        if (runs.length() == 0) return null
+        val run = runs.getJSONObject(0)
+        val estado = run.optString("status", "?") +
+            if (run.optString("conclusion").isNotEmpty()) "/" + run.optString("conclusion") else ""
+        return estado to run.optString("html_url", "")
+    }
+
     fun dispatchWorkflow(workflow: String, ref: String, inputs: Map<String, String>) {
         val payload = JSONObject()
             .put("ref", ref)
