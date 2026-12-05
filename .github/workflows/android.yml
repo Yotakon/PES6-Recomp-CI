@@ -32,7 +32,6 @@ jobs:
           gradle-version: "8.9"
 
       - name: Keystore de firma
-        if: ${{ secrets.KEYSTORE_B64 != '' }}
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
