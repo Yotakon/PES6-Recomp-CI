@@ -8,9 +8,9 @@ subirlo a GitHub para que Actions compile `pes6_native`.
 1. **Elegir EBOOT.ELF** descifrado (el mismo que usa el host).
 2. **Generar AOT (`--auto`)**: ejecuta el generador real del framework
    (`third_party/PSPRecomp/tools/codegen_main.cpp`) dentro de la app via JNI,
-   con `load_base=0x08804000` y `unit_span=0x4000` (unidades de 16 KB para que
-   el pico de emision sea bajo). Salida en el almacenamiento privado de la app
-   (`files/generated`).
+   con `load_base=0x08804000` y `unit_span=0x2000` (unidades de 8 KB, el mismo
+   troceado que el corpus de 233 unidades). Salida en el almacenamiento privado
+   de la app (`files/generated`).
 3. **Subir corpus y compilar**: empaqueta `generated/*` en `generated.zip`, lo
    sube como asset de la release del tag indicado (por defecto `corpus`) y lanza
    `build-corpus.yml` en la rama indicada (por defecto `main`; mientras la app

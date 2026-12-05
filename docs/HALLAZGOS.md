@@ -294,5 +294,7 @@ destino de salto/fallthrough/continuacion. Resultado medido con el ELF real y
 | Tiempo | ~9 min (4 nucleos, `-O0` al compilar) |
 
 `generated_unit_0000.cpp` compila con `clang++ -std=c++20 -O0` (objeto de
-570 KB). El corpus manual no cambia: su CSV, extents, resume stubs y ciclo de
-fallos siguen usando el analisis profundo.
+570 KB). Con `unit_span=0x2000` (8 KB, el defecto de la app y de `aot-auto`)
+salen 233 unidades en vez de 117; el codigo emitido es el mismo. El corpus
+manual no cambia: su CSV, extents, resume stubs y ciclo de fallos siguen usando
+el analisis profundo.

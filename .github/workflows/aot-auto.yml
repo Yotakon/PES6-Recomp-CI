@@ -8,7 +8,7 @@ on:
     inputs:
       unit_span:
         description: "Tamano de unidad en bytes (hex o decimal)"
-        default: "16384"
+        default: "8192"
 
 jobs:
   auto:

@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
         tagField.setText(prefs.getString("tag", "corpus"))
         refField.setText(prefs.getString("ref", "main"))
 
-        unitGroup.check(R.id.btnSpan16)
+        unitGroup.check(R.id.btnSpan8)
         updateThemeIcon(night)
 
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
@@ -176,9 +176,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun unitSpan(): Int = when (unitGroup.checkedButtonId) {
         R.id.btnSpan8 -> 0x2000
+        R.id.btnSpan16 -> 0x4000
         R.id.btnSpan32 -> 0x8000
         R.id.btnSpan128 -> 0x20000
-        else -> 0x4000
+        else -> 0x2000
     }
 
     private fun generateCorpus() {
