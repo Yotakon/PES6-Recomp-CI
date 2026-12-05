@@ -97,7 +97,7 @@
    "bss_size": 1152,
    "data_addr": 146955744,
    "end": 146970368,
-   "span": 663617536,
+   "span": 98304,
    "tipo": "codigo"
   },
   {
@@ -489,7 +489,7 @@
    "bss_size": 0,
    "data_addr": 152033344,
    "end": 0,
-   "span": 32769,
+   "span": 0,
    "tipo": "ausente"
   },
   {

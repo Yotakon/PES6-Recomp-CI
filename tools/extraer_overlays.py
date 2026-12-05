@@ -251,9 +251,9 @@ def construir_elf(ov, data_ref):
     eh = struct.pack("<16sHHIIIIIHHHHHH", ident, 2, 8, 1, entry, ehsize, shoff,
                      0x10A23001, ehsize, phentsize, phnum, shentsize, shnum, 3)
     ph_text = struct.pack("<IIIIIIII", 1, off_text, ov.load, ov.load,
-                          len(text), len(text), 7, 0x1000)
+                          len(text), len(text), 5, 0x1000)
     ph_data = struct.pack("<IIIIIIII", 1, off_data, ov.data_addr, ov.data_addr,
-                          len(data), len(data), 7, 0x1000)
+                          len(data), len(data), 6, 0x1000)
 
     def sh(name, typ, flags, addr, off, size, align):
         return struct.pack("<IIIIIIIIII", name, typ, flags, addr, off, size,

@@ -5,7 +5,7 @@ id,overlay,presente,offset,load,texto,datos,bss,fin,span,tipo,main_targets,main_
 4,netlib.ovl,1,7766016,0x08C16000,306504,12536,147328,0x08C63E80,327680,codigo,100,50
 5,training_explanation.ovl,1,9306112,0x08C16000,2880,19328,768,0x08C1B700,32768,codigo,5,0
 6,training_challenge.ovl,1,8912896,0x08C16000,145728,6656,384,0x08C3B380,163840,codigo,55,4
-7,training_situation.ovl,1,9568256,0x08C16000,64928,14624,1152,0x08C29700,663617536,codigo,39,3
+7,training_situation.ovl,1,9568256,0x08C16000,64928,14624,1152,0x08C29700,98304,codigo,39,3
 8,select1.ovl,1,8716288,0x08CD5800,102644,38092,41088,0x08CF7E00,163840,codigo,84,26
 9,formation.ovl,1,2129920,0x08CD5800,229052,9348,30592,0x08D0FB80,262144,codigo,110,39
 10,enter.ovl,1,2064384,0x08D17800,64,0,0,0x08D17880,32768,datos,0,0
@@ -33,6 +33,6 @@ id,overlay,presente,offset,load,texto,datos,bss,fin,span,tipo,main_targets,main_
 32,realconditionI.ovl,1,8224768,0x090CB800,64,0,0,0x090CB880,32768,datos,0,0
 33,realconditionS.ovl,1,8257536,0x090CB800,64,0,0,0x090CB880,32768,datos,0,0
 34,ime.ovl,1,6029312,0x090FD800,5824,128,640,0x090FEF80,32768,codigo,11,0
-35,area4_dummy,0,-1,0x090FD800,0,0,0,0x00000000,32769,ausente,0,0
+35,area4_dummy,0,-1,0x090FD800,0,0,0,0x00000000,0,ausente,0,0
 36,dlheaparea.ovl,1,753664,0x09116800,64,0,11487232,0x09116880,32768,datos+heap,0,0
 37,filelist.ovl,1,2097152,0x09C0B800,64,256,128,0x09C0B980,32768,datos,0,0

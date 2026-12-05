@@ -170,7 +170,9 @@ alineado a 0x8000 y empieza por `MWo3`:
 
 En RAM el texto se copia en `load` y los datos en `load + text + 0x40`: el
 hueco de 0x40 B lo rellena el cargador y los `lui/addiu` de los propios
-overlays apuntan a esa dirección. Los módulos comparten ventanas (p. ej.
+overlays apuntan a esa dirección. Los ELF sintéticos marcan `.text` como R|X (5)
+y `.data` como R|W (6); con `.data` ejecutable (7), `psp_recomp --auto` generaba
+funciones dentro de los datos. Los módulos comparten ventanas (p. ej.
 `game.ovl`, `select.ovl` y `lobby.ovl` cargan en `0x08D4E800`), así que el mapa
 de funciones y el futuro dispatch deben ir por `(overlay, pc)`, no por PC.
 
@@ -196,7 +198,7 @@ declarado por el EBOOT):
 completo y `main_a_ovl.csv` los 834 destinos con sus overlays candidatos.
 `analysis/ovl/elf/<nombre>.elf` se puede pasar directamente a `psp_analyze` o
 `psp_recomp`; los bytes extraídos quedan en `raw/` (ignorados por git).
-Validado con `psp_analyze` (`game.elf`: 4.734 funciones automáticas) y con
+Validado con `psp_analyze` (`game.elf`: 9.095 funciones automáticas) y con
 `psp_recomp` (3 funciones de `bootset.ovl` generadas), así que los ELF
 sintéticos sirven para la cadena AOT sin cambios.
 
