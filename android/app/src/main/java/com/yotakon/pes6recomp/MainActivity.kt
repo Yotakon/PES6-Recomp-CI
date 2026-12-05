@@ -7,23 +7,35 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.View
-import android.widget.Button
 import android.widget.EditText
-import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.tabs.TabLayout
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
 
+    private lateinit var toolbar: MaterialToolbar
+    private lateinit var tabs: TabLayout
+    private lateinit var tabGenerate: View
+    private lateinit var tabGithub: View
     private lateinit var elfLabel: TextView
     private lateinit var logView: TextView
-    private lateinit var progress: ProgressBar
-    private lateinit var pickElf: Button
-    private lateinit var generate: Button
-    private lateinit var upload: Button
+    private lateinit var progress: LinearProgressIndicator
+    private lateinit var pickElf: MaterialButton
+    private lateinit var generate: MaterialButton
+    private lateinit var upload: MaterialButton
+    private lateinit var unitGroup: MaterialButtonToggleGroup
+    private lateinit var openRelease: MaterialSwitch
     private lateinit var repoField: EditText
     private lateinit var tokenField: EditText
     private lateinit var tagField: EditText
@@ -37,15 +49,25 @@ class MainActivity : Activity() {
     private var generated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val night = getSharedPreferences("pes6recomp", MODE_PRIVATE).getBoolean("night", false)
+        AppCompatDelegate.setDefaultNightMode(
+            if (night) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        )
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        toolbar = findViewById(R.id.toolbar)
+        tabs = findViewById(R.id.tabs)
+        tabGenerate = findViewById(R.id.tabGenerate)
+        tabGithub = findViewById(R.id.tabGithub)
         elfLabel = findViewById(R.id.elfLabel)
         logView = findViewById(R.id.log)
         progress = findViewById(R.id.progress)
         pickElf = findViewById(R.id.pickElf)
         generate = findViewById(R.id.generate)
         upload = findViewById(R.id.upload)
+        unitGroup = findViewById(R.id.unitGroup)
+        openRelease = findViewById(R.id.openRelease)
         repoField = findViewById(R.id.repo)
         tokenField = findViewById(R.id.token)
         tagField = findViewById(R.id.tag)
@@ -55,6 +77,34 @@ class MainActivity : Activity() {
         tokenField.setText(prefs.getString("token", ""))
         tagField.setText(prefs.getString("tag", "corpus"))
         refField.setText(prefs.getString("ref", "main"))
+
+        unitGroup.check(R.id.btnSpan16)
+        updateThemeIcon(night)
+
+        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                val github = tab.position == 1
+                tabGenerate.visibility = if (github) View.GONE else View.VISIBLE
+                tabGithub.visibility = if (github) View.VISIBLE else View.GONE
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) {}
+            override fun onTabReselected(tab: TabLayout.Tab) {}
+        })
+
+        toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_theme -> {
+                    toggleTheme()
+                    true
+                }
+                R.id.action_github -> {
+                    openUrl("https://github.com/${repoField.text.toString().trim()}")
+                    true
+                }
+                else -> false
+            }
+        }
 
         if (elfFile.isFile) {
             elfLabel.text = "ELF: ${elfFile.name} (${elfFile.length() / 1024 / 1024} MB)"
@@ -69,6 +119,27 @@ class MainActivity : Activity() {
         upload.setOnClickListener { uploadCorpus() }
     }
 
+    private fun updateThemeIcon(night: Boolean) {
+        val icon = if (night) R.drawable.ic_sun else R.drawable.ic_moon
+        toolbar.menu.findItem(R.id.action_theme)?.setIcon(icon)
+    }
+
+    private fun toggleTheme() {
+        val night = !prefs.getBoolean("night", false)
+        prefs.edit().putBoolean("night", night).apply()
+        AppCompatDelegate.setDefaultNightMode(
+            if (night) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        )
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            message("no se pudo abrir $url")
+        }
+    }
+
     private fun chooseElf() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -80,7 +151,7 @@ class MainActivity : Activity() {
     @Deprecated("startActivityForResult")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_ELF || resultCode != RESULT_OK) return
+        if (requestCode != REQUEST_ELF || resultCode != Activity.RESULT_OK) return
         val uri = data?.data ?: return
         runTask("Copiando ELF...") {
             contentResolver.openInputStream(uri).use { input ->
@@ -103,6 +174,13 @@ class MainActivity : Activity() {
         return null
     }
 
+    private fun unitSpan(): Int = when (unitGroup.checkedButtonId) {
+        R.id.btnSpan8 -> 0x2000
+        R.id.btnSpan32 -> 0x8000
+        R.id.btnSpan128 -> 0x20000
+        else -> 0x4000
+    }
+
     private fun generateCorpus() {
         val elf = elfFile
         if (!elf.isFile) {
@@ -114,7 +192,7 @@ class MainActivity : Activity() {
         runTask("Generando corpus AOT (--auto)...") {
             CorpusZip.clearGenerated(generatedDir)
             val start = SystemClock.elapsedRealtime()
-            val log = NativeBuilder.generateAuto(elf.absolutePath, generatedDir.absolutePath)
+            val log = NativeBuilder.generateAuto(elf.absolutePath, generatedDir.absolutePath, unitSpan())
             val seconds = (SystemClock.elapsedRealtime() - start) / 1000
             message(log.trim())
             val files = generatedDir.listFiles()?.size ?: 0
@@ -159,8 +237,8 @@ class MainActivity : Activity() {
             client.dispatchWorkflow("build-corpus.yml", ref, mapOf("tag" to tag))
             message("workflow build-corpus.yml lanzado; el APK queda en Actions > Artifacts")
             zip.delete()
-            runOnUiThread {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl)))
+            if (openRelease.isChecked) {
+                runOnUiThread { openUrl(release.htmlUrl) }
             }
         }
     }
@@ -194,9 +272,7 @@ class MainActivity : Activity() {
     private fun message(text: String) {
         if (text.isBlank()) return
         val stamp = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
-        runOnUiThread {
-            logView.append("[$stamp] $text\n")
-        }
+        runOnUiThread { logView.append("[$stamp] $text\n") }
     }
 
     companion object {
