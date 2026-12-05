@@ -55,6 +55,10 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     private var generated = false
 
+    /** Hay una tarea (generar/subir) en curso: no conviene recrear la UI. */
+    @Volatile
+    private var tareaEnCurso = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val night = getSharedPreferences("pes6recomp", MODE_PRIVATE).getBoolean("night", false)
         AppCompatDelegate.setDefaultNightMode(
@@ -146,7 +150,11 @@ class MainActivity : AppCompatActivity() {
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_theme -> {
-                    toggleTheme()
+                    if (tareaEnCurso) {
+                        message("espera a que termine la tarea para cambiar el tema")
+                    } else {
+                        toggleTheme()
+                    }
                     true
                 }
                 R.id.action_github -> {
@@ -369,6 +377,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setBusy(busy: Boolean) {
+        tareaEnCurso = busy
+        toolbar.menu.findItem(R.id.action_theme)?.isEnabled = !busy
         progress.visibility = if (busy) View.VISIBLE else View.GONE
         if (busy) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
