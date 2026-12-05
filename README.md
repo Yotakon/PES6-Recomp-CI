@@ -55,6 +55,13 @@ cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release && cmake --build build/host 
 build/host/loader_test assets/pes6_eboot.elf
 ```
 
+## App Android
+
+`android/` es una app arm64 que ejecuta el generador `psp_recomp --auto` en el
+telefono via JNI, empaqueta el corpus y lo sube a una release del repositorio;
+el workflow `build-corpus.yml` compila `pes6_native` desde ese asset. Detalle en
+[docs/ANDROID.md](docs/ANDROID.md).
+
 ## Plan
 
 Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y los datos medidos en

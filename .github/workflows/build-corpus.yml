@@ -1,0 +1,51 @@
+name: build-corpus
+
+# Compila el juego a partir del corpus AOT que sube la app Android como asset
+# de la release indicada. El corpus es codigo derivado del juego: por eso vive
+# en una release del repositorio privado y no se commitea.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release que contiene generated.zip"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Dependencias
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build g++ python3 unzip
+
+      - name: Descargar corpus
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p corpus
+          gh release download "$TAG" --pattern generated.zip --dir corpus -R "$GITHUB_REPOSITORY"
+          mkdir -p profiles/pes6/generated
+          unzip -q corpus/generated.zip -d profiles/pes6/generated
+          ls profiles/pes6/generated | head
+
+      - name: Configurar
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar pes6_native
+        run: ninja -C build -j2 pes6_native
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pes6_native-auto
+          path: build/profiles/pes6/pes6_native
+          if-no-files-found: error

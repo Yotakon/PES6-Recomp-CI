@@ -11,3 +11,8 @@ analysis/ovl/raw/
 analysis/ovl/elf/
 analysis/ovl/reports/
 analysis/ovl/llamadas.csv
+android/.gradle/
+android/app/build/
+android/local.properties
+*.jks
+signing/
