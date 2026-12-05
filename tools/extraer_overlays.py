@@ -549,7 +549,13 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False):
     generados = []
     for ruta in sorted(glob.glob(os.path.join(destino, "*", "overlay.json"))):
         with open(ruta) as fh:
-            generados.append(json.load(fh))
+            g = json.load(fh)
+        carpeta = os.path.dirname(ruta)
+        if not glob.glob(os.path.join(carpeta, "generated_unit_*.cpp")):
+            continue
+        if not os.path.exists(os.path.join(carpeta, "generated_registry.cpp")):
+            continue
+        generados.append(g)
     generados.sort(key=lambda g: g["slug"])
 
     # registro de carga: un unico punto para el dispatcher de overlays
