@@ -1,0 +1,58 @@
+name: aot-auto
+
+# Genera el corpus AOT en modo --auto (unidades con tabla de etiquetas) fuera del
+# telefono. El ELF del juego NO esta en el repositorio: se descarga del release
+# privado `auto-input` (asset `pes6_EBOOT.ELF`), que sube el propietario.
+on:
+  workflow_dispatch:
+    inputs:
+      unit_span:
+        description: "Tamano de unidad en bytes (hex o decimal)"
+        default: "16384"
+
+jobs:
+  auto:
+    # Runner estandar de repo privado: 2 vCPU / 7 GB. Si el analisis necesita
+    # mas RAM, usar un runner mayor (`runs-on: ubuntu-latest-4-cores` en planes
+    # de pago) o ejecutarlo en un PC.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Dependencias
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build g++ python3
+
+      - name: Framework
+        run: |
+          cmake -S third_party/PSPRecomp -B build/fw -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=""
+          ninja -C build/fw psp_recomp psp_analyze
+
+      - name: ELF del juego (release privado auto-input)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p assets
+          gh release download auto-input --pattern pes6_EBOOT.ELF \
+             --output assets/pes6_EBOOT.ELF --clobber
+          ls -l assets/pes6_EBOOT.ELF
+
+      - name: Generar corpus --auto
+        run: |
+          SPAN="${{ inputs.unit_span }}"
+          echo "unit_span=$SPAN"
+          /usr/bin/time -v ./build/fw/psp_recomp assets/pes6_EBOOT.ELF \
+              --auto build/auto 0x08804000 "$SPAN" 2>&1 | tail -30
+          echo "unidades: $(ls build/auto/*.cpp | wc -l)"
+          du -sh build/auto
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corpus-auto
+          path: build/auto
+          retention-days: 14
