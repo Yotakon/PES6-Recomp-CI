@@ -1,7 +1,8 @@
 # Arquitectura
 
-Base: **PSPRecomp** (MIT), fijado en `third_party/PSPRecomp` al commit
-`f6e7d415`. De ahí salen el decodificador Allegrex, el emisor C++, el runtime
+Base: **PSPRecomp** (MIT), fork `Yotakon/PSPRecomp` fijado en
+`third_party/PSPRecomp` al commit `cd5dad6` (sobre `f6e7d415`). De ahí salen el
+decodificador Allegrex, el emisor C++, el runtime
 (memoria, hilos, HLE) y `psp_analyze`/`psp_recomp`. Todo lo específico del
 juego es propio: `profiles/pes6` (config, análisis, bootstrap y host Android). No
 se reutiliza ningún perfil de otro título ni código ya recompilado de terceros.

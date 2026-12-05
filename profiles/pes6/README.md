@@ -1,7 +1,8 @@
 # Perfil `pes6` (PES 6 PSP, PAL ULES00476)
 
-Perfil propio sobre el framework **PSPRecomp** (MIT), fijado en el submodulo
-`third_party/PSPRecomp` al commit `f6e7d415`. No se usa ningún perfil de otro
+Perfil propio sobre el framework **PSPRecomp** (MIT), fork `Yotakon/PSPRecomp`
+fijado en el submodulo `third_party/PSPRecomp` al commit `cd5dad6` (base
+`f6e7d415`). No se usa ningún perfil de otro
 juego ni código ya recompilado de terceros.
 
 ## Contenido

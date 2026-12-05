@@ -9,7 +9,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | --- | --- | --- |
 | 0. Herramientas | Hecha | Descifrado, ELF, overlays e imports |
 | 1. Cargador | Hecha | Imagen de 21 MB en direcciones reales |
-| 2. AOT del ELF principal | En curso | 4.420 funciones; 233 candidatos verificados; faltan 870 solo-prólogo, overlays y 1 función VFPU |
+| 2. AOT del ELF principal | En curso | 4.421 funciones; 233 candidatos verificados; faltan 870 solo-prólogo y overlays |
 | 3. Runtime/HLE | En curso | 229 stubs + 31 handlers reales de arranque; sin verificar |
 | 4. GE | Sin empezar | Sin renderer |
 | 5. Audio | Sin empezar | Sin SAS/ATRAC3+ |
@@ -69,9 +69,9 @@ los primeros 50 stubs de import (`jr $ra` de 8 B) como si fueran funciones.
 
 ## Verificacion de la cadena (2026-12-04)
 
-- `pes6_native` enlaza y arranca: **4.649 funciones registradas** con el corpus
-  base (4.420 AOT + 229 wrappers). Con los 233 candidatos verificados se generó
-  un corpus de 4.653 funciones / 274.608 instrucciones / 16 lotes / 41 MB; el
+- `pes6_native` enlaza y arranca: **4.650 funciones registradas** con el corpus
+  base (4.421 AOT + 229 wrappers). Con los 233 candidatos verificados se generó
+  un corpus de 4.654 funciones / 274.616 instrucciones / 16 lotes / 42 MB; el
   build de ese corpus queda pendiente de verificar.
 - `--run` y `--trace` son el punto de entrada actual; el perfil ya registra los
   229 stubs HLE y 31 handlers reales de arranque (memoria, tiempo, hilos, ctrl,
@@ -84,12 +84,12 @@ los primeros 50 stubs de import (`jr $ra` de 8 B) como si fueran funciones.
 | Metrica | Valor |
 | --- | --- |
 | `.text` | `0x08804000`-`0x08998A0C`, 1.657.356 B (414.339 instrucciones) |
-| Funciones AOT | 4.420 base; 4.653 con los 233 verificados |
-| Instrucciones AOT | 261.795 base; 274.608 con verificados |
-| Bytes cubiertos (union) | 1.029.328 de 1.657.356 (62,1 %) |
-| C++ generado | 15 lotes / 40 MB base; 16 lotes / 41 MB con verificados |
+| Funciones AOT | 4.421 base; 4.654 con los 233 verificados |
+| Instrucciones AOT | 261.803 base; 274.616 con verificados |
+| Bytes cubiertos (union) | 1.029.364 de 1.657.356 (62,1 %) |
+| C++ generado | 15 lotes / 40 MB base; 16 lotes / 42 MB con verificados |
 | Prologos `addiu sp,sp,-N` | 3.930: 2.821 cubiertos, **1.109 en huecos** |
-| Destinos `jal` unicos | 3.378: 2.812 AOT, 130 stubs de import, **435 en overlays**, 1 en VFPU |
+| Destinos `jal` unicos | 3.378: 2.812 AOT, 130 stubs de import, **435 en overlays** |
 
 Los 1.109 prólogos de los huecos **no son todos funciones de tabla de salto**.
 `tools/tablas_salto.py` los cruza con tablas, punteros y constantes:
@@ -172,10 +172,11 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 2. **Prólogos sin referencia**: 870 candidatos no tienen tabla ni puntero
    estático. Hay que decidir si son código muerto o se cargan desde los AFS; no
    conviene añadirlos a ciegas. Los 233 verificados ya están identificados.
-3. **VFPU**: `sub_08990150` usa `vi2uc.q` (`0xD03C8080`) en `0x08990164`; el
-   decoder no mapea el grupo VFPU4 g1 op 28-31. La función la llaman rutinas de
-   `0x08812xxx`, así que bloquea el arranque, no solo un efecto visual. Hay que
-   añadir `vi2uc/vi2c/vi2us/vi2s`, y revisar los overlays.
+3. **VFPU**: resuelto. El decoder mapea ya el grupo VFPU4 g1 op 28-31
+   (`vi2uc/vi2c/vi2us/vi2s`, con `vi2uc.q` en `0x08990164`) y el runtime
+   reproduce el truncado de bits de PPSSPP; `sub_08990150` entra en el corpus.
+   Tambien se baja `break` (`0x000001CD`) como no-op de depuracion: eran las 24
+   unicas instrucciones no soportadas que quedaban en `.text`.
 4. **Memoria**: el juego reserva 21 MB de los 32 MB; el .bss del host y los
    buffers de GE/audio no pueden crecer sin cuidado.
 5. **Legal/reproducibilidad**: el corpus generado está ignorado por git, así que
@@ -188,8 +189,8 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 
 1. **Cerrar fase 2**: compilar/verificar el corpus con los 233 candidatos
    verificados (el CSV merge ya se genera con `--merge`), decidir si los 870
-   solo-prólogo son código muerto o se cargan desde los AFS, completar el
-   lowers VFPU de `0x08990150` y añadir un test AOT sintético a CI.
+   solo-prólogo son código muerto o se cargan desde los AFS y revisar los
+   overlays. Los lowers VFPU y `break` ya están cubiertos por tests sintéticos.
 2. **Arranque**: verificar `--run`/`--trace` con el hook de contexto y el HLE de
    arranque; localizar la primera función/overlay que falte.
 3. **HLE de arranque**: completar ThreadMan, IoFileMgr, SysMem, ModuleMgr,

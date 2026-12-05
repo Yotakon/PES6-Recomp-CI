@@ -4297,6 +4297,7 @@ sub_0898F958,0x0898F958,21,3,0,0,0,false,direct_jal_target
 sub_0898F9B4,0x0898F9B4,21,3,0,0,0,false,direct_jal_target
 sub_0898FA10,0x0898FA10,60,7,0,0,0,false,direct_jal_target
 sub_08990000,0x08990000,11,1,0,0,0,false,materialized_code_pointer
+sub_08990150,0x08990150,8,1,0,0,0,false,direct_jal_target
 sub_089905C8,0x089905C8,96,4,0,0,0,false,direct_jal_target
 sub_0899134C,0x0899134C,7,1,0,0,0,false,direct_jal_target
 sub_0899136C,0x0899136C,38,6,0,0,0,false,direct_jal_target

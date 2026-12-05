@@ -84,7 +84,7 @@ Lista completa de NID: `tools/elf_info.py <elf> --imports`.
 
 ## Analisis con PSPRecomp (fase 2)
 
-`psp_analyze` (framework f6e7d415) sobre el mismo ELF:
+`psp_analyze` (framework `cd5dad6`, base `f6e7d415`) sobre el mismo ELF:
 
 - `entry_relative` y `entry_runtime` coinciden: `0x089943DC` (el binario ya esta
   reubicado; `load_base 0x08804000`).
@@ -146,3 +146,22 @@ Tras los arreglos el corpus tiene **4.420 funciones, 261.795 instrucciones y
 1.047.180 B** (63,2 % de `.text`). Quedan **1.109 prólogos en huecos** (funciones
 alcanzadas por tabla de salto) y **435 destinos de `jal` en overlays**; el
 detalle y el plan están en [ESTADO.md](ESTADO.md).
+
+## Lower VFPU4 g1 op 28-31 y `break` (2026-12-04)
+
+`sub_08990150` usa `vi2uc.q` (`0xD03C8080`) en `0x08990164`. El grupo VFPU4 g1
+tenía mapeados 0-27 pero no 28-31, así que `psp_analyze` marcaba la función como
+no soportada y el corpus AOT la descartaba.
+
+- Decoder: op 28-31 -> `Vi2x` (`vi2uc`, `vi2c`, `vi2us`, `vi2s`).
+- Runtime: `execute_vfpu_vi2x()` reproduce el truncado de bits de PPSSPP, no una
+  conversión numérica: `vi2uc` desplaza 23 bits (negativos a 0), `vi2c` toma el
+  byte alto, `vi2us`/`vi2s` empaquetan dos lanes por palabra y reducen `.q`/`.t`
+  a `.p`.
+- `break` (`0x000001CD`) se baja como no-op de depuración; eran las 24 únicas
+  instrucciones no soportadas que quedaban en `.text`.
+- Tests sintéticos cubren decode, empaquetado (incluido `-1.0` y prefijos) y el
+  código generado. Con el decoder corregido, `psp_analyze` ya no descarta
+  `sub_08990150`: el corpus base pasa a **4.421 funciones / 261.803
+  instrucciones** y el merge con verificados a **4.654 / 274.616**.
+
