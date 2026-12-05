@@ -57,15 +57,18 @@ std::string to_string(JNIEnv *env, jstring value) {
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_yotakon_pes6recomp_NativeBuilder_generateAuto(
-        JNIEnv *env, jclass, jstring elf_path, jstring output_dir, jint unit_span) {
+        JNIEnv *env, jclass, jstring elf_path, jstring output_dir, jint unit_span,
+        jstring seeds_path) {
     const std::string elf = to_string(env, elf_path);
     const std::string out = to_string(env, output_dir);
+    const std::string seeds = to_string(env, seeds_path);
     std::ostringstream span;
     span << "0x" << std::hex << static_cast<unsigned>(unit_span);
 
+    std::vector<std::string> args{"psp_recomp", elf, "--auto", out, "0x08804000", span.str()};
+    if (!seeds.empty()) args.push_back(seeds);
     bool ok = false;
-    std::string log = run_codegen(
-        {"psp_recomp", elf, "--auto", out, "0x08804000", span.str()}, ok);
+    std::string log = run_codegen(std::move(args), ok);
     if (!ok && log.empty()) log = "el generador termino con error sin mensaje";
     return env->NewStringUTF(log.c_str());
 }

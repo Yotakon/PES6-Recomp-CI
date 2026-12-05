@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("pes6recomp", MODE_PRIVATE) }
     private val elfFile by lazy { File(filesDir, "pes6_EBOOT.ELF") }
     private val generatedDir by lazy { File(filesDir, "generated") }
+    private val seedsFile by lazy { File(filesDir, "pes6_semillas_auto.csv") }
 
     @Volatile
     private var generated = false
@@ -77,6 +78,12 @@ class MainActivity : AppCompatActivity() {
         tokenField.setText(prefs.getString("token", ""))
         tagField.setText(prefs.getString("tag", "corpus"))
         refField.setText(prefs.getString("ref", "main"))
+
+        // Guardar cada campo en cuanto se escribe (el token sobrevive al cierre).
+        persist(tokenField, "token")
+        persist(repoField, "repo")
+        persist(tagField, "tag")
+        persist(refField, "ref")
 
         unitGroup.check(R.id.btnSpan8)
         updateThemeIcon(night)
@@ -174,6 +181,27 @@ class MainActivity : AppCompatActivity() {
         return null
     }
 
+    private fun persist(field: EditText, key: String) {
+        field.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                prefs.edit().putString(key, s?.toString() ?: "").apply()
+            }
+        })
+    }
+
+    /** Copia las semillas empaquetadas a filesDir y devuelve su ruta. */
+    private fun ensureSeeds(): File? = try {
+        assets.open("pes6_semillas_auto.csv").use { input ->
+            seedsFile.outputStream().use { input.copyTo(it) }
+        }
+        seedsFile
+    } catch (e: Exception) {
+        message("sin semillas: ${e.message}")
+        null
+    }
+
     private fun unitSpan(): Int = when (unitGroup.checkedButtonId) {
         R.id.btnSpan8 -> 0x2000
         R.id.btnSpan16 -> 0x4000
@@ -193,7 +221,9 @@ class MainActivity : AppCompatActivity() {
         runTask("Generando corpus AOT (--auto)...") {
             CorpusZip.clearGenerated(generatedDir)
             val start = SystemClock.elapsedRealtime()
-            val log = NativeBuilder.generateAuto(elf.absolutePath, generatedDir.absolutePath, unitSpan())
+            val seeds = ensureSeeds()
+            val log = NativeBuilder.generateAuto(
+                elf.absolutePath, generatedDir.absolutePath, unitSpan(), seeds?.absolutePath)
             val seconds = (SystemClock.elapsedRealtime() - start) / 1000
             message(log.trim())
             val files = generatedDir.listFiles()?.size ?: 0
