@@ -294,3 +294,26 @@ El codigo emitido es el mismo; solo cambia el troceado. La generacion tarda
 `pes6_native` en CI. El corpus
 manual no cambia: su CSV, extents, resume stubs y ciclo de fallos siguen usando
 el analisis profundo.
+
+## GE fase G0: interfaz medida y volcado de listas (2026-12-05)
+
+Antes de escribir ningun backend se mide que usa PES 6 del GE. Ver
+`docs/GE_PROVENANCE.md` para la regla de licencias (MIT, pspsdk BSD como fuente
+de NID, PPSSPP solo como oraculo).
+
+- PES 6 importa **11 NID de `sceGe_user`**: EDRAM get size/addr, `ListEnQueue`,
+  `ListEnQueueHead`, `ListUpdateStallAddr`, `ListSync`, `DrawSync`, `Break`,
+  `Continue`, `SetCallback` y `UnsetCallback`. No usa `ListDeQueue`, `GetCmd`,
+  `GetMtx`, `Save/RestoreContext`, `GetStack` ni `EdramSetAddrTranslation`.
+- `src/ge/ge_list.*` recorre palabras y clasifica (ceros, punteros a RAM
+  `0x088..`, punteros a VRAM `0x040..`, histograma del byte alto). No asume
+  longitudes de comando: la tabla saldra del histograma real.
+- `profiles/pes6/host/ge_hle.cpp` implementa los 11 NID, vuelca cada lista si
+  `PES6_GE_DUMP=dir` y registra con `PES6_GE_LOG`/`PES6_GE_WORDS`.
+- Longitud de lista: si `stall` cae dentro de `[list, list+64 KB)` se usa
+  `stall-list` (el juego suele pasar el final); si no, 16 KB y se recorta hasta
+  que el rango sea legible.
+- Herramientas: `tools/ge_hist.py` (histograma y totales) y
+  `tools/ge_list_test.cpp` (target `ge_list_test` + `ctest`). Probadas con
+  listas sinteticas; falta la lista real, que llega cuando el boot alcance GE o
+  los overlays.

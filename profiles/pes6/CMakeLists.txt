@@ -18,8 +18,11 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
     add_executable(pes6_native "${PES6_PROFILE_DIR}/host/main.cpp"
         "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
         "${PES6_PROFILE_DIR}/host/bootstrap_stubs.cpp"
-        "${PES6_PROFILE_DIR}/host/hle_core.cpp")
-    target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host")
+        "${PES6_PROFILE_DIR}/host/hle_core.cpp"
+        "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
+        "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp")
+    target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host"
+        "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(pes6_native PRIVATE psprecomp_core)
     return()
 endif()
@@ -31,11 +34,14 @@ add_executable(pes6_native
     "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
     "${PES6_RESUME_SOURCE}"
     "${PES6_PROFILE_DIR}/host/hle_core.cpp"
+    "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
+    "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
     ${PES6_AOT})
 
 target_include_directories(pes6_native PRIVATE
     "${PES6_GENERATED_DIR}"
-    "${PES6_PROFILE_DIR}/host")
+    "${PES6_PROFILE_DIR}/host"
+    "${CMAKE_SOURCE_DIR}/src")
 
 target_link_libraries(pes6_native PRIVATE psprecomp_core ${CMAKE_DL_LIBS})
 

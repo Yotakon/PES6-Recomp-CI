@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(PES6Recomp CXX)
 
+enable_testing()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -10,6 +12,11 @@ target_include_directories(pes6_loader PUBLIC src)
 
 add_executable(loader_test tools/loader_test.cpp)
 target_link_libraries(loader_test PRIVATE pes6_loader)
+
+# GE fase G0: analisis de display lists (sin backend de render)
+add_executable(ge_list_test tools/ge_list_test.cpp src/ge/ge_list.cpp)
+target_include_directories(ge_list_test PRIVATE src)
+add_test(NAME ge_list_test COMMAND ge_list_test)
 
 # Perfil nativo sobre PSPRecomp (MIT, fijado en third_party/PSPRecomp)
 option(PES6_BUILD_PROFILE "Compilar el perfil pes6 sobre PSPRecomp" ON)
