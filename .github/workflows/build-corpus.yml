@@ -27,6 +27,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq cmake ninja-build g++ python3 unzip
 
+      - name: NDK (arm64-v8a)
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
       - name: Descargar corpus
         env:
           GH_TOKEN: ${{ github.token }}
@@ -38,17 +44,21 @@ jobs:
           unzip -q corpus/generated.zip -d profiles/pes6/generated
           ls profiles/pes6/generated | head
 
-      - name: Configurar
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Configurar (Android arm64)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_HOME:-$ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-29 \
+            -DPES6_BUILD_PROFILE=ON
 
-      - name: Compilar pes6_native
+      - name: Compilar pes6_native (arm64-v8a, Vulkan)
         run: ninja -C build -j2 pes6_native
 
-      # OJO: este binario es el host de consola del runner (Linux x86_64).
-      # Sirve para validar que el corpus compila y enlaza; NO es el port
-      # Android ARM64, que requiere NDK aarch64-linux-android + capa host.
+      # Binario Android arm64-v8a (PIE). El renderer es Vulkan; por ahora el
+      # host es de consola (sin ventana), suficiente para validar el arranque.
       - uses: actions/upload-artifact@v4
         with:
-          name: pes6_native-linux-x86_64-test
+          name: pes6_native-android-arm64
           path: build/pes6/pes6_native
           if-no-files-found: error

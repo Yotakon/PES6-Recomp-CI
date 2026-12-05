@@ -59,6 +59,10 @@ target_include_directories(pes6_native PRIVATE
     "${CMAKE_SOURCE_DIR}/src")
 
 target_link_libraries(pes6_native PRIVATE psprecomp_core ${CMAKE_DL_LIBS})
+if(ANDROID)
+    # Renderer del port Android: Vulkan (aun sin ventana en el host de consola).
+    target_link_libraries(pes6_native PRIVATE vulkan android log)
+endif()
 
 set(PES6_AOT_OPT "-O0" CACHE STRING
     "Optimizacion del corpus AOT (-O0 compila 14x mas rapido en el movil)")

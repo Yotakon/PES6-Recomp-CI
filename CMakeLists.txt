@@ -13,6 +13,11 @@ target_include_directories(pes6_loader PUBLIC src)
 add_executable(loader_test tools/loader_test.cpp)
 target_link_libraries(loader_test PRIVATE pes6_loader)
 
+# Destino Android: el host debe ser arm64 y renderizar con Vulkan.
+if(ANDROID)
+    message(STATUS "PES6-Recomp: host Android ${ANDROID_ABI}, renderer Vulkan")
+endif()
+
 # GE fase G0: analisis de display lists (sin backend de render)
 add_executable(ge_list_test tools/ge_list_test.cpp src/ge/ge_list.cpp)
 target_include_directories(ge_list_test PRIVATE src)
