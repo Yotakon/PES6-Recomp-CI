@@ -15,8 +15,9 @@ Fase 0-1 completas: `EBOOT.BIN` descifrado, `.text` (1.657.356 B) mapeado en sus
 direcciones reales, **6.369 funciones** heurísticas y cargador C++ funcional.
 Fase 2 en curso: **4.420 funciones** AOT (261.795 instrucciones, 63,2 % de
 `.text`), 15 lotes y 40 MB de C++; el binario enlaza y ejecuta el entry hasta la
-primera import (`sceKernelSetCompiledSdkVersion`). Faltan tablas de salto, los 37
-overlays y la capa de plataforma (229 imports, GE, audio, vídeo). Estado medido y
+primera import (`sceKernelSetCompiledSdkVersion`). Faltan tablas de salto, el AOT
+de los overlays (los 36 `MWo3` ya están extraídos y analizados en `analysis/ovl`)
+y la capa de plataforma (229 imports, GE, audio, vídeo). Estado medido y
 plan en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Herramientas
