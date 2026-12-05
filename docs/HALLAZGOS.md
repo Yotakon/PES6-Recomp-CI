@@ -356,3 +356,27 @@ Con `PES6_GE_DUMP=build/ge/lists` el boot deja dos listas:
 
 `stall=0` en ambas: el corte se hace en el terminador `0x0C000000`. El
 histograma ya es representativo (`tools/ge_hist.py build/ge/lists`).
+
+## GE: oraculo PPSSPP y mapa del pool (2026-12-05)
+
+`tools/wsdbg_ppsspp.py` (cliente del depurador WebSocket, sin dependencias)
+anade `ge-ctx`: lee los `0x460` bytes de `0x08AA2E5C` y decodifica
+
+- `+0x00` flag de inicializacion, `+0x0C` cima de la pila de contextos,
+  `+0x48` buffer de comandos actual;
+- 4 entradas de `0xFC` bytes en `+0x4C`, cada una con su enlace en `+0xF8`.
+
+Probado contra PPSSPPHeadless b912959 (`--debugger-run 1234 <iso>`): `info`,
+`read` y `ge-ctx` responden. Falta la ISO de PES 6 en el dispositivo (solo esta
+la de PES 2011), asi que la comparacion del contexto real queda pendiente:
+
+```sh
+~/pptest/PPSSPPHeadless-native/PPSSPPHeadless --debugger-run 1234 ruta/ULES00476.iso
+tools/wsdbg_ppsspp.py 1234 ge-ctx --watch 30
+```
+
+El pool es una pila: `+0x0C` es la cima, cada entrada guarda en `+0xF8` el
+indice siguiente o `-1`, y `+0x48` apunta a la entrada en uso. En nuestro boot
+la init deja la pila vacia (`+0x0C=-1`, todos los enlaces `-1`), el juego empuja
+una entrada (slot 2 = `0x08AA30A0`) y el siguiente pop falla, que es el camino
+que anula `+0x48` antes del crash en `0x08985034`.
