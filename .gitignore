@@ -19,3 +19,4 @@ signing/
 profiles/pes6/generated_manual/
 profiles/pes6/generated_auto/
 profiles/pes6/overlays/generated/
+android/keystore/

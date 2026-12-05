@@ -31,11 +31,31 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Compilar APK (debug)
-        run: gradle -p android assembleDebug --no-daemon
+      - name: Keystore de firma
+        if: ${{ secrets.KEYSTORE_B64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          mkdir -p android/keystore
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/keystore/pes6recomp.jks
+
+      - name: Compilar APK
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -f android/keystore/pes6recomp.jks ]; then
+            gradle -p android assembleRelease --no-daemon
+          else
+            gradle -p android assembleDebug --no-daemon
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pes6-recomp-builder-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: pes6-recomp-builder
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
