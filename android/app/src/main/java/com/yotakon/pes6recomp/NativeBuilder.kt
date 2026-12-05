@@ -10,5 +10,5 @@ object NativeBuilder {
      * Genera el corpus AOT en [outputDir] a partir del ELF descifrado.
      * Devuelve el log del generador (incluye el informe JSON al final).
      */
-    external fun generateAuto(elfPath: String, outputDir: String, unitSpan: Int = 0x20000): String
+    external fun generateAuto(elfPath: String, outputDir: String, unitSpan: Int = 0x4000): String
 }

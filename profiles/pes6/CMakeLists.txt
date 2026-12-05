@@ -1,13 +1,23 @@
 set(PES6_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(PES6_GENERATED_DIR "${PES6_PROFILE_DIR}/generated")
 
+# El corpus --auto (generated_units.hpp) no necesita resume_stubs.cpp: emite
+# todas las instrucciones y despacha dentro de cada unidad. El corpus manual
+# (part_*.cpp) si los necesita. Sin corpus, el bootstrap usa el registro vacio.
+file(GLOB PES6_MANUAL_AOT CONFIGURE_DEPENDS "${PES6_GENERATED_DIR}/part_*.cpp")
+if(PES6_MANUAL_AOT)
+    set(PES6_RESUME_SOURCE "${PES6_PROFILE_DIR}/host/resume_stubs.cpp")
+else()
+    set(PES6_RESUME_SOURCE "${PES6_PROFILE_DIR}/host/resume_auto.cpp")
+endif()
+
 if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
     message(WARNING
         "perfil pes6 sin corpus generado: ejecuta scripts/generar.sh; se construye "
         "solo el bootstrap para comprobar la cadena de compilacion")
     add_executable(pes6_native "${PES6_PROFILE_DIR}/host/main.cpp"
         "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
-        "${PES6_PROFILE_DIR}/host/resume_stubs.cpp"
+        "${PES6_RESUME_SOURCE}"
         "${PES6_PROFILE_DIR}/host/hle_core.cpp")
     target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host")
     target_link_libraries(pes6_native PRIVATE psprecomp_core)
@@ -19,7 +29,7 @@ file(GLOB PES6_AOT CONFIGURE_DEPENDS "${PES6_GENERATED_DIR}/*.cpp")
 add_executable(pes6_native
     "${PES6_PROFILE_DIR}/host/main.cpp"
     "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
-    "${PES6_PROFILE_DIR}/host/resume_stubs.cpp"
+    "${PES6_RESUME_SOURCE}"
     "${PES6_PROFILE_DIR}/host/hle_core.cpp"
     ${PES6_AOT})
 

@@ -250,3 +250,24 @@ Reglas aplicadas en `hle_core.cpp`:
 - `sceKernelStartThread` encola en vez de guardar una sola ranura: el boot
   arranca varios hilos seguidos y antes se perdían todos menos el último. Cola
   de 16, con contador de descartes que `main` imprime al final.
+
+## `--auto`: pico de memoria del analisis global (2026-12-05)
+
+`psp_recomp <ELF> --auto <dir>` guardaba un `FunctionAnalysis` completo (con su
+`set` de etiquetas) por cada semilla y lo retenia hasta el final. Con ~5.700
+semillas y funciones que agotan el limite de 131.072 instrucciones, el proceso
+llegaba a **6,25 GB de RSS** en bionic y reiniciaba Termux antes de terminar.
+
+Arreglo en el fork `Yotakon/PSPRecomp` (rama `memoria-auto`):
+
+- `analyze_program(..., keep_function_bodies=false)` en el camino `--auto`: solo
+  acumula `covered_labels` y `covered_entry_labels`; el cuerpo se destruye en
+  cada iteracion.
+- En bionic, `mallopt(M_DECAY_TIME, 0)` al empezar y `mallopt(M_PURGE_ALL, 0)`
+  cada 64 semillas y despues de emitir cada unidad (simbolo debil: en APIs sin
+  `mallopt` no hace nada). Sin esto el asignador retiene la memoria liberada y
+  el RSS no baja aunque el heap en uso sea pequeño.
+
+Con 5.600 semillas el heap en uso medido con `mallinfo2()` es **60 MB** y ~295k
+etiquetas. Para reducir el texto temporal por unidad, la app usa
+`unit_span=0x4000` (16 KB) en vez de `0x20000`.
