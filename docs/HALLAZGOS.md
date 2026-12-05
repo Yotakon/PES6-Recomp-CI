@@ -271,3 +271,28 @@ Arreglo en el fork `Yotakon/PSPRecomp` (rama `memoria-auto`):
 Con 5.600 semillas el heap en uso medido con `mallinfo2()` es **60 MB** y ~295k
 etiquetas. Para reducir el texto temporal por unidad, la app usa
 `unit_span=0x4000` (16 KB) en vez de `0x20000`.
+
+### Analisis lineal para `--auto` (2026-12-05)
+
+El analisis profundo por semilla sigue siendo el que usa `psp_analyze` y el
+corpus manual (limites de funcion, grafo de llamadas, sitios indirectos,
+`truncated`/`unsupported`). Para `--auto` era coste puro: reanalizaba el
+programa entero por cada una de las 5.738 semillas.
+
+`analyze_program_linear` recorre una sola vez con una lista de trabajo global:
+decodifica solo codigo alcanzable desde las semillas y marca como entrada todo
+destino de salto/fallthrough/continuacion. Resultado medido con el ELF real y
+`unit_span=0x4000` en el telefono:
+
+| Metrica | Valor |
+| --- | --- |
+| Semillas | 5.738 |
+| Instrucciones emitidas | 296.456 |
+| Entradas de bloque registradas | 73.206 |
+| Unidades | 117 |
+| Corpus | 37 MB |
+| Tiempo | ~9 min (4 nucleos, `-O0` al compilar) |
+
+`generated_unit_0000.cpp` compila con `clang++ -std=c++20 -O0` (objeto de
+570 KB). El corpus manual no cambia: su CSV, extents, resume stubs y ciclo de
+fallos siguen usando el analisis profundo.
