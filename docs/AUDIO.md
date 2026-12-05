@@ -1,8 +1,8 @@
 # Audio (2026-12-05)
 
 HLE propio de los tres modulos de audio que importa PES 6. Vive en
-`profiles/pes6/host/hle_audio.cpp` (+ `hle_audio.hpp`) y se registra desde
-`pes6_install_core_hle()` con:
+`profiles/pes6/host/hle_audio.cpp` (+ `hle_audio.hpp`). Para activarlo, añadir
+en `pes6_install_core_hle()`:
 
 ```cpp
 #include "hle_audio.hpp"
