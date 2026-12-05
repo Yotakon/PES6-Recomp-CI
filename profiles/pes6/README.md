@@ -11,6 +11,8 @@ juego ni código ya recompilado de terceros.
 | `config/pes6_ules00476.toml` | Identidad del título, base de carga y politica |
 | `analysis/pes6_functions.csv` | 5.738 funciones descubiertas por `psp_analyze` |
 | `analysis/pes6_functions_aot.csv` | 4.420 funciones dentro de `.text` y soportadas |
+| `analysis/pes6_prologos_hueco.csv` | 1.109 prólogos fuera del corpus (con evidencia) |
+| `analysis/pes6_prologos_verificados.csv` | 233 de esos 1.109 con referencia estática |
 | `analysis/pes6_imports.csv` | 229 NID con nombre y dirección de stub |
 | `host/main.cpp` | Bootstrap: carga el ELF, registra el AOT y puede ejecutar |
 | `scripts/generar_aot.sh` | Generación por lotes (convierte `instructions` a `size` y limpia el registro) |
@@ -31,8 +33,19 @@ build/psprecomp/psp_analyze assets/pes6_EBOOT.ELF build/pes6/analysis/report.jso
 python3 tools/filtrar_funciones.py profiles/pes6/analysis/pes6_functions.csv \
         profiles/pes6/analysis/pes6_functions_aot.csv 0x08804000 0x08998A0C
 
+# 2c. prólogos de hueco: tablas, punteros en .data e inmediatos
+python3 tools/tablas_salto.py assets/pes6_EBOOT.ELF \
+        --known profiles/pes6/analysis/pes6_functions_aot.csv \
+        --out profiles/pes6/analysis/pes6_prologos_hueco.csv \
+        --verified profiles/pes6/analysis/pes6_prologos_verificados.csv \
+        --merge build/pes6/analysis/pes6_functions_aot_plus.csv
+
 # 3. AOT por lotes de 300 (convierte el CSV y quita el registro duplicado)
+#    corpus base:
 profiles/pes6/scripts/generar_aot.sh
+#    o con los 233 verificados:
+# profiles/pes6/scripts/generar_aot.sh assets/pes6_EBOOT.ELF \
+#     build/pes6/analysis/pes6_functions_aot_plus.csv
 
 # 4. binario (en el movil, -O0)
 cmake -S . -B build/all -G Ninja -DCMAKE_BUILD_TYPE=Release

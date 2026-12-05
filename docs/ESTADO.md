@@ -9,8 +9,8 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | --- | --- | --- |
 | 0. Herramientas | Hecha | Descifrado, ELF, overlays e imports |
 | 1. Cargador | Hecha | Imagen de 21 MB en direcciones reales |
-| 2. AOT del ELF principal | En curso | 4.420 funciones; faltan tablas de salto, overlays y 1 funcion VFPU |
-| 3. Runtime/HLE | Sin empezar | 0 de 229 imports implementados |
+| 2. AOT del ELF principal | En curso | 4.420 funciones; 233 candidatos verificados; faltan 870 solo-prólogo, overlays y 1 función VFPU |
+| 3. Runtime/HLE | En curso | 229 stubs + 31 handlers reales de arranque; sin verificar |
 | 4. GE | Sin empezar | Sin renderer |
 | 5. Audio | Sin empezar | Sin SAS/ATRAC3+ |
 | 6. Video | Sin empezar | Sin sceMpeg |
@@ -69,13 +69,13 @@ los primeros 50 stubs de import (`jr $ra` de 8 B) como si fueran funciones.
 
 ## Verificacion de la cadena (2026-12-04)
 
-- `pes6_native` enlaza y arranca: 35,9 MB, **4.649 funciones registradas**
-  (4.420 AOT + 229 wrappers de import).
-- `--entry` ejecuta el entry con `sp`/`gp` y llega hasta la primera import:
-  `SysMemUserForUser::sceKernelSetCompiledSdkVersion` (stub `0x08998B1C`).
-- `--run` sin contexto sigue fallando en la primera escritura
-  (`sp=0xFFFFFFF0`): el dispatcher no da contexto inicial; `--entry` lo simula
-  con un trampolin.
+- `pes6_native` enlaza y arranca: **4.649 funciones registradas** con el corpus
+  base (4.420 AOT + 229 wrappers). Con los 233 candidatos verificados se generó
+  un corpus de 4.653 funciones / 274.608 instrucciones / 16 lotes / 41 MB; el
+  build de ese corpus queda pendiente de verificar.
+- `--run` y `--trace` son el punto de entrada actual; el perfil ya registra los
+  229 stubs HLE y 31 handlers reales de arranque (memoria, tiempo, hilos, ctrl,
+  display y ficheros). El arranque completo sigue sin verificar.
 - El corpus ya no se trunca: `sub_08804000` cubre sus 60 instrucciones
   (`0x08804000`-`0x088040EC`) y `sub_0898EC08` ejecuta su `jr $ra`.
 
@@ -84,15 +84,31 @@ los primeros 50 stubs de import (`jr $ra` de 8 B) como si fueran funciones.
 | Metrica | Valor |
 | --- | --- |
 | `.text` | `0x08804000`-`0x08998A0C`, 1.657.356 B (414.339 instrucciones) |
-| Funciones AOT | 4.420 |
-| Instrucciones AOT | 261.795 (63,2 %) |
+| Funciones AOT | 4.420 base; 4.653 con los 233 verificados |
+| Instrucciones AOT | 261.795 base; 274.608 con verificados |
 | Bytes cubiertos (union) | 1.029.328 de 1.657.356 (62,1 %) |
-| C++ generado | 15 lotes, 40 MB |
+| C++ generado | 15 lotes / 40 MB base; 16 lotes / 41 MB con verificados |
 | Prologos `addiu sp,sp,-N` | 3.930: 2.821 cubiertos, **1.109 en huecos** |
 | Destinos `jal` unicos | 3.378: 2.812 AOT, 130 stubs de import, **435 en overlays**, 1 en VFPU |
 
-Los 1.109 prologos de los huecos son funciones alcanzadas solo por tabla de
-salto o registro; no las siembra `psp_analyze`. Los 435 destinos de `jal` fuera
+Los 1.109 prólogos de los huecos **no son todos funciones de tabla de salto**.
+`tools/tablas_salto.py` los cruza con tablas, punteros y constantes:
+
+| Evidencia | Candidatos |
+| --- | --- |
+| Puntero absoluto en `.data` | 214 |
+| Tabla de salto + puntero en `.data` | 22 |
+| `lui`+`ori/addiu` inmediato | 3 |
+| Solo prólogo (sin referencia estática) | **870** |
+
+Hay 180 tablas de salto detectadas (1.769 destinos absolutos), pero casi todos
+sus destinos son bloques internos de funciones ya cubiertas: solo 22 coinciden
+con un prólogo de hueco y esos 22 también tienen puntero en datos. Los 233
+candidatos con referencia estática y sin instrucciones no soportadas están en
+`pes6_prologos_verificados.csv`; los 1.109 completos, en
+`pes6_prologos_hueco.csv`. Los 870 sin referencia son candidatos (código muerto
+o punteros cargados desde los AFS en tiempo de ejecución); no se añaden por
+defecto. Los 435 destinos de `jal` fuera
 del ELF principal se reparten asi:
 
 | Ventana | Llamadas | Overlays que comparten ventana |
@@ -109,15 +125,14 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 
 ## Estado del bootstrap
 
-- `pes6_native <ELF>` carga, registra y cuenta; no ejecuta.
-- `--run` no funciona todavia: `Runtime::run()` solo fija `pc`. El entry
-  `0x089943DC` empieza con `addiu sp,sp,-0x10` y con `sp=0` la primera escritura
-  cae fuera de RAM. Falta dar contexto inicial (sp, a0/a1, ra) y scheduler.
-- `--entry [--sp HEX]` ejecuta el entry con un trampolin que fija `sp`, el `gp`
-  del modulo y `a0/a1=0`; se detiene en la primera import
-  (`SysMemUserForUser::sceKernelSetCompiledSdkVersion`, `0x08998B1C`).
-- No hay ningun `register_hle` en el perfil: la primera import detiene la
-  ejecucion con `Missing HLE import ...`.
+- `pes6_native <ELF>` carga, registra y cuenta; `--run N` / `--trace N` ejecutan.
+- El contexto inicial se fija con un hook de pre-despacho: `$gp` del módulo,
+  `$sp=0x09F00000`, `$ra=0`. El entry `0x089943DC` ya no falla en la primera
+  escritura.
+- El perfil registra **229 stubs HLE** generados (`hle_stubs.cpp`) y **31
+  handlers reales** de arranque (`hle_core.cpp`: SysMem, ThreadMan, IoFileMgr,
+  sceCtrl, sceDisplay, tiempo y ficheros), además de 26.435 trampolines de
+  reanudación (`resume_stubs.cpp`). El arranque completo sigue sin verificar.
 - `config/pes6_ules00476.toml` y `config/pes6/title.toml` son declarativos: ningun
   script los lee. Las rutas y direcciones estan duplicadas en los scripts.
 
@@ -149,39 +164,40 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 
 ## Riesgos y decisiones abiertas
 
-1. **HLE**: escribir 229 funciones desde cero es el mayor coste. El perfil VCS
-   del framework ya tiene 226 registros HLE (kernel, GE, audio) bajo licencia
-   MIT, pero la politica del repo dice no reutilizar perfiles de otros juegos.
-   Decision: mover el HLE generico de plataforma a `src/hle` del framework (o a
-   un modulo compartido) en vez de duplicarlo por perfil.
-2. **Tablas de salto**: sin sembrar los 1.109 prologos, cualquier `switch`
-   compilado puede saltar a una direccion no registrada. Es el siguiente
-   bloqueo tecnico de la fase 2, antes del HLE.
+1. **HLE**: ya existen 229 stubs y 31 handlers reales de arranque. El coste
+   restante es GE, audio y vídeo; el perfil VCS del framework tiene 226 registros
+   HLE (MIT), pero la política del repo dice no reutilizar perfiles de otros
+   juegos. Decisión: mover el HLE genérico de plataforma a `src/hle` del
+   framework (o a un módulo compartido) en vez de duplicarlo por perfil.
+2. **Prólogos sin referencia**: 870 candidatos no tienen tabla ni puntero
+   estático. Hay que decidir si son código muerto o se cargan desde los AFS; no
+   conviene añadirlos a ciegas. Los 233 verificados ya están identificados.
 3. **VFPU**: `sub_08990150` usa `vi2uc.q` (`0xD03C8080`) en `0x08990164`; el
-   decoder no mapea el grupo VFPU4 g1 op 28-31. La funcion la llaman rutinas de
-   `0x08812xxx`, asi que bloquea el arranque, no solo un efecto visual. Hay que
-   anadir `vi2uc/vi2c/vi2us/vi2s`, y revisar los overlays.
+   decoder no mapea el grupo VFPU4 g1 op 28-31. La función la llaman rutinas de
+   `0x08812xxx`, así que bloquea el arranque, no solo un efecto visual. Hay que
+   añadir `vi2uc/vi2c/vi2us/vi2s`, y revisar los overlays.
 4. **Memoria**: el juego reserva 21 MB de los 32 MB; el .bss del host y los
    buffers de GE/audio no pueden crecer sin cuidado.
-5. **Legal/reproducibilidad**: el corpus generado esta ignorado por git, asi que
+5. **Legal/reproducibilidad**: el corpus generado está ignorado por git, así que
    CI no lo compila y nadie detecta roturas como las dos anteriores. Opciones:
-   corpus en repo privado, o CI con el ELF del usuario y un test sintetico.
+   corpus en repo privado, o CI con el ELF del usuario y un test sintético.
 6. **Pin de pspdecrypt**: `descifrar_eboot.sh` clona `HEAD`; el SHA del ELF solo
    se reproduce si se fija el commit de la herramienta.
 
 ## Plan recomendado
 
-1. **Cerrar fase 2**: sembrar tablas de salto (los 1.109 prologos), completar el
-   lowers VFPU de `0x08990150`, verificar que el 100 % de `.text` tiene funcion
-   registrada y anadir un test AOT sintetico a CI.
-2. **Contexto inicial**: exponer en el framework un `run` con contexto (sp,
-   a0/a1, ra) o un `entry_context`; probar el entry hasta la primera import.
-3. **HLE de arranque**: ThreadMan, IoFileMgr, SysMem, ModuleMgr, LoadExec,
-   Utils, sceCtrl y sceDisplay; despues stubs de GE para llegar al primer frame.
+1. **Cerrar fase 2**: compilar/verificar el corpus con los 233 candidatos
+   verificados (el CSV merge ya se genera con `--merge`), decidir si los 870
+   solo-prólogo son código muerto o se cargan desde los AFS, completar el
+   lowers VFPU de `0x08990150` y añadir un test AOT sintético a CI.
+2. **Arranque**: verificar `--run`/`--trace` con el hook de contexto y el HLE de
+   arranque; localizar la primera función/overlay que falte.
+3. **HLE de arranque**: completar ThreadMan, IoFileMgr, SysMem, ModuleMgr,
+   LoadExec, Utils, sceCtrl y sceDisplay; después stubs de GE para el primer frame.
 4. **Overlays**: extraer cada PRX del `0_text.afs`, analizarlo y generar AOT por
-   modulo; anadir el dispatcher por `(overlay_id, pc)` y el cargador PRX.
-5. **GE**: display lists a Vulkan/GLES; texturas, blending y formatos de vertice.
-6. **Audio/video/input**: sceSasCore + ATRAC3+, sceMpeg, mandos/touch.
+   módulo; añadir el dispatcher por `(overlay_id, pc)` y el cargador PRX.
+5. **GE**: display lists a Vulkan/GLES; texturas, blending y formatos de vértice.
+6. **Audio/vídeo/input**: sceSasCore + ATRAC3+, sceMpeg, mandos/touch.
 7. **Host Android**: SDL3, APK de debug y lectura de la ISO del usuario.
 
 ## Reproducir

@@ -39,6 +39,12 @@ tools/funciones.py assets/pes6_eboot.elf --stats
 tools/preparar_csv_aot.py profiles/pes6/analysis/pes6_functions_aot.csv build/funciones_size.csv
 tools/limpiar_unidad_aot.py profiles/pes6/generated/part_0000.cpp --check
 
+# Prólogos que no cubre psp_analyze: tablas de salto, punteros e inmediatos
+tools/tablas_salto.py assets/pes6_eboot.elf \
+    --known profiles/pes6/analysis/pes6_functions_aot.csv \
+    --out profiles/pes6/analysis/pes6_prologos_hueco.csv \
+    --verified profiles/pes6/analysis/pes6_prologos_verificados.csv
+
 # Cargador
 cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release && cmake --build build/host -j2
 build/host/loader_test assets/pes6_eboot.elf
