@@ -22,7 +22,6 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
         "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
-    "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp")
     target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host"
         "${CMAKE_SOURCE_DIR}/src")
