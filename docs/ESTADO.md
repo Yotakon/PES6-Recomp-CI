@@ -307,3 +307,4 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
   fallos delata llamadas a codigo no traducido (`0x088C4330`, `0x088C2000`,
   `0x088D9490`), asi que el siguiente paso es sembrar esos destinos, regenerar y
   reejecutar hasta llegar a `sceDisplaySetFrameBuf` (primer frame).
+- Criterios de aceptacion en [HITOS.md](HITOS.md) y metodologia de perfilado en [RENDIMIENTO.md](RENDIMIENTO.md).
