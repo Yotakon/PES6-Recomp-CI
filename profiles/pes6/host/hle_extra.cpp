@@ -615,7 +615,12 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0x4571CC64u,  // AvcDecodeFlush
                     [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
     rt.register_hle("sceMpeg", 0x800C44DFu,  // AtracDecode
-                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+                    [](Runtime &rt, AllegrexContext &c) {
+                        if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 0x1000u)) {
+                            rt.memory().zero(c.gpr[6], 0x1000u);
+                        }
+                        c.gpr[2] = kOk;
+                    });
     rt.register_hle("sceMpeg", 0xF8DCB679u,  // QueryAtracEsSize
                     [](Runtime &rt, AllegrexContext &c) {
                         wr32(rt, c.gpr[5], 0x1000u);
