@@ -26,16 +26,24 @@ set(PES6_OVL_DIR "${PES6_PROFILE_DIR}/overlays")
 # Salida PCM real: AAudio es una libreria del sistema Android. Se comprueba
 # que el compilador pueda usar la API (Android 26+); si no, audio_device.cpp
 # compila a un stub y queda PES6_AUDIO_DUMP.
-include(CheckCXXSourceCompiles)
-set(CMAKE_REQUIRED_LIBRARIES aaudio)
-check_cxx_source_compiles("
+set(PES6_HAVE_AAUDIO OFF)
+if(ANDROID)
+    # Build NDK: la toolchain ya fija API 29 y el sysroot trae libaaudio.
+    set(PES6_HAVE_AAUDIO ON)
+else()
+    # Termux u otro host Android sin toolchain NDK: solo si el compilador
+    # apunta a API 26+ (p.ej. --target=aarch64-linux-android29).
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_LIBRARIES aaudio)
+    check_cxx_source_compiles("
 #include <aaudio/AAudio.h>
 int main() {
     AAudioStream *stream = nullptr;
     return static_cast<int>(AAudioStream_write(stream, nullptr, 0, 0));
 }
 " PES6_HAVE_AAUDIO)
-unset(CMAKE_REQUIRED_LIBRARIES)
+    unset(CMAKE_REQUIRED_LIBRARIES)
+endif()
 set(PES6_AUDIO_LIBS "")
 if(PES6_HAVE_AAUDIO)
     list(APPEND PES6_AUDIO_LIBS aaudio)
