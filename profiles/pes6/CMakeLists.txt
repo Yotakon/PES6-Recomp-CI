@@ -21,6 +21,25 @@ endif()
 
 set(PES6_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(PES6_GENERATED_DIR "${PES6_PROFILE_DIR}/generated")
+set(PES6_OVL_DIR "${PES6_PROFILE_DIR}/overlays")
+
+# Salida PCM real: AAudio es una libreria del sistema Android. Se comprueba
+# que el compilador pueda usar la API (Android 26+); si no, audio_device.cpp
+# compila a un stub y queda PES6_AUDIO_DUMP.
+include(CheckCXXSourceCompiles)
+set(CMAKE_REQUIRED_LIBRARIES aaudio)
+check_cxx_source_compiles("
+#include <aaudio/AAudio.h>
+int main() {
+    AAudioStream *stream = nullptr;
+    return static_cast<int>(AAudioStream_write(stream, nullptr, 0, 0));
+}
+" PES6_HAVE_AAUDIO)
+unset(CMAKE_REQUIRED_LIBRARIES)
+set(PES6_AUDIO_LIBS "")
+if(PES6_HAVE_AAUDIO)
+    list(APPEND PES6_AUDIO_LIBS aaudio)
+endif()
 
 # El corpus --auto (generated_units.hpp) no necesita resume_stubs.cpp: emite
 # todas las instrucciones y despacha dentro de cada unidad. El corpus manual
@@ -42,13 +61,17 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "${PES6_PROFILE_DIR}/host/hle_core.cpp"
         "${PES6_OVL_DIR}/host/overlay_aot_stub.cpp"
         "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
+        "${PES6_PROFILE_DIR}/host/audio_device.cpp"
         "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp")
     target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host"
         "${PES6_OVL_DIR}/host"
         "${CMAKE_SOURCE_DIR}/src")
-    target_link_libraries(pes6_native PRIVATE psprecomp_core)
+    target_link_libraries(pes6_native PRIVATE psprecomp_core ${PES6_AUDIO_LIBS})
+    if(PES6_HAVE_AAUDIO)
+        target_compile_definitions(pes6_native PRIVATE PES6_HAVE_AAUDIO=1)
+    endif()
     return()
 endif()
 
@@ -71,6 +94,7 @@ add_executable(pes6_native
     "${PES6_RESUME_SOURCE}"
     "${PES6_PROFILE_DIR}/host/hle_core.cpp"
     "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
+    "${PES6_PROFILE_DIR}/host/audio_device.cpp"
     "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
     "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
     "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp"
@@ -83,7 +107,10 @@ target_include_directories(pes6_native PRIVATE
     "${PES6_PROFILE_DIR}/host"
     "${CMAKE_SOURCE_DIR}/src")
 
-target_link_libraries(pes6_native PRIVATE psprecomp_core ${CMAKE_DL_LIBS})
+target_link_libraries(pes6_native PRIVATE psprecomp_core ${CMAKE_DL_LIBS} ${PES6_AUDIO_LIBS})
+if(PES6_HAVE_AAUDIO)
+    target_compile_definitions(pes6_native PRIVATE PES6_HAVE_AAUDIO=1)
+endif()
 if(ANDROID)
     # Renderer del port Android: Vulkan (aun sin ventana en el host de consola).
     target_link_libraries(pes6_native PRIVATE vulkan android log)
