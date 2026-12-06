@@ -305,8 +305,10 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
 - **Arranque hasta display:** crea los hilos reales (`user_main` 4096,
   `kt thread` 4098-4100, `At3 Sound Thread` 4103), abre AAudio, encola listas GE
   y llama a `sceDisplaySetFrameBuf` (0x04044000, 512 px, 5551). El Presenter
-  Vulkan produce un PPM 512x272 (`ok=1`), por ahora **negro**: falta ejecutar
-  las listas GE. Con `PES6_SKIP_AT3=1` el arranque hace 3,5 M despachos sin
+  Vulkan produce un PPM 512x272 (`ok=1`). El raster CPU de las listas GE
+  (`src/ge/ge_raster.cpp`) ya escribe en la VRAM del guest: 16 triangulos y
+  pantalla completa por lista, **8 colores de depuracion** (el juego solo pinta
+  un clear negro). Con `PES6_SKIP_AT3=1` el arranque hace 3,5 M despachos sin
   ningun PC sin traducir (6.632 semillas).
 - **Generador:** la "regresion" de 130 s a >9 min era el `taskset -c 0-3`; en los
   nucleos grandes el corpus completo tarda 27 s tras quitar el `replace` O(n^2)
