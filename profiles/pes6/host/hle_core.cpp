@@ -371,8 +371,9 @@ void pes6_install_core_hle(Runtime &rt) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) { ret0(c); });
     }
     rt.register_hle("ThreadManForUser", 0xD6DA4BA1u, [](Runtime &, AllegrexContext &c) {
+        // sceKernelCreateSema(name, attr, initCount, maxCount)
         const std::uint32_t uid = g_next_sema++;
-        g_semas[uid].count = c.gpr[5];
+        g_semas[uid].count = c.gpr[6];
         ret0(c, uid);
     });
     rt.register_hle("ThreadManForUser", 0x55C20A00u, [](Runtime &, AllegrexContext &c) { ret0(c, g_next_uid++); });
@@ -385,10 +386,8 @@ void pes6_install_core_hle(Runtime &rt) {
             return;
         }
         sema.waiters.push_back(static_cast<std::uint32_t>(runtime_thread_uid()));
-        // a2 = timeout (us); 0 = infinito.
-        const std::uint32_t timeout = c.gpr[6];
-        g_block = {true, timeout != 0u, id,
-                   timeout != 0u ? now_us() + timeout : 0u,
+        // a2 = puntero a timeout; por ahora espera indefinida.
+        g_block = {true, false, id, 0u,
                    static_cast<std::uint32_t>(runtime_thread_uid())};
         rt.request_yield();
         ret0(c);
