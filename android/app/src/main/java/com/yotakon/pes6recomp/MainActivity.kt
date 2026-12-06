@@ -262,18 +262,28 @@ class MainActivity : AppCompatActivity() {
      * Semillas: primero el repo (con el token guardado), luego el asset
      * empaquetado. Asi se pueden actualizar sin recompilar el APK.
      */
-    private fun ensureSeeds(): File? {
+    private fun ensureSeeds(ref: String): File? {
         val token = prefs.getString("token", "").orEmpty().trim()
         val repo = prefs.getString("repo", "Yotakon/PES6-Recomp").orEmpty().trim()
+        val assetCount = try {
+            assets.open("pes6_semillas_auto.csv").use { input ->
+                input.bufferedReader().lineSequence().count { it.isNotBlank() }
+            }
+        } catch (e: Exception) {
+            0
+        }
         if (token.isNotEmpty() && repo.contains('/')) {
             try {
                 val text = GitHubClient(token, repo)
-                    .fileContents("profiles/pes6/analysis/pes6_semillas_auto.csv")
-                if (text.isNotBlank()) {
+                    .fileContents("profiles/pes6/analysis/pes6_semillas_auto.csv", ref)
+                val count = text.lineSequence().count { it.isNotBlank() }
+                if (text.isNotBlank() && (assetCount == 0 || count >= assetCount)) {
                     seedsFile.writeText(text)
-                    val count = text.lineSequence().count { it.isNotBlank() }
-                    message("semillas del repo: $count direcciones")
+                    message("semillas del repo ($ref): $count direcciones")
                     return seedsFile
+                }
+                if (count > 0) {
+                    message("semillas del repo ($ref): $count < empaquetadas $assetCount; uso las empaquetadas")
                 }
             } catch (e: Exception) {
                 message("semillas del repo no disponibles (${e.message}); uso las empaquetadas")
@@ -308,6 +318,8 @@ class MainActivity : AppCompatActivity() {
         }
         generated = false
         upload.isEnabled = false
+        val ref = refField.text.toString().trim().ifEmpty { "main" }
+        prefs.edit().putString("ref", ref).apply()
         val handler = android.os.Handler(mainLooper)
         var visto = 0
         val poll = object : Runnable {
@@ -325,7 +337,7 @@ class MainActivity : AppCompatActivity() {
         runTask("Generando corpus AOT (--auto)...") {
             CorpusZip.clearGenerated(generatedDir)
             val start = SystemClock.elapsedRealtime()
-            val seeds = ensureSeeds()
+            val seeds = ensureSeeds(ref)
             val log = NativeBuilder.generateAuto(
                 elf.absolutePath, generatedDir.absolutePath, unitSpan(), seeds?.absolutePath)
             val seconds = (SystemClock.elapsedRealtime() - start) / 1000

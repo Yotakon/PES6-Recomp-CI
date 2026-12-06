@@ -63,3 +63,15 @@ claro/oscuro desde la barra. El icono es adaptativo: fondo con degradado azul y
 la marca PSP Recomp Fork en la capa foreground, dentro de la zona segura; el
 launcher aplica su mascara (circulo, squircle, cuadrado redondeado, etc.). Para
 Android < 8 hay PNG normales y redondos en `mipmap-*dpi`.
+
+## Semillas y corpus viejo
+
+La app trae `assets/pes6_semillas_auto.csv` como respaldo y, si hay token,
+descarga `profiles/pes6/analysis/pes6_semillas_auto.csv` de la rama configurada.
+Si el respaldo esta desincronizado (paso con 0.3.7: 6.274 semillas frente a las
+6.537 del repo) y la descarga falla, el corpus sale con semillas viejas y mas
+instrucciones de la cuenta (7.854 semillas / 356.774 PCs en vez de 6.537 /
+~300k). Desde 0.3.8 el respaldo se sincroniza con el repo, la descarga usa el
+`ref` elegido y solo se acepta si trae al menos tantas semillas como el
+respaldo. Ademas el directorio de salida se borra recursivamente antes de
+generar.

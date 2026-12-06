@@ -31,7 +31,9 @@ object CorpusZip {
 
     fun clearGenerated(dir: File) {
         if (!dir.isDirectory) return
-        dir.listFiles()?.forEach { if (it.isFile) it.delete() }
+        dir.listFiles()?.forEach {
+            if (it.isDirectory) it.deleteRecursively() else it.delete()
+        }
     }
 
     fun appDescription(): String {
