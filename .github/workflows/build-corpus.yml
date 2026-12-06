@@ -1,15 +1,24 @@
 name: build-corpus
 
-# Compila el juego a partir del corpus AOT que sube la app Android como asset
-# de la release indicada. El corpus es codigo derivado del juego: por eso vive
-# en una release del repositorio privado y no se commitea.
+# Compila el juego a partir del corpus AOT. El corpus es codigo derivado del
+# juego: por eso vive en una release del repositorio privado y no se commitea.
+# El corpus principal se genera en CI desde el ELF + semillas (reproducible y
+# sin depender de la app); generated.zip queda como alternativa.
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de la release que contiene generated.zip"
+        description: "Tag de la release con pes6_EBOOT.ELF / generated.zip / pes6_over.afs"
         required: true
         type: string
+      source:
+        description: "Origen del corpus: elf (ELF + semillas, recomendado) o release (generated.zip)"
+        required: false
+        default: elf
+        type: choice
+        options:
+          - elf
+          - release
 
 permissions:
   contents: read
@@ -34,22 +43,52 @@ jobs:
           ndk-version: r27c
           add-to-path: false
 
-      - name: Descargar corpus
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-        run: |
-          mkdir -p corpus
-          gh release download "$TAG" --pattern generated.zip --dir corpus -R "$GITHUB_REPOSITORY"
-          mkdir -p profiles/pes6/generated
-          unzip -q corpus/generated.zip -d profiles/pes6/generated
-          ls profiles/pes6/generated | head -n 20 || true
-
+      # Se compila antes de generar el corpus: el mismo psp_recomp hace el AOT
+      # del corpus principal y el de los overlays.
       - name: Framework host (codegen de overlays)
         run: |
           cmake -S third_party/PSPRecomp -B build/fw -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=""
           ninja -C build/fw -j2 psp_recomp
+
+      # Corpus principal reproducible: ELF del juego + semillas versionadas.
+      # Si el ELF no esta en la release se cae al generated.zip de abajo.
+      - name: Corpus (ELF + semillas)
+        id: corpus-elf
+        if: inputs.source == 'elf'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p corpus
+          if gh release download "$TAG" --pattern pes6_EBOOT.ELF --dir corpus \
+               -R "$GITHUB_REPOSITORY" --clobber && [ -s corpus/pes6_EBOOT.ELF ]; then
+            echo "mode=elf" >> "$GITHUB_OUTPUT"
+            mkdir -p profiles/pes6/generated
+            build/fw/psp_recomp corpus/pes6_EBOOT.ELF --auto profiles/pes6/generated \
+              0x08804000 8192 profiles/pes6/analysis/pes6_semillas_auto.csv
+            test -f profiles/pes6/generated/generated_registry.cpp
+            units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_unit_*.cpp' | wc -l)
+            echo "unidades generadas: $units"
+            test "$units" -ge 200
+            cat profiles/pes6/generated/auto_codegen_report.json
+          else
+            echo "ELF ausente en la release; se usara generated.zip"
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Corpus (generated.zip)
+        if: inputs.source == 'release' || steps.corpus-elf.outputs.mode != 'elf'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p corpus profiles/pes6/generated
+          gh release download "$TAG" --pattern generated.zip --dir corpus -R "$GITHUB_REPOSITORY" --clobber
+          unzip -q -o corpus/generated.zip -d profiles/pes6/generated
+          test -f profiles/pes6/generated/generated_registry.cpp
+          ls profiles/pes6/generated | head -n 20 || true
 
       # El AOT de overlays solo depende del extractor, del script y del codegen,
       # no del corpus: se cachea por tag + hash de esas fuentes. El .afs no está
