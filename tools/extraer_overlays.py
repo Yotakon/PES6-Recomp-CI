@@ -39,10 +39,14 @@ Uso
   ./extraer_overlays.py --afs over.afs -o analysis/ovl --con-psp-analyze
   ./extraer_overlays.py --afs over.afs -o analysis/ovl \
       --generar-aot profiles/pes6/overlays/generated
+  ./extraer_overlays.py --afs over.afs --manifiesto-esperado esperado.json
 
 `--generar-aot DIR` genera un corpus `psp_recomp --auto` por overlay, renombra
 los simbolos para que no choquen entre modulos y escribe `registro_overlays.*`
-(la carga la hace el host llamando a `registrar_overlay_aot`).
+(la carga la hace el host llamando a `registrar_overlay_aot`). Tambien escribe
+`registro_overlays.json` como manifiesto (modulos esperados, generados,
+faltantes y fallos) y falla si falta un modulo con codigo, salvo
+`--permitir-faltantes`.
 
 Salidas en `-o`:
   index.json/index.csv      metadatos de los 37 (36 presentes + area4_dummy)
@@ -518,11 +522,11 @@ def _renombrar_unidad(directorio, slug):
             fh.write(texto)
 
 
-def _semillas_desde_main(ov):
+def _semillas_desde_main(ov, main_csv=None):
     """Semillas mínimas: load + destinos del EBOOT que caen en este overlay."""
     import csv
     out = {ov.load}
-    ruta = "analysis/ovl/main_a_ovl.csv"
+    ruta = main_csv or "analysis/ovl/main_a_ovl.csv"
     if os.path.exists(ruta):
         for r in csv.DictReader(open(ruta)):
             try:
@@ -534,36 +538,79 @@ def _semillas_desde_main(ov):
     return sorted(out)
 
 
+def necesita_aot(ov):
+    """True solo para modulos presentes con texto de codigo (no datos/heap)."""
+    return ov.present and ov.text_size > 0x40 and ov.estado() == "codigo"
+
+
+def manifiesto_esperado(overlays):
+    """Lista machine-readable de los modulos que deben tener AOT.
+
+    La usa el workflow para comparar con el manifiesto generado sin fiarse del
+    propio corpus cacheado.
+    """
+    codigo = [o for o in overlays if necesita_aot(o)]
+    return {
+        "version": 2,
+        "total_modulos": len(overlays),
+        "modulos_codigo": len(codigo),
+        "modulos": [{"overlay": o.name, "slug": _slug(o.name),
+                     "load": o.load, "text_size": o.text_size}
+                    for o in codigo],
+        "datos": [o.name for o in overlays
+                  if o.present and not necesita_aot(o)],
+        "ausentes": [o.name for o in overlays if not o.present],
+    }
+
+
 def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
-                semillas_main=False):
-    """Genera un corpus --auto por overlay y el registro de carga por modulo."""
+                semillas_main=False, solo=False, permitir_faltantes=False,
+                semillas_main_overlays=(), main_csv=None):
+    """Genera un corpus --auto por overlay y el registro de carga por modulo.
+
+    Verifica que TODOS los modulos con codigo queden generados y escribe
+    `registro_overlays.json` como manifiesto. Con `permitir_faltantes=False`
+    (por defecto) aborta si falta alguno: el artefacto no puede quedarse sin
+    overlays en silencio.
+    """
     import glob
     import shutil
     import subprocess
+    import time
 
     if not os.path.exists(psp_recomp):
         sys.exit("falta %s: compila psp_recomp" % psp_recomp)
     os.makedirs(destino, exist_ok=True)
-    # Limpia restos de una generacion interrumpida (sin overlay.json).
+
+    esperados = [ov for ov in overlays if necesita_aot(ov)]
+    esperados_slugs = {_slug(o.name) for o in esperados}
+    # Limpia restos de una generacion interrumpida (sin overlay.json) y, en
+    # modo completo, modulos que ya no existen (p. ej. de un --solo anterior).
     for ruta in glob.glob(os.path.join(destino, "*")):
-        if os.path.isdir(ruta) and not os.path.exists(
-                os.path.join(ruta, "overlay.json")):
+        if not os.path.isdir(ruta):
+            continue
+        if not os.path.exists(os.path.join(ruta, "overlay.json")):
             shutil.rmtree(ruta, ignore_errors=True)
-    for ov in overlays:
-        if not ov.present or ov.text_size <= 0x40:
-            continue
-        if ov.estado() == "datos":
-            continue
+        elif not solo and os.path.basename(ruta) not in esperados_slugs:
+            print("[ovl] poda de modulo obsoleto: %s"
+                  % os.path.basename(ruta), file=sys.stderr)
+            shutil.rmtree(ruta, ignore_errors=True)
+
+    reducidos = {n.strip() for n in semillas_main_overlays if n.strip()}
+    fallos = {}
+    for ov in esperados:
         slug = _slug(ov.name)
         salida = os.path.join(destino, slug)
         if os.path.isdir(salida):
             shutil.rmtree(salida)
         elf = os.path.join(ov._elf_dir, slug + ".elf")
         if not os.path.exists(elf):
+            fallos[ov.name] = "sin ELF sintetico"
             continue
         semillas = os.path.join(salida, "seeds.txt")
         os.makedirs(salida, exist_ok=True)
-        direcciones = (_semillas_desde_main(ov) if semillas_main
+        reducido = semillas_main or ov.name in reducidos
+        direcciones = (_semillas_desde_main(ov, main_csv) if reducido
                        else sorted(ov.funcs))
         if direcciones:
             with open(semillas, "w") as fh:
@@ -574,21 +621,33 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
         if direcciones:
             cmd.append(semillas)
         if verbose:
-            print("AOT %s (%d semillas)" % (ov.name, len(direcciones)),
-                  file=sys.stderr)
+            print("AOT %s (%d semillas%s)"
+                  % (ov.name, len(direcciones),
+                     ", reducidas" if reducido else ""), file=sys.stderr)
+        inicio = time.time()
         res = subprocess.run(cmd, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True)
+        segundos = int(round(time.time() - inicio))
         if res.returncode != 0:
             print("aviso: psp_recomp fallo en %s:\n%s"
                   % (ov.name, res.stdout[-800:]), file=sys.stderr)
+            fallos[ov.name] = "psp_recomp rc=%d" % res.returncode
             shutil.rmtree(salida, ignore_errors=True)
             continue
         _renombrar_unidad(salida, slug)
         unidades = len(glob.glob(os.path.join(salida, "generated_unit_*.cpp")))
+        if unidades == 0:
+            fallos[ov.name] = "0 unidades generadas"
+            shutil.rmtree(salida, ignore_errors=True)
+            continue
         with open(os.path.join(salida, "overlay.json"), "w") as fh:
             json.dump({"overlay": ov.name, "slug": slug, "load": ov.load,
-                       "unidades": unidades, "semillas": len(direcciones)}, fh,
-                      indent=1)
+                       "unidades": unidades, "semillas": len(direcciones),
+                       "semillas_reducidas": reducido, "segundos": segundos},
+                      fh, indent=1)
+        print("[ovl] %-24s %3d unidades %5d s%s"
+              % (ov.name, unidades, segundos,
+                 " (semillas main)" if reducido else ""))
 
     # El registro se construye con TODOS los modulos ya generados, para que
     # generar uno a uno no borre los anteriores.
@@ -598,11 +657,16 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
             g = json.load(fh)
         carpeta = os.path.dirname(ruta)
         if not glob.glob(os.path.join(carpeta, "generated_unit_*.cpp")):
+            fallos.setdefault(g["overlay"], "sin unidades tras el registro")
             continue
         if not os.path.exists(os.path.join(carpeta, "generated_registry.cpp")):
+            fallos.setdefault(g["overlay"], "sin generated_registry.cpp")
             continue
         generados.append(g)
     generados.sort(key=lambda g: g["slug"])
+    generados_slugs = {g["slug"] for g in generados}
+    faltantes = sorted(o.name for o in esperados
+                       if _slug(o.name) not in generados_slugs)
 
     # registro de carga: un unico punto para el dispatcher de overlays
     hpp = os.path.join(destino, "registro_overlays.hpp")
@@ -626,10 +690,37 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
                      "ovl_%s_register(rt); return true; }\n"
                      % (g["slug"], g["slug"]))
         fh.write("    return false;\n}\n} // namespace psprecomp\n")
+
+    # Manifiesto: lo consume el workflow para comprobar el corpus cacheado y
+    # para saber que modulo falta (y por que) sin releer el .afs.
+    manifiesto = {
+        "version": 2,
+        "span": span,
+        "total_modulos": len(overlays),
+        "modulos_codigo": len(esperados),
+        "generados": len(generados),
+        "unidades": sum(g["unidades"] for g in generados),
+        "semillas_main_global": bool(semillas_main),
+        "semillas_main_overlays": sorted(reducidos),
+        "faltantes": faltantes,
+        "fallos": {k: fallos[k] for k in faltantes if k in fallos},
+        "overlays": generados,
+    }
     with open(os.path.join(destino, "registro_overlays.json"), "w") as fh:
-        json.dump({"span": span, "overlays": generados}, fh, indent=1)
-    print("AOT overlays: %d modulos, %d unidades -> %s"
-          % (len(generados), sum(g["unidades"] for g in generados), destino))
+        json.dump(manifiesto, fh, indent=1)
+    print("[ovl] %d modulos AOT (%d/%d con codigo), %d unidades -> %s"
+          % (len(generados), len(generados), len(esperados),
+             manifiesto["unidades"], destino))
+    print("[ovl] manifiesto: %s"
+          % os.path.join(destino, "registro_overlays.json"))
+    if faltantes:
+        print("[ovl] FALTAN %d modulos: %s"
+              % (len(faltantes), ", ".join(
+                  "%s (%s)" % (n, fallos.get(n, "?")) for n in faltantes)),
+              file=sys.stderr)
+        if not permitir_faltantes:
+            sys.exit("AOT de overlays incompleto: %d/%d modulos"
+                     % (len(generados), len(esperados)))
     return generados
 
 
@@ -660,6 +751,14 @@ def main():
     ap.add_argument("--semillas-main", action="store_true",
                     help="siembra solo load + destinos del EBOOT en el overlay "
                          "(rapido; util para game.ovl)")
+    ap.add_argument("--semillas-main-overlays", default="",
+                    help="lista separada por comas de overlays que usan "
+                         "semillas reducidas (p. ej. 'game.ovl')")
+    ap.add_argument("--permitir-faltantes", action="store_true",
+                    help="no falla si algun modulo con codigo no se genera "
+                         "(por defecto el corpus debe estar completo)")
+    ap.add_argument("--manifiesto-esperado", default=None, metavar="JSON",
+                    help="escribe la lista de modulos que deben tener AOT y sale")
     ap.add_argument("--psp-recomp", default="build/psprecomp/psp_recomp",
                     help="binario psp_recomp para --generar-aot")
     ap.add_argument("--span", default="0x20000",
@@ -683,6 +782,16 @@ def main():
         if not overlays:
             sys.exit("no existe el overlay %s" % a.solo)
 
+    if a.manifiesto_esperado:
+        man = manifiesto_esperado(overlays)
+        with open(a.manifiesto_esperado, "w") as fh:
+            json.dump(man, fh, indent=1)
+        print("[ovl] esperados: %d/%d modulos con codigo (%d de datos/heap, "
+              "%d ausentes)"
+              % (man["modulos_codigo"], man["total_modulos"],
+                 len(man["datos"]), len(man["ausentes"])))
+        return 0
+
     if a.listar:
         print("%3s %-28s %-10s %8s %8s %8s %s"
               % ("id", "overlay", "carga", "texto", "datos", "bss", "tipo"))
@@ -690,8 +799,11 @@ def main():
             print("%3d %-28s 0x%08X %8d %8d %8d %s"
                   % (ov.id, ov.name, ov.load, ov.text_size, ov.data_size,
                      ov.bss_size, ov.estado()))
-        print("-- %d modulos (%d presentes)"
-              % (len(overlays), sum(1 for o in overlays if o.present)))
+        print("-- %d modulos (%d presentes; %d con codigo, %d de datos/heap)"
+              % (len(overlays), sum(1 for o in overlays if o.present),
+                 sum(1 for o in overlays if necesita_aot(o)),
+                 sum(1 for o in overlays
+                     if o.present and not necesita_aot(o))))
         return 0
 
     outdir = a.salida
@@ -805,8 +917,15 @@ def main():
                                desde_aot))
 
     if a.generar_aot:
+        if a.sin_analizar:
+            sys.exit("--generar-aot necesita el mapa de funciones (sin "
+                     "--sin-analizar)")
         generar_aot(overlays, a.generar_aot, a.psp_recomp,
-                    int(a.span, 0), a.verbose, a.semillas_main)
+                    int(a.span, 0), a.verbose, a.semillas_main,
+                    solo=bool(a.solo),
+                    permitir_faltantes=a.permitir_faltantes,
+                    semillas_main_overlays=a.semillas_main_overlays.split(","),
+                    main_csv=os.path.join(outdir, "main_a_ovl.csv"))
 
     # indices
     with open(os.path.join(outdir, "index.json"), "w") as fh:

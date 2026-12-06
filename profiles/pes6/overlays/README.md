@@ -118,3 +118,53 @@ otro overlay también está registrado.
   (`0x8000` → `bootset`, sync y async) y con el registro generado.
 - Cobertura de funciones: 91,6 % heurística; `game.ovl` quedó en 610.639
   instrucciones con semillas reducidas (79 % del mapa heurístico).
+
+## Verificación del corpus AOT (CI)
+
+`generar_aot.sh` ya no se conforma con generar "lo que pueda": cuenta los
+módulos con código del `.afs` (23 de los 36 presentes; los otros 13 son
+datos/heap y `area4_dummy` no tiene payload), exige que **todos** queden
+generados y escribe `generated/registro_overlays.json` como manifiesto:
+
+- `modulos_codigo`, `generados`, `unidades`, `faltantes` y `fallos` (con motivo).
+- Política de semillas por módulo (`semillas_main_overlays`) y segundos de cada
+  uno, para ver dónde se va el tiempo.
+
+Si falta un módulo, aborta salvo `OVL_PERMITIR_FALTANTES=1` (solo depuración).
+`scripts/verificar_aot.py` es la comprobación independiente que usa el workflow:
+
+```sh
+# manifiesto esperado derivado del .afs, sin fiarse del corpus
+tools/extraer_overlays.py --afs assets/pes6_over.afs \
+  --manifiesto-esperado /tmp/esperado.json
+# corpus y binario arm64
+profiles/pes6/overlays/scripts/verificar_aot.py \
+  --esperado /tmp/esperado.json \
+  --generado profiles/pes6/overlays/generated/registro_overlays.json \
+  --dir profiles/pes6/overlays/generated --binario build/pes6/pes6_native \
+  --minimo 23
+```
+
+Comprueba conjunto esperado = generado, `faltantes` vacío, que cada carpeta
+tenga unidades y `generated_registry.cpp`, que `registro_overlays.cpp` tenga una
+rama por módulo y que el binario contenga el símbolo `ovl_<slug>_register` de
+cada uno (si CMake no ve el corpus cae al stub y aquí falla).
+
+### Cache de CI
+
+La clave de `actions/cache` de `build-corpus.yml` es
+`overlays-aot-v2-<tag>-<sha256 del over.afs>-<overlays_version>-<hash de
+extraer_overlays.py, generar_aot.sh, verificar_aot.py y codegen_main.cpp>`.
+Antes solo incluía el tag: reemplazar el asset `pes6_over.afs` no invalidaba
+nada. Para forzar regeneración sin tocar el asset:
+
+```sh
+gh workflow run build-corpus.yml -f tag=corpus -f source=elf \
+  -f overlays_version=$(date +%s)
+```
+
+Si la generación completa se pasa de tiempo, `OVL_SEMILLAS_MAIN="game.ovl"`
+reduce las semillas solo de ese módulo (`SEMILLAS=main` lo hace con todos);
+por defecto va vacío para mantener la cobertura total. El paso imprime
+`[ovl] N modulos AOT` y su duración, y el workflow sube el manifiesto como
+artefacto `overlays-manifiesto`.

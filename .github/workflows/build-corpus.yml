@@ -19,6 +19,11 @@ on:
         options:
           - elf
           - release
+      overlays_version:
+        description: "Cadena para invalidar el cache de overlays (opcional)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -90,31 +95,65 @@ jobs:
           test -f profiles/pes6/generated/generated_registry.cpp
           ls profiles/pes6/generated | head -n 20 || true
 
-      # El AOT de overlays solo depende del extractor, del script y del codegen,
-      # no del corpus: se cachea por tag + hash de esas fuentes. El .afs no está
-      # en el repo, por eso no entra en hashFiles.
+      # El .afs no esta en el repo: se descarga para (a) calcular su sha256, que
+      # entra en la clave de cache, y (b) derivar el manifiesto de modulos con
+      # codigo contra el que se verifica el corpus. Antes la clave solo tenia el
+      # tag: cambiar el asset no regeneraba nada.
+      - name: over.afs (digest y modulos esperados)
+        id: ovl-afs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets corpus
+          if [ ! -s assets/pes6_over.afs ]; then
+            gh release download "$TAG" --pattern pes6_over.afs --dir corpus \
+              -R "$GITHUB_REPOSITORY" --clobber
+            cp corpus/pes6_over.afs assets/pes6_over.afs
+          fi
+          echo "digest=$(sha256sum assets/pes6_over.afs | cut -d' ' -f1)" \
+            >> "$GITHUB_OUTPUT"
+          python3 tools/extraer_overlays.py --afs assets/pes6_over.afs \
+            --eboot corpus/pes6_EBOOT.ELF \
+            --manifiesto-esperado corpus/overlays_esperado.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          m = json.load(open("corpus/overlays_esperado.json"))
+          print("count=%d" % m["modulos_codigo"])
+          PY
+
+      # El AOT de overlays depende del extractor, del script y del codegen, y
+      # del CONTENIDO del .afs (sha256) y de overlays_version: si cambia
+      # cualquiera, se regenera en vez de reutilizar un corpus obsoleto.
       - name: Cache AOT de overlays
         id: cache-overlays
         uses: actions/cache@v4
         with:
           path: profiles/pes6/overlays/generated
-          key: overlays-aot-${{ inputs.tag }}-${{ hashFiles('tools/extraer_overlays.py', 'profiles/pes6/overlays/scripts/generar_aot.sh', 'third_party/PSPRecomp/tools/codegen_main.cpp') }}
+          key: overlays-aot-v2-${{ inputs.tag }}-${{ steps.ovl-afs.outputs.digest }}-${{ inputs.overlays_version }}-${{ hashFiles('tools/extraer_overlays.py', 'profiles/pes6/overlays/scripts/generar_aot.sh', 'profiles/pes6/overlays/scripts/verificar_aot.py', 'third_party/PSPRecomp/tools/codegen_main.cpp') }}
 
       - name: Overlays (over.afs -> AOT por modulo)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
+          set -euo pipefail
+          inicio=$SECONDS
           if [ -f profiles/pes6/overlays/generated/registro_overlays.cpp ]; then
-            echo "AOT de overlays restaurado de cache; se omite descarga y generacion"
-            ls profiles/pes6/overlays/generated | head -n 20 || true
-            exit 0
+            echo "[ovl] AOT de overlays restaurado de cache; se verifica el manifiesto"
+          else
+            PSP_RECOMP=build/fw/psp_recomp \
+              bash profiles/pes6/overlays/scripts/generar_aot.sh
           fi
-          gh release download "$TAG" --pattern pes6_over.afs --dir corpus -R "$GITHUB_REPOSITORY" --clobber
-          mkdir -p assets
-          cp corpus/pes6_over.afs assets/pes6_over.afs
-          PSP_RECOMP=build/fw/psp_recomp bash profiles/pes6/overlays/scripts/generar_aot.sh
-          test -f profiles/pes6/overlays/generated/registro_overlays.cpp
+          # Independiente del cache: el manifiesto debe cuadrar con el .afs y
+          # cada modulo debe tener unidades en disco.
+          python3 profiles/pes6/overlays/scripts/verificar_aot.py \
+            --esperado corpus/overlays_esperado.json \
+            --generado profiles/pes6/overlays/generated/registro_overlays.json \
+            --dir profiles/pes6/overlays/generated \
+            --minimo "${{ steps.ovl-afs.outputs.count }}"
+          echo "[ovl] paso overlays: $((SECONDS-inicio)) s"
           ls profiles/pes6/overlays/generated | head -n 20 || true
 
       - name: Configurar (Android arm64)
@@ -127,6 +166,26 @@ jobs:
 
       - name: Compilar pes6_native (arm64-v8a, Vulkan)
         run: ninja -C build -j2 pes6_native
+
+      # El corpus no basta: hay que comprobar que el binario arm64 lleva el
+      # registro y los simbolos de cada overlay (si CMake no los ve, cae al
+      # stub overlay_aot_stub.cpp y el artefacto arranca sin overlays).
+      - name: Verificar overlays en el binario arm64
+        run: |
+          set -euo pipefail
+          python3 profiles/pes6/overlays/scripts/verificar_aot.py \
+            --esperado corpus/overlays_esperado.json \
+            --generado profiles/pes6/overlays/generated/registro_overlays.json \
+            --dir profiles/pes6/overlays/generated \
+            --binario build/pes6/pes6_native \
+            --minimo "${{ steps.ovl-afs.outputs.count }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overlays-manifiesto
+          path: |
+            profiles/pes6/overlays/generated/registro_overlays.json
+            corpus/overlays_esperado.json
 
       # Binario Android arm64-v8a (PIE). El renderer es Vulkan; por ahora el
       # host es de consola (sin ventana), suficiente para validar el arranque.
