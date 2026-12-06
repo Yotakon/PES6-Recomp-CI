@@ -44,15 +44,19 @@ std::map<int, std::int64_t> g_async_res;
 void registrar_overlay_desde_lectura(Runtime &rt, const std::uint8_t *dst,
                                      std::size_t got) {
     if (dst == nullptr || got < 0x80u) return;
-    if (std::memcmp(dst, "MWo3", 4) != 0) return;
+    const std::uint8_t *hdr = nullptr;
+    for (std::size_t off = 0; off + 0x80u <= got && off < 0x100u; off += 4u) {
+        if (std::memcmp(dst + off, "MWo3", 4) == 0) { hdr = dst + off; break; }
+    }
+    if (hdr == nullptr) return;
     std::uint32_t load = 0, text = 0, data = 0;
-    std::memcpy(&load, dst + 0x08, 4);
-    std::memcpy(&text, dst + 0x0C, 4);
-    std::memcpy(&data, dst + 0x10, 4);
+    std::memcpy(&load, hdr + 0x08, 4);
+    std::memcpy(&text, hdr + 0x0C, 4);
+    std::memcpy(&data, hdr + 0x10, 4);
     if (load < 0x08800000u || load >= 0x0A000000u) return;
     if (text == 0u || text > 8u * 1024u * 1024u || data > 8u * 1024u * 1024u) return;
     char nombre[0x41];
-    std::memcpy(nombre, dst + 0x20, 0x40);
+    std::memcpy(nombre, hdr + 0x20, 0x40);
     nombre[0x40] = '\0';
     const std::size_t n = std::strlen(nombre);
     if (n < 4u || std::strcmp(nombre + n - 4u, ".ovl") != 0) return;
