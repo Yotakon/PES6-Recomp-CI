@@ -25,7 +25,7 @@ jobs:
       - name: Dependencias
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq cmake ninja-build g++ python3 python3-pip unzip
+          sudo apt-get install -y -qq cmake ninja-build g++ python3 python3-pip unzip glslang-tools
           python3 -m pip install --quiet --break-system-packages capstone
 
       - name: NDK (arm64-v8a)
