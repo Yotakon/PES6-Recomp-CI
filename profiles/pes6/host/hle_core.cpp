@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <set>
@@ -41,6 +42,7 @@ std::uint32_t g_next_uid = 0x1000u;
 std::map<int, FILE *> g_files;
 std::set<int> g_devices;  // fds de dispositivos (umd0:, ...) sin fichero host
 std::map<int, std::int64_t> g_async_res;
+std::map<int, std::string> g_fd_path;
 
 // El cargador del juego abre over.afs, hace seek al modulo y lee su cabecera
 // MWo3 en RAM. Aprovechamos ese read para registrar el AOT del overlay antes de
@@ -186,6 +188,7 @@ int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
     if (!path.empty() && (path.back() == ':' || path.rfind("umd0:", 0) == 0)) {
         const int fd = g_next_fd++;
         g_devices.insert(fd);
+        g_fd_path[fd] = path;
         std::fprintf(stderr, "[hle] open dispositivo '%s' fd=%d\n", path.c_str(), fd);
         return fd;
     }
@@ -199,12 +202,13 @@ int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
     }
     const int fd = g_next_fd++;
     g_files[fd] = f;
+    g_fd_path[fd] = path;
     std::fprintf(stderr, "[hle] open '%s' fd=%d\n", path.c_str(), fd);
     return fd;
 }
 
 std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
-                          std::uint32_t len) {
+                          std::uint32_t len, std::uint32_t caller_ra = 0u) {
     // Dispositivo (umd0:): no hay datos, pero devolver 0 deja al juego en un
     // bucle "leer hasta completar". Se entrega la longitud pedida a cero.
     if (g_devices.count(fd) != 0) {
@@ -217,8 +221,12 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
     if (dst == nullptr) return -1;
     const std::size_t got = std::fread(dst, 1, len, it->second);
     if (std::getenv("PES6_IO_LOG")) {
-        std::fprintf(stderr, "[io] fd=%d len=%u got=%zu pos=%ld\n", fd, len, got,
-                     std::ftell(it->second));
+        const long pos = std::ftell(it->second);
+        const unsigned long start = got <= static_cast<std::size_t>(pos)
+            ? static_cast<unsigned long>(pos) - got : 0ul;
+        std::fprintf(stderr, "[io] fd=%d len=%u got=%zu pos=%ld start=0x%lX ra=0x%08X '%s'\n",
+                     fd, len, got, pos, start, caller_ra,
+                     g_fd_path.count(fd) ? g_fd_path[fd].c_str() : "?");
     }
     if (got) registrar_overlay_desde_lectura(rt, dst, got);
     return static_cast<std::int64_t>(got);
@@ -228,7 +236,12 @@ std::int64_t buscar_archivo(int fd, std::int32_t off, int whence) {
     const auto it = g_files.find(fd);
     if (it == g_files.end()) return -1;
     std::fseek(it->second, off, whence);
-    return static_cast<std::int64_t>(std::ftell(it->second));
+    const long pos = std::ftell(it->second);
+    if (std::getenv("PES6_IO_LOG")) {
+        std::fprintf(stderr, "[io] seek fd=%d off=%d whence=%d -> %ld\n", fd, off,
+                     whence, pos);
+    }
+    return static_cast<std::int64_t>(pos);
 }
 
 std::int64_t cerrar_archivo(int fd) {
@@ -237,6 +250,9 @@ std::int64_t cerrar_archivo(int fd) {
         std::fclose(it->second);
         g_files.erase(it);
     }
+    g_fd_path.erase(fd);
+    g_devices.erase(fd);
+    g_async_res.erase(fd);
     return 0;
 }
 
@@ -801,7 +817,7 @@ void pes6_install_core_hle(Runtime &rt) {
     });
     rt.register_hle("IoFileMgrForUser", 0x6A638D83u, [](Runtime &rt, AllegrexContext &c) {
         const std::int64_t got = leer_archivo(
-            rt, static_cast<int>(c.gpr[4]), c.gpr[5], c.gpr[6]);
+            rt, static_cast<int>(c.gpr[4]), c.gpr[5], c.gpr[6], c.gpr[31]);
         ret0(c, static_cast<std::uint32_t>(got));
     });
     rt.register_hle("IoFileMgrForUser", 0x42EC03ACu, [](Runtime &rt, AllegrexContext &c) {
@@ -831,7 +847,7 @@ void pes6_install_core_hle(Runtime &rt) {
     });
     rt.register_hle("IoFileMgrForUser", 0xA0B5A7C2u, [](Runtime &rt, AllegrexContext &c) {
         const int fd = static_cast<int>(c.gpr[4]);
-        g_async_res[fd] = leer_archivo(rt, fd, c.gpr[5], c.gpr[6]);
+        g_async_res[fd] = leer_archivo(rt, fd, c.gpr[5], c.gpr[6], c.gpr[31]);
         ret0(c);
     });
     rt.register_hle("IoFileMgrForUser", 0x71B19E77u, [](Runtime &, AllegrexContext &c) {
