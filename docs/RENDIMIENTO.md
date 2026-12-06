@@ -314,3 +314,19 @@ host) antes de decidir.
 | 48 | | | | | | |
 | 49 | | | | | | |
 | 50 | | | | | | |
+
+## Mediciones del generador (2026-12-06)
+
+Corpus completo de PES 6 PAL (`ULES00476`), 237 unidades y 6.547 semillas:
+
+| Escenario | Tiempo | Unidades/s | Nota |
+| --- | --- | --- | --- |
+| `taskset -c 0-3`, emision con `replace` O(n²) | 216 s (hasta 65) | 0,30 | nucleos pequenos; era la "regresion" aparente |
+| Sin taskset, emision con `replace` O(n²) | 130 s | 1,82 | nucleos grandes |
+| Sin taskset, emision O(n) | **27 s** | 8,8 | `lower_constant_gpr_writes` en una pasada |
+| Sin taskset, A solo (sin la optimizacion) | 127 s | 1,87 | control de equivalencia |
+
+La optimizacion de emision produce **salida byte a byte identica** (diff de las
+237 unidades = 0). El `taskset` a los nucleos pequenos multiplica por ~6 el
+tiempo: para medir rendimiento del generador, no usarlo; para el telefono en uso,
+si.
