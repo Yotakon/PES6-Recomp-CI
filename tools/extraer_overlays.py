@@ -587,7 +587,7 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
         unidades = len(glob.glob(os.path.join(salida, "generated_unit_*.cpp")))
         with open(os.path.join(salida, "overlay.json"), "w") as fh:
             json.dump({"overlay": ov.name, "slug": slug, "load": ov.load,
-                       "unidades": unidades, "semillas": len(ov.funcs)}, fh,
+                       "unidades": unidades, "semillas": len(direcciones)}, fh,
                       indent=1)
 
     # El registro se construye con TODOS los modulos ya generados, para que

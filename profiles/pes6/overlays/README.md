@@ -63,10 +63,11 @@ profiles/pes6/overlays/scripts/generar_aot.sh
 ```
 
 Estado local: **23/23 módulos de código generados**. `game.ovl` se generó con
-`SEMILLAS=main` (9.418 semillas, 610.639 instrucciones, 27 unidades); el mapa
-heurístico completo son 12.011 funciones/772.830 instrucciones, pero exige
-mucho más tiempo. `psp_recomp` omite `local_pc`/`entry_id` en unidades sin tabla
-de entradas; `_renombrar_unidad` los declara al post-procesar.
+`SEMILLAS=main` (540 semillas de entrada → 9.418 funciones, 610.639
+instrucciones, 27 unidades); el mapa heurístico completo son 12.011
+funciones/772.830 instrucciones, pero exige mucho más tiempo. `psp_recomp` omite
+`local_pc`/`entry_id` en unidades sin tabla de entradas; `_renombrar_unidad` los
+declara al post-procesar.
 
 `generar_aot.sh` llama a `psp_recomp <elf> --auto <dir> <load> 0x20000
 <seeds.txt>` usando como semillas el mapa heurístico del overlay. Después:
