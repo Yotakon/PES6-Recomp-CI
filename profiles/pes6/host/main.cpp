@@ -217,6 +217,12 @@ int main(int argc, char **argv) {
             }
             if (elegido < 0) {
                 std::printf("sin hilos listos (todos bloqueados)\n");
+                for (const auto &t : hilos) {
+                    std::printf("  hilo %u %s%s sema=%u wake=%llu\n", t.uid,
+                                t.dead ? "muerto " : "",
+                                t.blocked ? "bloqueado" : "listo",
+                                t.sema, static_cast<unsigned long long>(t.wake_us));
+                }
                 break;
             }
             siguiente = static_cast<std::size_t>(elegido) + 1;

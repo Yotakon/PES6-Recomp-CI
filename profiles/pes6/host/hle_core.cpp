@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <set>
 #include <map>
 #include <string>
 #include <vector>
@@ -33,6 +34,7 @@ std::uint32_t g_heap_next = kHeapStart;           // crece hacia arriba
 std::map<std::uint32_t, std::uint32_t> g_blocks;  // uid -> direccion
 std::uint32_t g_next_uid = 0x1000u;
 std::map<int, FILE *> g_files;
+std::set<int> g_devices;  // fds de dispositivos (umd0:, ...) sin fichero host
 std::map<int, std::int64_t> g_async_res;
 
 // El cargador del juego abre over.afs, hace seek al modulo y lee su cabecera
@@ -112,6 +114,13 @@ void ret0(AllegrexContext &ctx, std::uint32_t value = 0u) { ctx.gpr[2] = value; 
 // ---- helpers de ficheros (sincronos y asincronos comparten camino) ----
 int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
     const std::string path = rt.memory().read_c_string(path_ptr, 512);
+    // umd0: y otros dispositivos: abrir "existe" aunque no haya fichero host.
+    if (!path.empty() && (path.back() == ':' || path.rfind("umd0:", 0) == 0)) {
+        const int fd = g_next_fd++;
+        g_devices.insert(fd);
+        std::fprintf(stderr, "[hle] open dispositivo '%s' fd=%d\n", path.c_str(), fd);
+        return fd;
+    }
     const std::string host = translate(path);
     const char *mode = (flags & 3) == 1 ? "rb" : (flags & 3) == 2 ? "wb" : "rb+";
     FILE *f = std::fopen(host.c_str(), mode);
