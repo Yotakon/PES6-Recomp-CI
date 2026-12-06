@@ -330,3 +330,19 @@ La optimizacion de emision produce **salida byte a byte identica** (diff de las
 237 unidades = 0). El `taskset` a los nucleos pequenos multiplica por ~6 el
 tiempo: para medir rendimiento del generador, no usarlo; para el telefono en uso,
 si.
+
+### Unidades calientes con -O2 (2026-12-06)
+
+El corpus se compila a `-O0` (14x mas rapido). El hilo `At3` ejecuta bucles
+pesados de audio en codigo guest y a `-O0` consumia ~0,54 ms por despacho
+(slice de 50.000 = 47 s). Optimizando solo las unidades 99 (0x088C0xxx), 93
+(0x088BE000) y 15 (0x08823xxx) con `-O2`:
+
+| Slice de 5.000 despachos del hilo At3 | Tiempo |
+| --- | --- |
+| corpus a -O0 | 2.696 ms |
+| unidades calientes a -O2 | **145 ms** |
+
+Arranque completo (3,5 M despachos host, con Present) **27 s**, sin
+`PES6_SKIP_AT3`. La lista `PES6_AOT_FAST_UNITS` en `profiles/pes6/CMakeLists.txt`
+permite anadir mas indices.

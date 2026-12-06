@@ -130,8 +130,10 @@ despachos) y de **50 s** en el hilo `At3 Sound Thread`. Correcciones:
 - las variantes `sceAudioOutput*Blocking` duermen al **hilo del guest**
   (`pes6_delay_us`, frames/44100), no al host;
 - `PES6_TIME_SCALE=N` acelera el reloj emulado para depurar el arranque;
-- `PES6_SKIP_AT3=1` omite el hilo At3 (ATRAC3+ devuelve silencio) y evita 50 s
-  por vuelta.
+- `PES6_SKIP_AT3=1` omite el hilo At3; ya **no es necesario**: con `-O2` en
+  las unidades calientes del corpus (99, 93, 15) el slice de 5.000 despachos
+  del hilo At3 baja de 2.696 ms a ~145 ms (18x) y el arranque completo de
+  3,5 M despachos tarda 27 s sin saltar ningun hilo.
 
 Con esto el arranque llega a `sceDisplaySetFrameBuf` (0x04044000, 512 px,
 formato 1) en ~2,3 M despachos.
