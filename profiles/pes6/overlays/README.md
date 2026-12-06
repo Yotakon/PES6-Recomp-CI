@@ -73,22 +73,27 @@ profiles/pes6/overlays/scripts/generar_aot.sh
 3. Genera `generated/registro_overlays.cpp` con
    `bool registrar_overlay_aot(Runtime&, const char* nombre)`.
 
+El **HLE de ficheros** (`profiles/pes6/host/hle_core.cpp`) detecta la cabecera
+`MWo3` en `sceIoRead`/`sceIoReadAsync` y llama a `registrar_overlay_aot` antes
+de que el juego copie el módulo a su dirección. También están implementadas las
+variantes asíncronas (`sceIoOpenAsync`, `sceIoReadAsync`, `sceIoLseekAsync`,
+`sceIoWaitAsync`, `sceIoPollAsync`, `sceIoCloseAsync`), que el EBOOT importa.
+
 Sin `generated/`, CMake compila `host/overlay_aot_stub.cpp` y
 `registrar_overlay_aot` devuelve `false`; así el binario enlaza aunque todavía
 no se haya generado el AOT de overlays.
 
 Varios overlays comparten ventana (`0x08D4E800` lo usan `game`, `select`,
-`lobby`...). El cargador debe llamar a `registrar_overlay_aot` **después** de
-copiar el módulo a RAM: las entradas del nuevo overlay sobrescriben las del
-anterior en esa ventana. Las llamadas entre módulos salen por
+`lobby`...). Cada registro sobrescribe las entradas del overlay anterior en esa
+ventana. Las llamadas entre módulos salen por
 `Runtime::invoke_chained_call`/dispatch por PC, así que solo resuelven si el
 otro overlay también está registrado.
 
 ## Pendiente
 
-- Cargador real de `over.afs` (copiar texto/datos a `load` y `load+text+0x40` y
-  llamar a `registrar_overlay_aot`).
-- Generar y compilar el corpus de `game.ovl` y compañía: el análisis `--auto`
-  de 3,45 MB tarda varios minutos; conviene hacerlo por módulos.
+- Compilar y ejecutar el corpus completo de los 23 módulos de código; `game.ovl`
+  es el más caro (3,45 MB de texto) y hay que generarlo aparte.
+- Verificar en ejecución real que el primer `sceIoRead` de `over.afs` cae en la
+  cabecera `MWo3` y que el registro coincide con el módulo montado.
 - Cobertura de funciones: 91,6 % heurística; los huecos son datos/tablas y
   prólogos sin referencia estática.
