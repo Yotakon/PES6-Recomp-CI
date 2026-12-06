@@ -27,6 +27,26 @@ La columna de evidencia cita el codigo generado del propio juego
 | `0x00` | `cmd_00` | Desconocido con carga util | 5,9 % de los comandos, inmediatos `0x40`, `0x80`, `0xC0`… |
 | `0x01` | `cmd_01` | Desconocido, bloques con paso `0x40` | `0x100040`, `0x100080`, `0x1000C0`… |
 
+## Catalogo medido (2026-12-06)
+
+`tools/ge_opcodes.py DIR...` recorre los volcados y saca, por opcode: veces,
+listas en que aparece, valores distintos, rango de inmediatos y si el inmediato
+es un float de 24 bits. `--check` valida terminadores y avisa si un par
+`0x9C`/`0x9D` no va seguido (puede pasar al muestrear un buffer a medio
+reescribir).
+
+Con las listas actuales (reset 222 palabras, boot 55 y las dos del oraculo):
+
+- **223 opcodes** distintos, **todos de una palabra**.
+- Floats de 24 bits detectados en `0x48`, `0x49` y `0x5B`.
+- `0x08` solo aparece con inmediatos tipo direccion (`0x9D0000`..`0x9D7988`).
+- Del reset de estado, **201 de 222 opcodes siguen sin papel asignado**; el
+  tamano esta confirmado, el registro no.
+
+`src/ge/ge_opcodes.*` es la tabla unica (nombre, tamano y papel) que usan
+`ge_decode` y, mas adelante, el renderer. Los opcodes sin evidencia caen en
+`Unknown` con tamano 1, que es lo correcto para todas las listas volcadas.
+
 ## Pendiente
 
 - Semantica de `0x00`/`0x01` (parecen datos de vertices o un bloque de

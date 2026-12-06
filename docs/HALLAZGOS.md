@@ -584,3 +584,16 @@ que aparezcan cuando el juego dibuje con los overlays ya compilados.
 - Tests: `ge_vk_present` (3 frames presentados por swapchain headless) y
   `ge_present_test` (VRAM 5551 sintetica -> RGBA -> swapchain, colores
   correctos). `ctest` 6/6.
+
+## GE: catalogo de opcodes medido (2026-12-06)
+
+- `src/ge/ge_opcodes.*`: tabla unica opcode -> nombre, tamano y papel
+  (Control/Address/Color/Float/State/Data/Unknown), con la evidencia al lado.
+  `ge_decode` ya toma los nombres de ahi.
+- `tools/ge_opcodes.py`: estadisticas por opcode sobre los volcados (veces,
+  valores, rango, float de 24 bits) y `--check` de estructura.
+- Medido: 223 opcodes, todos de una palabra; floats en `0x48`, `0x49`, `0x5B`;
+  `0x08` solo con inmediatos de direccion; 201 de los 222 opcodes del reset
+  siguen sin papel (tamano confirmado).
+- `ge_opcodes_test` valida las entradas conocidas y comprueba sobre listas
+  reales que todos los tamanos son 1. `ctest` 7/7.

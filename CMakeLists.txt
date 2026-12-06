@@ -24,7 +24,8 @@ target_include_directories(ge_list_test PRIVATE src)
 add_test(NAME ge_list_test COMMAND ge_list_test)
 
 # GE fase G1: decodificador de comandos (una palabra por comando)
-add_executable(ge_decode_test tools/ge_decode_test.cpp src/ge/ge_decode.cpp)
+add_executable(ge_decode_test tools/ge_decode_test.cpp src/ge/ge_decode.cpp
+    src/ge/ge_opcodes.cpp)
 target_include_directories(ge_decode_test PRIVATE src)
 add_test(NAME ge_decode_test COMMAND ge_decode_test)
 
@@ -102,6 +103,12 @@ endif()
 add_executable(ge_formats_test tools/ge_formats_test.cpp src/ge/ge_formats.cpp)
 target_include_directories(ge_formats_test PRIVATE src)
 add_test(NAME ge_formats_test COMMAND ge_formats_test)
+
+# GE fase G1: catalogo de opcodes (tamano y papel)
+add_executable(ge_opcodes_test tools/ge_opcodes_test.cpp src/ge/ge_opcodes.cpp
+    src/ge/ge_decode.cpp)
+target_include_directories(ge_opcodes_test PRIVATE src)
+add_test(NAME ge_opcodes_test COMMAND ge_opcodes_test)
 
 # Perfil nativo sobre PSPRecomp (MIT, fijado en third_party/PSPRecomp)
 option(PES6_BUILD_PROFILE "Compilar el perfil pes6 sobre PSPRecomp" ON)
