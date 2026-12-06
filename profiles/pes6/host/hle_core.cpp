@@ -14,6 +14,7 @@
 
 #include "ge/ge_present.hpp"
 #include "overlay_aot.hpp"
+#include "hle_extra.hpp"
 
 namespace psprecomp {
 namespace {
@@ -545,19 +546,9 @@ void pes6_install_core_hle(Runtime &rt) {
         ret0(c);
     });
     rt.register_hle("IoFileMgrForUser", 0x54F5FB11u, [](Runtime &, AllegrexContext &c) { ret0(c); });
-    // ---- modulos (PRX): se aceptan y se marcan como cargados ----
-    rt.register_hle("ModuleMgrForUser", 0x2E0911AAu, [](Runtime &rt, AllegrexContext &c) {
-        const std::string path = rt.memory().read_c_string(c.gpr[4], 256);
-        const std::uint32_t uid = 0x2000u + (g_next_uid++ & 0x3FFu);
-        std::fprintf(stderr, "[hle] load module '%s' -> uid %u\n", path.c_str(), uid);
-        ret0(c, uid);
-    });
-    for (std::uint32_t nid : {0xD8B73127u, 0x8F2DF740u, 0xD1FF982Au, 0xF0A26395u}) {
-        rt.register_hle("ModuleMgrForUser", nid, [](Runtime &, AllegrexContext &c) {
-            if (c.gpr[4]) c.gpr[2] = 0u;  // modres/status
-            ret0(c);
-        });
-    }
+    // ModuleMgr, sceUtility y sceMpeg viven en hle_extra.cpp y se registran al
+    // final para sustituir estos stubs heredados.
+    pes6_install_extra_hle(rt);
     rt.register_hle("LoadExecForUser", 0x4AC57943u, [](Runtime &, AllegrexContext &c) { ret0(c); });
 }
 

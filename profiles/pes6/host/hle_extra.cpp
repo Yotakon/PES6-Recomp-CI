@@ -1,0 +1,538 @@
+// HLE de los modulos que faltaban: ModuleMgrForUser, sceUtility (guardado,
+// dialogos y OSK) y sceMpeg.
+//
+// sceMpeg no decodifica H.264: valida el ciclo de vida, el ringbuffer y los AU,
+// y entrega fotogramas negros YCbCr a 512x272 para que las cinematicas no
+// bloqueen el arranque. Cuando exista un decoder real solo hay que sustituir
+// `fill_black_frame()`.
+#include "hle_extra.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <system_error>
+
+#include "psprecomp/runtime.hpp"
+
+namespace psprecomp {
+namespace {
+
+constexpr std::uint32_t kMainModuleId = 1u;
+constexpr std::uint32_t kOk = 0u;
+constexpr std::uint32_t kErrNoData = 0x80110307u;  // savedata: no hay datos
+constexpr std::uint32_t kErrIllegalAddr = 0x80111102u;
+constexpr std::uint32_t kMpegEndOfStream = 0x80618001u;
+
+std::uint32_t rd32(Runtime &rt, std::uint32_t address) {
+    return rt.memory().load32(address);
+}
+
+std::string cstr(Runtime &rt, std::uint32_t address, std::size_t max_length) {
+    if (address == 0u) return {};
+    return rt.memory().read_c_string(address, max_length);
+}
+
+void wr32(Runtime &rt, std::uint32_t address, std::uint32_t value) {
+    if (address != 0u) rt.memory().store32(address, value);
+}
+
+// Evita que un nombre del guest se salga de assets/ms0.
+std::string clean_component(const std::string &value) {
+    std::string out;
+    for (char c : value) {
+        if (c == '/' || c == '\\' || c == ':' || c == '\0') continue;
+        out.push_back(c);
+    }
+    while (!out.empty() && (out.back() == ' ' || out.back() == '.')) out.pop_back();
+    if (out == "..") out = "save";
+    return out;
+}
+
+std::filesystem::path savedata_root() {
+    return std::filesystem::path("assets") / "ms0" / "PSP" / "SAVEDATA";
+}
+
+enum class UtilState : std::uint32_t {
+    None = 0,
+    Init = 1,
+    Running = 2,
+    Finished = 3,
+    Shutdown = 4,
+};
+
+std::uint32_t poll_status(UtilState &state) {
+    switch (state) {
+    case UtilState::None: return 0u;
+    case UtilState::Init: state = UtilState::Running; return 2u;
+    case UtilState::Running: state = UtilState::Finished; return 3u;
+    case UtilState::Finished: return 3u;
+    case UtilState::Shutdown: return 4u;
+    }
+    return 0u;
+}
+
+// ---- guardado (sceUtilitySavedata*) ---------------------------------------
+
+UtilState g_savedata_state = UtilState::None;
+
+void savedata_write(Runtime &rt, const std::filesystem::path &file,
+                    std::uint32_t buffer, std::uint32_t size) {
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        std::fprintf(stderr, "[hle] savedata: no se puede escribir %s\n", file.c_str());
+        return;
+    }
+    if (buffer != 0u && size != 0u) {
+        if (const auto *src = rt.memory().raw_pointer(buffer, size)) {
+            out.write(reinterpret_cast<const char *>(src), size);
+        }
+    }
+    std::fprintf(stderr, "[hle] savedata: escrito %s (%u B)\n", file.c_str(), size);
+}
+
+void savedata_read(Runtime &rt, const std::filesystem::path &file,
+                   std::uint32_t buffer, std::uint32_t buffer_size,
+                   std::uint32_t size_out, std::uint32_t *result) {
+    std::error_code ec;
+    const auto total = std::filesystem::file_size(file, ec);
+    if (ec) {
+        *result = kErrNoData;
+        std::fprintf(stderr, "[hle] savedata: no existe %s\n", file.c_str());
+        return;
+    }
+    std::uint32_t copy = static_cast<std::uint32_t>(
+        std::min<std::uint64_t>(total, buffer_size));
+    if (buffer != 0u && copy != 0u) {
+        if (auto *dst = rt.memory().raw_pointer(buffer, copy)) {
+            std::ifstream in(file, std::ios::binary);
+            in.read(reinterpret_cast<char *>(dst), copy);
+        } else {
+            copy = 0u;
+        }
+    }
+    wr32(rt, size_out, copy);
+    *result = kOk;
+    std::fprintf(stderr, "[hle] savedata: leido %s (%u B)\n", file.c_str(), copy);
+}
+
+void savedata_init_start(Runtime &rt, AllegrexContext &ctx) {
+    const std::uint32_t params = ctx.gpr[4];
+    if (params == 0u) { ctx.gpr[2] = kErrIllegalAddr; return; }
+
+    const std::uint32_t mode = rd32(rt, params + 48u);
+    const std::string game = clean_component(cstr(rt, params + 60u, 13u));
+    const std::string save = clean_component(cstr(rt, params + 76u, 20u));
+    std::string file_name = clean_component(cstr(rt, params + 100u, 13u));
+    if (file_name.empty()) file_name = "DATA.BIN";
+
+    const std::uint32_t data_buf = rd32(rt, params + 116u);
+    const std::uint32_t data_buf_size = rd32(rt, params + 120u);
+    const std::uint32_t data_size = rd32(rt, params + 124u);
+
+    const std::string dir_name = game + save;
+    const auto dir = savedata_root() / (dir_name.empty() ? "PES6" : dir_name);
+    const auto file = dir / file_name;
+
+    std::uint32_t result = kOk;
+    const bool save_mode = mode == 1u || mode == 3u || mode == 5u ||
+                           mode == 13u || mode == 14u || mode == 17u || mode == 18u;
+    const bool load_mode = mode == 0u || mode == 2u || mode == 15u || mode == 16u;
+    const bool delete_mode = mode == 6u || mode == 7u || mode == 9u || mode == 10u ||
+                             mode == 19u || mode == 20u || mode == 21u;
+
+    if (save_mode) {
+        savedata_write(rt, file, data_buf, data_size ? data_size : data_buf_size);
+    } else if (load_mode) {
+        savedata_read(rt, file, data_buf, data_buf_size, params + 124u, &result);
+    } else if (delete_mode) {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+        std::fprintf(stderr, "[hle] savedata: borrado %s%s\n", dir.c_str(),
+                     ec ? " (error)" : "");
+    } else {
+        // LIST/LISTSAVE/SIZES/FILES: se aceptan sin entradas por ahora.
+        std::fprintf(stderr, "[hle] savedata: modo %u sin lista implementada\n", mode);
+    }
+
+    wr32(rt, params + 28u, result);  // base.result
+    g_savedata_state = UtilState::Init;
+    std::fprintf(stderr,
+                 "[hle] savedata init mode=%u game='%s' save='%s' file='%s' "
+                 "buf=0x%08X size=%u/%u -> %s\n",
+                 mode, game.c_str(), save.c_str(), file_name.c_str(), data_buf,
+                 data_size, data_buf_size, dir.c_str());
+    ctx.gpr[2] = result;
+}
+
+// ---- dialogos y teclado ---------------------------------------------------
+
+UtilState g_msg_state = UtilState::None;
+UtilState g_osk_state = UtilState::None;
+
+void msg_dialog_init(Runtime &rt, AllegrexContext &ctx) {
+    const std::uint32_t params = ctx.gpr[4];
+    if (params != 0u) {
+        wr32(rt, params + 28u, kOk);
+        const std::uint32_t mode = rd32(rt, params + 48u);
+        std::fprintf(stderr, "[hle] MsgDialog init mode=%u\n", mode);
+    }
+    g_msg_state = UtilState::Init;
+    ctx.gpr[2] = kOk;
+}
+
+void osk_init(Runtime &rt, AllegrexContext &ctx) {
+    const std::uint32_t params = ctx.gpr[4];
+    if (params != 0u) {
+        wr32(rt, params + 28u, kOk);
+        const std::uint32_t count = rd32(rt, params + 48u);
+        const std::uint32_t data = rd32(rt, params + 52u);
+        for (std::uint32_t i = 0u; i < std::min(count, 8u); ++i) {
+            const std::uint32_t entry = data + i * 52u;
+            wr32(rt, entry + 36u, 0u);  // outtextlength
+            wr32(rt, entry + 44u, 1u);  // result: cancelado
+            const std::uint32_t out = rd32(rt, entry + 40u);
+            if (out != 0u) {
+                rt.memory().store16(out, 0u);
+            }
+        }
+        std::fprintf(stderr, "[hle] OSK init (%u campos)\n", count);
+    }
+    g_osk_state = UtilState::Init;
+    ctx.gpr[2] = kOk;
+}
+
+// ---- ModuleMgrForUser -----------------------------------------------------
+
+void install_module_mgr(Runtime &rt) {
+    // sceKernelGetModuleId()
+    rt.register_hle("ModuleMgrForUser", 0xF0A26395u,
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kMainModuleId; });
+
+    // sceKernelGetModuleIdByAddress(addr)
+    rt.register_hle("ModuleMgrForUser", 0xD8B73127u,
+                    [](Runtime &, AllegrexContext &c) {
+                        const std::uint32_t addr = c.gpr[4];
+                        c.gpr[2] = (addr >= 0x08800000u && addr < 0x0A000000u)
+                                       ? kMainModuleId
+                                       : kErrIllegalAddr;
+                    });
+
+    // sceKernelStopModule(uid, arglen, argp, modres, option)
+    rt.register_hle("ModuleMgrForUser", 0xD1FF982Au,
+                    [](Runtime &rt, AllegrexContext &c) {
+                        wr32(rt, c.gpr[7], kOk);
+                        c.gpr[2] = kOk;
+                    });
+
+    // sceKernelUnloadModule(uid)
+    rt.register_hle("ModuleMgrForUser", 0x2E0911AAu,
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+
+    // sceKernelStopUnloadSelfModuleWithStatus(exit, arglen, argp, modres, opt)
+    rt.register_hle("ModuleMgrForUser", 0x8F2DF740u,
+                    [](Runtime &rt, AllegrexContext &c) {
+                        wr32(rt, c.gpr[7], kOk);
+                        std::fprintf(stderr, "[hle] StopUnloadSelfModule exit=%u\n",
+                                     c.gpr[4]);
+                        c.gpr[2] = kOk;
+                    });
+}
+
+// ---- sceUtility -----------------------------------------------------------
+
+void install_utility(Runtime &rt) {
+    // Guardado
+    rt.register_hle("sceUtility", 0x50C4CD57u, savedata_init_start);
+    rt.register_hle("sceUtility", 0x8874DBE0u,
+                    [](Runtime &, AllegrexContext &c) {
+                        c.gpr[2] = poll_status(g_savedata_state);
+                    });
+    rt.register_hle("sceUtility", 0xD4B95FFBu,
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("sceUtility", 0x9790B33Cu,
+                    [](Runtime &, AllegrexContext &c) {
+                        if (g_savedata_state != UtilState::None) {
+                            g_savedata_state = UtilState::Shutdown;
+                        }
+                        c.gpr[2] = kOk;
+                    });
+
+    // Dialogo de mensaje
+    rt.register_hle("sceUtility", 0x2AD8E239u, msg_dialog_init);
+    rt.register_hle("sceUtility", 0x9A1C91D7u,
+                    [](Runtime &, AllegrexContext &c) {
+                        c.gpr[2] = poll_status(g_msg_state);
+                    });
+    rt.register_hle("sceUtility", 0x95FC253Bu,
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("sceUtility", 0x67AF3428u,
+                    [](Runtime &, AllegrexContext &c) {
+                        // MsgDialog: tras shutdown el estado vuelve a NONE (0).
+                        g_msg_state = UtilState::None;
+                        c.gpr[2] = kOk;
+                    });
+
+    // Teclado en pantalla
+    rt.register_hle("sceUtility", 0xF6269B82u, osk_init);
+    rt.register_hle("sceUtility", 0xF3F76017u,
+                    [](Runtime &, AllegrexContext &c) {
+                        c.gpr[2] = poll_status(g_osk_state);
+                    });
+    rt.register_hle("sceUtility", 0x4B85C861u,
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("sceUtility", 0x3DFAEBA9u,
+                    [](Runtime &, AllegrexContext &c) {
+                        // OSK: tras shutdown se vuelve a NONE (0).
+                        g_osk_state = UtilState::None;
+                        c.gpr[2] = kOk;
+                    });
+
+    // Parametros del sistema. PAL/ingles por defecto.
+    rt.register_hle("sceUtility", 0xA5DA2406u,
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t id = c.gpr[4];
+                        std::uint32_t value = 0u;
+                        switch (id) {
+                        case 4u: value = 2u; break;  // date: DDMMYYYY
+                        case 5u: value = 0u; break;  // time: 24h
+                        case 8u: value = 1u; break;  // language: English
+                        case 9u: value = 0u; break;  // O confirma
+                        default: value = 0u; break;
+                        }
+                        wr32(rt, c.gpr[5], value);
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceUtility", 0x34B78343u,
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t id = c.gpr[4];
+                        const std::uint32_t dst = c.gpr[5];
+                        const std::uint32_t size = c.gpr[6];
+                        if (id == 1u && dst != 0u && size != 0u) {
+                            const char name[] = "PES6";
+                            for (std::uint32_t i = 0u; i < size; ++i) {
+                                rt.memory().store8(dst + i,
+                                                   static_cast<std::uint8_t>(
+                                                       i < sizeof(name) - 1u ? name[i] : 0u));
+                            }
+                        }
+                        c.gpr[2] = kOk;
+                    });
+
+    // Modulos de utilidad opcionales.
+    for (std::uint32_t nid : {0x0D5BC6D2u, 0x1579A159u, 0xC629AF26u}) {
+        rt.register_hle("sceUtility", nid,
+                        [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    }
+}
+
+// ---- sceMpeg (decoder nulo) ----------------------------------------------
+
+struct MpegState {
+    bool initialized = false;
+    std::uint32_t width = 512u;
+    std::uint32_t frame = 0u;
+};
+MpegState g_mpeg;
+
+constexpr std::uint32_t kMpegMagic = 0x50455336u;  // "PES6"
+constexpr std::uint32_t kFrameHeight = 272u;
+constexpr std::uint32_t kMaxFrames = 900u;         // ~30 s a 30 fps
+
+void fill_bytes(Runtime &rt, std::uint32_t address, std::uint32_t length,
+                std::uint8_t value) {
+    if (address == 0u || length == 0u) return;
+    if (auto *dst = rt.memory().raw_pointer(address, length)) {
+        std::memset(dst, value, length);
+        return;
+    }
+    for (std::uint32_t i = 0u; i < length; ++i) {
+        rt.memory().store8(address + i, value);
+    }
+}
+
+void fill_black_frame(Runtime &rt, std::uint32_t buffer, std::uint32_t width) {
+    if (width == 0u || width > 1024u) width = g_mpeg.width;
+    if (width == 0u || width > 1024u) width = 512u;
+    const std::uint32_t luma = width * kFrameHeight;
+    const std::uint32_t total = luma + luma / 2u;
+    if (!rt.memory().contains(buffer, total)) {
+        // El guest puede pasar un framebuffer de VRAM: se prueba byte a byte.
+        if (!rt.memory().contains(buffer, luma)) return;
+        fill_bytes(rt, buffer, luma, 16u);
+        fill_bytes(rt, buffer + luma, luma / 2u, 128u);
+        return;
+    }
+    fill_bytes(rt, buffer, luma, 16u);
+    fill_bytes(rt, buffer + luma, luma / 2u, 128u);
+}
+
+void install_mpeg(Runtime &rt) {
+    rt.register_hle("sceMpeg", 0x682A619Bu,  // sceMpegInit
+                    [](Runtime &, AllegrexContext &c) {
+                        g_mpeg = MpegState{};
+                        g_mpeg.initialized = true;
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0x874624D6u,  // sceMpegFinish
+                    [](Runtime &, AllegrexContext &c) {
+                        g_mpeg.initialized = false;
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0xC132E22Fu,  // sceMpegQueryMemSize
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = 0x20000u; });
+    rt.register_hle("sceMpeg", 0xD7A29F46u,  // RingbufferQueryMemSize
+                    [](Runtime &, AllegrexContext &c) {
+                        const std::uint32_t packets = std::max(1u, c.gpr[4]);
+                        c.gpr[2] = packets * 0x800u + 0x1000u;
+                    });
+    rt.register_hle("sceMpeg", 0xD8C5F121u,  // sceMpegCreate
+                    [](Runtime &rt, AllegrexContext &c) {
+                        if (c.gpr[4] != 0u) rt.memory().store32(c.gpr[4], kMpegMagic);
+                        const std::uint32_t width = rt.memory().load32(c.gpr[29] + 16u);
+                        g_mpeg.width = (width >= 128u && width <= 1024u) ? width : 512u;
+                        g_mpeg.frame = 0u;
+                        g_mpeg.initialized = true;
+                        std::fprintf(stderr, "[hle] sceMpegCreate width=%u\n",
+                                     g_mpeg.width);
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0x606A4649u,  // sceMpegDelete
+                    [](Runtime &rt, AllegrexContext &c) {
+                        if (c.gpr[4] != 0u) rt.memory().store32(c.gpr[4], 0u);
+                        c.gpr[2] = kOk;
+                    });
+
+    // Ringbuffer
+    rt.register_hle("sceMpeg", 0x37295ED8u,  // RingbufferConstruct
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t rb = c.gpr[4];
+                        const std::uint32_t packets = c.gpr[5];
+                        const std::uint32_t data = c.gpr[6];
+                        const std::uint32_t callback = rt.memory().load32(c.gpr[29] + 16u);
+                        const std::uint32_t param = rt.memory().load32(c.gpr[29] + 20u);
+                        if (rb != 0u && rt.memory().contains(rb, 52u)) {
+                            rt.memory().zero(rb, 52u);
+                            rt.memory().store32(rb + 0u, packets);
+                            rt.memory().store32(rb + 16u, data);
+                            rt.memory().store32(rb + 20u, callback);
+                            rt.memory().store32(rb + 24u, param);
+                        }
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0x13407F13u,  // RingbufferDestruct
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("sceMpeg", 0xB5F6DC87u,  // RingbufferAvailableSize
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t rb = c.gpr[4];
+                        c.gpr[2] = (rb != 0u) ? rt.memory().load32(rb) : 0u;
+                    });
+    rt.register_hle("sceMpeg", 0xB240A59Eu,  // RingbufferPut
+                    [](Runtime &, AllegrexContext &c) {
+                        c.gpr[2] = std::max(0u, static_cast<std::uint32_t>(c.gpr[5]));
+                    });
+
+    // Streams y AU
+    rt.register_hle("sceMpeg", 0x21FF80E4u,  // QueryStreamOffset
+                    [](Runtime &rt, AllegrexContext &c) {
+                        wr32(rt, c.gpr[6], 0x800u);
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0x611E9E11u,  // QueryStreamSize
+                    [](Runtime &rt, AllegrexContext &c) {
+                        std::uint32_t size = 0u;
+                        if (c.gpr[4] != 0u && rt.memory().contains(c.gpr[4] + 12u, 4u)) {
+                            size = rt.memory().load32(c.gpr[4] + 12u);
+                        }
+                        if (size == 0u || size > 0x08000000u) size = 0x00800000u;
+                        wr32(rt, c.gpr[5], size);
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0x42560F23u,  // RegistStream
+                    [](Runtime &, AllegrexContext &c) {
+                        const std::uint32_t id = c.gpr[5] & 0xFu;
+                        c.gpr[2] = 0x09C0F000u + id * 0x40u;
+                    });
+    rt.register_hle("sceMpeg", 0x591A4AA2u,  // UnRegistStream
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("sceMpeg", 0xA780CF7Eu,  // MallocAvcEsBuf
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = 0x09C20000u; });
+    rt.register_hle("sceMpeg", 0xCEB870B1u,  // FreeAvcEsBuf
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("sceMpeg", 0x167AFD9Eu,  // InitAu
+                    [](Runtime &rt, AllegrexContext &c) {
+                        if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 24u)) {
+                            rt.memory().zero(c.gpr[6], 24u);
+                            rt.memory().store32(c.gpr[6] + 16u, c.gpr[5]);
+                            rt.memory().store32(c.gpr[6] + 20u, 0x800u);
+                        }
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0xFE246728u,  // GetAvcAu
+                    [](Runtime &rt, AllegrexContext &c) {
+                        if (g_mpeg.frame >= kMaxFrames) {
+                            c.gpr[2] = kMpegEndOfStream;
+                            return;
+                        }
+                        if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 24u)) {
+                            rt.memory().zero(c.gpr[6], 24u);
+                            rt.memory().store32(c.gpr[6] + 4u, g_mpeg.frame * 3003u);
+                            rt.memory().store32(c.gpr[6] + 16u, 0x09C20000u);
+                            rt.memory().store32(c.gpr[6] + 20u, 0x800u);
+                        }
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0xE1CE83A7u,  // GetAtracAu
+                    [](Runtime &rt, AllegrexContext &c) {
+                        if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 24u)) {
+                            rt.memory().zero(c.gpr[6], 24u);
+                            rt.memory().store32(c.gpr[6] + 4u, g_mpeg.frame * 3003u);
+                            rt.memory().store32(c.gpr[6] + 16u, 0x09C30000u);
+                            rt.memory().store32(c.gpr[6] + 20u, 0x1000u);
+                        }
+                        c.gpr[2] = kOk;
+                    });
+
+    // Decodificacion nula.
+    rt.register_hle("sceMpeg", 0x0E3C2E9Du,  // AvcDecode
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t width = c.gpr[6];
+                        const std::uint32_t buffer = c.gpr[7];
+                        const std::uint32_t init_ptr = rt.memory().load32(c.gpr[29] + 16u);
+                        fill_black_frame(rt, buffer, width);
+                        if (init_ptr != 0u) rt.memory().store32(init_ptr, 1u);
+                        ++g_mpeg.frame;
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0x740FCCD1u,  // AvcDecodeStop
+                    [](Runtime &rt, AllegrexContext &c) {
+                        fill_black_frame(rt, c.gpr[6], c.gpr[5]);
+                        wr32(rt, c.gpr[7], g_mpeg.frame);
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceMpeg", 0x4571CC64u,  // AvcDecodeFlush
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("sceMpeg", 0x800C44DFu,  // AtracDecode
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("sceMpeg", 0xF8DCB679u,  // QueryAtracEsSize
+                    [](Runtime &rt, AllegrexContext &c) {
+                        wr32(rt, c.gpr[5], 0x1000u);
+                        wr32(rt, c.gpr[6], 0x1000u);
+                        c.gpr[2] = kOk;
+                    });
+}
+
+}  // namespace
+
+void pes6_install_extra_hle(Runtime &rt) {
+    install_module_mgr(rt);
+    install_utility(rt);
+    install_mpeg(rt);
+}
+
+}  // namespace psprecomp

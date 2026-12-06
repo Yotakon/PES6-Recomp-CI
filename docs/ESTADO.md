@@ -10,10 +10,10 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 0. Herramientas | Hecha | Descifrado, ELF, overlays e imports |
 | 1. Cargador | Hecha | Imagen de 21 MB en direcciones reales |
 | 2. AOT del ELF principal | En curso | 4.421 funciones; 233 candidatos verificados; faltan 870 solo-prólogo; AOT de los 23 overlays generado (sin compilar) |
-| 3. Runtime/HLE | En curso | 229 stubs + 31 handlers reales de arranque; sin verificar |
-| 4. GE | Sin empezar | Sin renderer |
+| 3. Runtime/HLE | En curso | 229 stubs + 31 core + ModuleMgr, sceUtility y sceMpeg reales |
+| 4. GE | En curso | Decodificador y backend Vulkan offscreen; falta presentación |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real; ATRAC3+ silencioso (sin decoder) |
-| 6. Video | Sin empezar | Sin sceMpeg |
+| 6. Video | En curso | sceMpeg HLE nulo (ciclo de vida y frames negros; sin H.264) |
 | 7. Host Android | Sin empezar | Solo bootstrap de consola |
 
 El proyecto esta mas cerca de "analisis + cargador + generador" que de un port
@@ -139,13 +139,39 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 - `config/pes6_ules00476.toml` y `config/pes6/title.toml` son declarativos: ningun
   script los lee. Las rutas y direcciones estan duplicadas en los scripts.
 
+## HLE extra: ModuleMgr, sceUtility y sceMpeg (2026-12-06)
+
+Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
+`pes6_install_core_hle()` para sustituir los stubs de estos tres módulos.
+
+- **ModuleMgrForUser (5 NID)**: `sceKernelGetModuleId` (1),
+  `sceKernelGetModuleIdByAddress`, `sceKernelStopModule`,
+  `sceKernelUnloadModule` y `sceKernelStopUnloadSelfModuleWithStatus`. El HLE
+  anterior trataba `0x2E0911AA` como load module; en realidad es unload.
+- **sceUtility (17 NID)**: guardado en `assets/ms0/PSP/SAVEDATA/<juego><save>/`;
+  modos save/autosave/write, load/autoload/read y delete/erase. Estado
+  `2 → 3 → shutdown → 4`. `sceUtilityGetSystemParam*` devuelve PAL/inglés
+  (date=DDMMYYYY, language=English, O confirma). MsgDialog y OSK se completan
+  solos; LIST/SIZES/FILES quedan pendientes.
+- **sceMpeg (24 NID)**: `Init/Finish`, `QueryMemSize`, `Create/Delete`,
+  ringbuffer (`QueryMemSize/Construct/Destruct/Put/AvailableSize`), streams,
+  `InitAu/GetAvcAu/GetAtracAu`, y `AvcDecode*` con **frames negros YCbCr
+  512x272**. No hay decoder H.264: tras 900 frames `GetAvcAu` devuelve
+  `0x80618001` para cerrar la cinemática. `AtracDecode` es silencio.
+- Los nombres de los NID se resuelven con `tools/nids_pspsdk.py` a partir de
+  los `.a` de pspsdk: `pes6_nids_resueltos.csv` cubre 120 de los 229.
+- Prueba de humo (`build/tmp/test_hle_extra.cpp`, no versionada):
+  ModuleId=1, guardado 16 B, load 16 B, estado 2/3/4, `sceMpegCreate` y frame
+  negro con Y=16/Cb=128 → `HLE_EXTRA_OK`.
+
 ## Imports
 
 - 229 NID en 28 modulos. Concentracion: ThreadMan 31, sceMpeg 24, sceSasCore 21,
   sceUtility 17, IoFileMgr 17, sceGe_user 11, sceAtrac3plus 10, sceAudio 9.
 - `configs/nids.csv` del framework solo tiene 42 entradas (las que usa VCS):
-  **175 de los 229 NID de PES 6 quedan sin nombre**. Para implementar HLE hay que
-  completar el mapa (pspsdk o base de NID) o trabajar por modulo+NID.
+  **175 de los 229 NID de PES 6 quedan sin nombre**. `tools/nids_pspsdk.py`
+  extrae el mapa de los `.a` de pspsdk y deja 120 resueltos en
+  `pes6_nids_resueltos.csv`; el resto hay que resolverlo por NID/NID-db.
 - El perfil importa el HLE de `ThreadManForUser`, `IoFileMgrForUser`,
   `SysMemUserForUser`, `ModuleMgrForUser`, `LoadExecForUser`, `UtilsForUser`,
   `sceCtrl`, `sceDisplay` y `sceGe_user` antes de poder dibujar nada.
@@ -207,16 +233,17 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
    overlays. Los lowers VFPU y `break` ya están cubiertos por tests sintéticos.
 2. **Arranque**: verificar `--run`/`--trace` con el hook de contexto y el HLE de
    arranque; localizar la primera función/overlay que falte.
-3. **HLE de arranque**: completar ThreadMan, IoFileMgr, SysMem, ModuleMgr,
-   LoadExec, Utils, sceCtrl y sceDisplay; después stubs de GE para el primer frame.
+3. **HLE de arranque**: ModuleMgr, sceUtility (guardado) y sceMpeg ya tienen
+   implementación; quedan las listas de guardado, la verificación de ThreadMan/
+   IoFileMgr/SysMem y los stubs de GE para el primer frame.
 4. **Overlays**: extraidos y analizados (36 `MWo3` + dummy). Siguiente paso:
    generar AOT por modulo desde `analysis/ovl/elf/*.elf`, anadir el dispatcher
    `(overlay_id, pc)` y el cargador que copie texto/datos a sus ventanas.
 5. **GE**: display lists a Vulkan/GLES; texturas, blending y formatos de vértice.
 6. **Audio/vídeo/input**: HLE de audio base en `profiles/pes6/host/hle_audio.cpp`
    (sceAudio + sceSasCore reales, ATRAC3+ en silencio, sink opcional y volcado
-   PCM; ver [AUDIO.md](AUDIO.md)). Falta el decoder ATRAC3+, la reverb de SAS y
-   el sink SDL3/AAudio. Despues: sceMpeg, mandos/touch.
+   PCM; ver [AUDIO.md](AUDIO.md)). sceMpeg ya tiene ciclo de vida y frames
+   negros; falta el decoder H.264, ATRAC3+ y los mandos/touch.
 7. **Host Android**: SDL3, APK de debug y lectura de la ISO del usuario.
 
 ## Reproducir

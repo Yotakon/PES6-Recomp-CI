@@ -61,6 +61,13 @@ tools/tablas_salto.py assets/pes6_eboot.elf \
     --out profiles/pes6/analysis/pes6_prologos_hueco.csv \
     --verified profiles/pes6/analysis/pes6_prologos_verificados.csv
 
+# Nombres de NID desde los stubs de pspsdk (para el HLE)
+tools/nids_pspsdk.py ~/kbuild/pspdev/psp/sdk/lib/libpspmpeg.a \
+    ~/kbuild/pspdev/psp/sdk/lib/libpsputility.a \
+    ~/kbuild/pspdev/psp/sdk/lib/libpspuser.a \
+    --filter profiles/pes6/analysis/pes6_imports.csv \
+    --out profiles/pes6/analysis/pes6_nids_resueltos.csv
+
 # Cargador
 cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release && cmake --build build/host -j2
 build/host/loader_test assets/pes6_eboot.elf

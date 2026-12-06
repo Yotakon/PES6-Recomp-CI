@@ -15,7 +15,9 @@ juego ni código ya recompilado de terceros.
 | `analysis/pes6_prologos_hueco.csv` | 1.109 prólogos fuera del corpus (con evidencia) |
 | `analysis/pes6_prologos_verificados.csv` | 233 de esos 1.109 con referencia estática |
 | `analysis/pes6_imports.csv` | 229 NID con nombre y dirección de stub |
+| `analysis/pes6_nids_resueltos.csv` | 120 NID con nombre extraídos de pspsdk |
 | `host/main.cpp` | Bootstrap: carga el ELF, registra el AOT y puede ejecutar |
+| `host/hle_extra.cpp` | ModuleMgr, sceUtility (guardado) y sceMpeg |
 | `scripts/generar_aot.sh` | Generación por lotes (convierte `instructions` a `size` y limpia el registro) |
 | `generated/` | Corpus AOT (derivado del juego, **ignorado por git**) |
 | `overlays/` | Subsistema de overlays `MWo3`: análisis, AOT por módulo y registro |
@@ -47,6 +49,13 @@ python3 tools/tablas_salto.py assets/pes6_EBOOT.ELF \
 python3 tools/tablas_salto.py assets/pes6_EBOOT.ELF \
         --known profiles/pes6/analysis/pes6_functions_merge.csv \
         --tablas-csv profiles/pes6/analysis/pes6_tablas_destinos.csv
+
+# 2e. nombres de NID desde los stubs de pspsdk
+python3 tools/nids_pspsdk.py ~/kbuild/pspdev/psp/sdk/lib/libpspmpeg.a \
+        ~/kbuild/pspdev/psp/sdk/lib/libpsputility.a \
+        ~/kbuild/pspdev/psp/sdk/lib/libpspuser.a \
+        --filter profiles/pes6/analysis/pes6_imports.csv \
+        --out profiles/pes6/analysis/pes6_nids_resueltos.csv
 
 # 3. AOT por lotes de 300 (convierte el CSV y quita el registro duplicado)
 #    corpus base:
