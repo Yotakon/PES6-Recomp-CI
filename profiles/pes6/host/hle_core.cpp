@@ -66,6 +66,7 @@ void registrar_overlay_desde_lectura(Runtime &rt, const std::uint8_t *dst,
     const std::size_t n = std::strlen(nombre);
     if (n < 4u || std::strcmp(nombre + n - 4u, ".ovl") != 0) return;
     nombre[n - 4u] = '\0';
+    pes6_note_overlay_module(nombre, load, text, data);
     const bool ok = registrar_overlay_aot(rt, nombre);
     std::fprintf(stderr, "[ovl] %s %s load=0x%08X text=0x%X data=0x%X\n",
                  ok ? "AOT" : "sin AOT", nombre, load, text, data);
@@ -163,6 +164,12 @@ int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
 
 std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
                           std::uint32_t len) {
+    // Dispositivo (umd0:): no hay datos, pero devolver 0 deja al juego en un
+    // bucle "leer hasta completar". Se entrega la longitud pedida a cero.
+    if (g_devices.count(fd) != 0) {
+        if (auto *dst = rt.memory().raw_pointer(dst_addr, len)) std::memset(dst, 0, len);
+        return static_cast<std::int64_t>(len);
+    }
     const auto it = g_files.find(fd);
     if (it == g_files.end()) return -1;
     auto *dst = rt.memory().raw_pointer(dst_addr, len);
