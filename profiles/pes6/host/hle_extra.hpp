@@ -1,12 +1,20 @@
 // HLE de los modulos que faltaban en PES 6 PSP: ModuleMgr, sceUtility y sceMpeg.
 #pragma once
 
+#include <cstdint>
+
 namespace psprecomp {
 
 class Runtime;
 
-// Registra ModuleMgrForUser, sceUtility (guardado, dialogos y OSK) y sceMpeg.
-// Se llama despues de los HLE de nucleo; las entradas sustituyen a los stubs.
+// Registra un overlay cargado por el loader del juego para que
+// sceKernelGetModuleIdByAddress devuelva su UID. Se llama desde el HLE de
+// sceIoRead al detectar la cabecera MWo3.
+void pes6_note_overlay_module(const char *name, std::uint32_t load_address,
+                              std::uint32_t text_size, std::uint32_t data_size);
+
+// Registra ModuleMgrForUser, sceUtility (guardado, dialogos y OSK), sceMpeg y
+// los stubs definitivos de red. Se llama despues de los HLE de nucleo.
 void pes6_install_extra_hle(Runtime &rt);
 
 }  // namespace psprecomp

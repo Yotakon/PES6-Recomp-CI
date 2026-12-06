@@ -13,6 +13,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -136,6 +137,95 @@ void savedata_write(Runtime &rt, const std::filesystem::path &file,
     std::fprintf(stderr, "[hle] savedata: escrito %s (%u B)\n", file.c_str(), size);
 }
 
+void append16(std::vector<std::uint8_t> &out, std::uint16_t value) {
+    out.push_back(static_cast<std::uint8_t>(value));
+    out.push_back(static_cast<std::uint8_t>(value >> 8u));
+}
+
+void append32(std::vector<std::uint8_t> &out, std::uint32_t value) {
+    for (int i = 0; i < 4; ++i) out.push_back(static_cast<std::uint8_t>(value >> (8 * i)));
+}
+
+void savedata_write_sfo(Runtime &rt, const std::filesystem::path &dir,
+                        std::uint32_t params) {
+    // PspUtilitySavedataSFOParam esta en params + 128.
+    const std::string title = cstr(rt, params + 128u, 128u);
+    const std::string savedata_title = cstr(rt, params + 256u, 128u);
+    const std::string detail = cstr(rt, params + 384u, 1024u);
+    const std::uint32_t parental = rd32(rt, params + 1408u) & 0xFFu;
+
+    struct Entry { const char *key; std::string value; };
+    const Entry entries[] = {
+        {"TITLE", title.empty() ? "PES 6" : title},
+        {"SAVEDATA_TITLE", savedata_title.empty() ? "PES 6" : savedata_title},
+        {"SAVEDATA_DETAIL", detail},
+        {"CATEGORY", "MS"},
+    };
+
+    std::vector<std::uint8_t> key_table;
+    std::vector<std::uint8_t> data_table;
+    struct Offset { std::uint16_t key; std::uint32_t len; std::uint32_t off; };
+    std::vector<Offset> offsets;
+    for (const auto &entry : entries) {
+        const std::uint16_t key_off = static_cast<std::uint16_t>(key_table.size());
+        for (const char *p = entry.key; *p; ++p) key_table.push_back(static_cast<std::uint8_t>(*p));
+        key_table.push_back(0);
+        const std::uint32_t data_off = static_cast<std::uint32_t>(data_table.size());
+        for (char c : entry.value) data_table.push_back(static_cast<std::uint8_t>(c));
+        data_table.push_back(0);
+        while (data_table.size() % 4u != 0u) data_table.push_back(0);
+        offsets.push_back({key_off, static_cast<std::uint32_t>(entry.value.size() + 1u), data_off});
+    }
+    while (key_table.size() % 4u != 0u) key_table.push_back(0);
+
+    const std::uint32_t count = static_cast<std::uint32_t>(offsets.size());
+    const std::uint32_t key_off = 20u + 16u * count;
+    const std::uint32_t data_off = key_off + static_cast<std::uint32_t>(key_table.size());
+
+    std::vector<std::uint8_t> out = {0, 'P', 'S', 'F'};
+    append32(out, 0x00000101u);
+    append32(out, key_off);
+    append32(out, data_off);
+    append32(out, count);
+    for (const auto &entry : offsets) {
+        append16(out, entry.key);
+        append16(out, 0x0204u);  // UTF-8
+        append32(out, entry.len);
+        append32(out, entry.len);
+        append32(out, entry.off);
+    }
+    out.insert(out.end(), key_table.begin(), key_table.end());
+    out.insert(out.end(), data_table.begin(), data_table.end());
+    // PARENTAL_LEVEL (formato entero) se omite: el juego no lo necesita para
+    // cargar; se guarda en el SFO solo si se quiere validar en el VSH.
+
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::ofstream f(dir / "PARAM.SFO", std::ios::binary | std::ios::trunc);
+    if (f) {
+        f.write(reinterpret_cast<const char *>(out.data()),
+                static_cast<std::streamsize>(out.size()));
+        std::fprintf(stderr, "[hle] savedata: PARAM.SFO (%zu B, parental=%u)\n",
+                     out.size(), parental);
+    }
+}
+
+void savedata_write_file_data(Runtime &rt, const std::filesystem::path &dir,
+                              const char *name, std::uint32_t params,
+                              std::uint32_t field_offset) {
+    const std::uint32_t buf = rd32(rt, params + field_offset);
+    const std::uint32_t size = rd32(rt, params + field_offset + 8u);
+    if (size == 0u || buf == 0u) return;
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::ofstream out(dir / name, std::ios::binary | std::ios::trunc);
+    if (!out) return;
+    if (const auto *src = rt.memory().raw_pointer(buf, size)) {
+        out.write(reinterpret_cast<const char *>(src), size);
+        std::fprintf(stderr, "[hle] savedata: %s (%u B)\n", name, size);
+    }
+}
+
 void savedata_read(Runtime &rt, const std::filesystem::path &file,
                    std::uint32_t buffer, std::uint32_t buffer_size,
                    std::uint32_t size_out, std::uint32_t *result) {
@@ -191,6 +281,11 @@ void savedata_init_start(Runtime &rt, AllegrexContext &ctx) {
 
     if (save_mode) {
         savedata_write(rt, file, data_buf, data_size ? data_size : data_buf_size);
+        savedata_write_sfo(rt, dir, params);
+        savedata_write_file_data(rt, dir, "ICON0.PNG", params, 1412u);
+        savedata_write_file_data(rt, dir, "ICON1.PMF", params, 1428u);
+        savedata_write_file_data(rt, dir, "PIC1.PNG", params, 1444u);
+        savedata_write_file_data(rt, dir, "SND0.AT3", params, 1460u);
     } else if (load_mode) {
         savedata_read(rt, file, data_buf, data_buf_size, params + 124u, &result);
     } else if (delete_mode) {
@@ -219,6 +314,41 @@ void savedata_init_start(Runtime &rt, AllegrexContext &ctx) {
                     }
                 }
                 wr32(rt, id_list + 4u, count);
+            }
+        }
+        if (mode == 12u) {
+            const std::uint32_t file_list = rd32(rt, params + 1528u);
+            if (file_list != 0u && rt.memory().contains(file_list, 36u)) {
+                const std::uint32_t max_normal = rd32(rt, file_list + 4u);
+                const std::uint32_t entries = rd32(rt, file_list + 28u);
+                std::vector<std::pair<std::string, std::uint64_t>> files;
+                std::error_code ec;
+                if (std::filesystem::is_directory(dir, ec)) {
+                    for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
+                        if (entry.is_regular_file()) {
+                            files.emplace_back(entry.path().filename().string(),
+                                               static_cast<std::uint64_t>(
+                                                   std::filesystem::file_size(entry.path(), ec)));
+                        }
+                    }
+                }
+                std::sort(files.begin(), files.end());
+                const std::uint32_t count = std::min<std::uint32_t>(
+                    max_normal, static_cast<std::uint32_t>(files.size()));
+                for (std::uint32_t i = 0u; i < count; ++i) {
+                    const std::uint32_t entry = entries + i * 80u;
+                    if (!rt.memory().contains(entry, 80u)) break;
+                    rt.memory().zero(entry, 80u);
+                    rt.memory().store32(entry + 0u, 0x11u);  // regular file
+                    const std::uint64_t size = files[i].second;
+                    rt.memory().store32(entry + 8u, static_cast<std::uint32_t>(size));
+                    rt.memory().store32(entry + 12u, static_cast<std::uint32_t>(size >> 32u));
+                    for (std::uint32_t j = 0u; j < 15u && j < files[i].first.size(); ++j) {
+                        rt.memory().store8(entry + 64u + j,
+                                           static_cast<std::uint8_t>(files[i].first[j]));
+                    }
+                }
+                wr32(rt, file_list + 16u, count);
             }
         }
         std::fprintf(stderr, "[hle] savedata list mode=%u game='%s': %zu\n",
@@ -294,6 +424,15 @@ void osk_init(Runtime &rt, AllegrexContext &ctx) {
 
 // ---- ModuleMgrForUser -----------------------------------------------------
 
+struct OverlayModule {
+    std::string name;
+    std::uint32_t base = 0;
+    std::uint32_t end = 0;
+};
+
+std::map<std::uint32_t, OverlayModule> g_overlay_modules;  // uid -> modulo
+std::uint32_t g_next_module_uid = 0x2000u;
+
 void install_module_mgr(Runtime &rt) {
     // sceKernelGetModuleId()
     rt.register_hle("ModuleMgrForUser", 0xF0A26395u,
@@ -303,7 +442,13 @@ void install_module_mgr(Runtime &rt) {
     rt.register_hle("ModuleMgrForUser", 0xD8B73127u,
                     [](Runtime &, AllegrexContext &c) {
                         const std::uint32_t addr = c.gpr[4];
-                        c.gpr[2] = (addr >= 0x08800000u && addr < 0x0A000000u)
+                        for (const auto &[uid, module] : g_overlay_modules) {
+                            if (addr >= module.base && addr < module.end) {
+                                c.gpr[2] = uid;
+                                return;
+                            }
+                        }
+                        c.gpr[2] = (addr >= 0x08804000u && addr < 0x09C0C000u)
                                        ? kMainModuleId
                                        : kErrIllegalAddr;
                     });
@@ -311,13 +456,18 @@ void install_module_mgr(Runtime &rt) {
     // sceKernelStopModule(uid, arglen, argp, modres, option)
     rt.register_hle("ModuleMgrForUser", 0xD1FF982Au,
                     [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t uid = c.gpr[4];
+                        if (uid != kMainModuleId) g_overlay_modules.erase(uid);
                         wr32(rt, c.gpr[7], kOk);
                         c.gpr[2] = kOk;
                     });
 
     // sceKernelUnloadModule(uid)
     rt.register_hle("ModuleMgrForUser", 0x2E0911AAu,
-                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+                    [](Runtime &, AllegrexContext &c) {
+                        if (c.gpr[4] != kMainModuleId) g_overlay_modules.erase(c.gpr[4]);
+                        c.gpr[2] = kOk;
+                    });
 
     // sceKernelStopUnloadSelfModuleWithStatus(exit, arglen, argp, modres, opt)
     rt.register_hle("ModuleMgrForUser", 0x8F2DF740u,
@@ -325,6 +475,7 @@ void install_module_mgr(Runtime &rt) {
                         wr32(rt, c.gpr[7], kOk);
                         std::fprintf(stderr, "[hle] StopUnloadSelfModule exit=%u\n",
                                      c.gpr[4]);
+                        rt.stop("StopUnloadSelfModuleWithStatus");
                         c.gpr[2] = kOk;
                     });
 }
@@ -629,12 +780,124 @@ void install_mpeg(Runtime &rt) {
                     });
 }
 
+// ---- red: stubs definitivos ---------------------------------------------
+//
+// PES 6 PSP solo usa la red para el modo Wireless. El port no la implementa:
+// todas las entradas devuelven un error negativo para que el juego desactive
+// los menus online, salvo los getters que deben rellenar datos validos.
+
+constexpr std::uint32_t kNetNotSupported = 0x80410B01u;
+
+void install_network_stubs(Runtime &rt) {
+    const auto fail = [](Runtime &, AllegrexContext &c) {
+        c.gpr[2] = kNetNotSupported;
+    };
+    const auto ok = [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; };
+
+    // Getters que el juego puede consultar aunque la red este desactivada.
+    rt.register_hle("sceNet", 0x0BF0A3AEu,  // sceNetGetLocalEtherAddr
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t dst = c.gpr[4];
+                        if (dst != 0u && rt.memory().contains(dst, 6u)) {
+                            const std::uint8_t mac[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
+                            for (std::uint32_t i = 0u; i < 6u; ++i) {
+                                rt.memory().store8(dst + i, mac[i]);
+                            }
+                        }
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceNet", 0x89360950u,  // sceNetEtherNtostr
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t src = c.gpr[4];
+                        const std::uint32_t dst = c.gpr[5];
+                        if (src != 0u && dst != 0u && rt.memory().contains(src, 6u)) {
+                            char text[18];
+                            std::snprintf(text, sizeof text, "%02X:%02X:%02X:%02X:%02X:%02X",
+                                          rt.memory().load8(src + 0u),
+                                          rt.memory().load8(src + 1u),
+                                          rt.memory().load8(src + 2u),
+                                          rt.memory().load8(src + 3u),
+                                          rt.memory().load8(src + 4u),
+                                          rt.memory().load8(src + 5u));
+                            for (std::uint32_t i = 0u; i < sizeof text; ++i) {
+                                rt.memory().store8(dst + i,
+                                                   static_cast<std::uint8_t>(text[i]));
+                            }
+                        }
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceNetAdhocctl", 0x75ECD386u,  // GetState
+                    [](Runtime &rt, AllegrexContext &c) {
+                        wr32(rt, c.gpr[4], 0u);
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("sceWlanDrv", 0xD7763699u,  // GetSwitchState
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = 0u; });
+
+    struct NetEntry { const char *library; std::uint32_t nid; bool ok; };
+    static const NetEntry kEntries[] = {
+        // sceNet
+        {"sceNet", 0x39AF39A6u, false},  // sceNetInit
+        {"sceNet", 0x281928A9u, true},   // sceNetTerm
+        // sceNetAdhoc
+        {"sceNetAdhoc", 0xE1D621D7u, false},  // Init
+        {"sceNetAdhoc", 0xA62C6F57u, true},   // Term
+        {"sceNetAdhoc", 0x6F92741Bu, false},  // PdpCreate
+        {"sceNetAdhoc", 0x7F27BB5Eu, true},   // PdpDelete
+        {"sceNetAdhoc", 0xABED3790u, false},  // PdpSend
+        {"sceNetAdhoc", 0xDFE53E03u, false},  // PdpRecv
+        // sceNetAdhocctl
+        {"sceNetAdhocctl", 0xE26F226Eu, false},  // Init
+        {"sceNetAdhocctl", 0x9D689E13u, true},   // Term
+        {"sceNetAdhocctl", 0x0AD043EDu, false},  // Connect
+        {"sceNetAdhocctl", 0x34401D65u, true},   // Disconnect
+        {"sceNetAdhocctl", 0x20B317A0u, false},  // AddHandler
+        {"sceNetAdhocctl", 0x6402490Bu, true},   // DelHandler
+        // sceNetAdhocMatching
+        {"sceNetAdhocMatching", 0x2A2A1E07u, false},  // Init
+        {"sceNetAdhocMatching", 0x7945ECDAu, true},   // Term
+        {"sceNetAdhocMatching", 0xCA5EDA6Fu, false},  // Create
+        {"sceNetAdhocMatching", 0xF16EAF4Fu, true},   // Delete
+        {"sceNetAdhocMatching", 0x93EF3843u, false},  // Start
+        {"sceNetAdhocMatching", 0x32B156B3u, true},   // Stop
+        {"sceNetAdhocMatching", 0x5E3D4B79u, false},  // SelectTarget
+        {"sceNetAdhocMatching", 0xEA3C6108u, false},  // CancelTarget
+        {"sceNetAdhocMatching", 0xB58E61B7u, false},  // SetHelloOpt
+    };
+    for (const auto &entry : kEntries) {
+        rt.register_hle(entry.library, entry.nid, entry.ok ? ok : fail);
+    }
+}
+
 }  // namespace
+
+void pes6_note_overlay_module(const char *name, std::uint32_t load_address,
+                              std::uint32_t text_size, std::uint32_t data_size) {
+    if (name == nullptr || load_address < 0x08800000u || load_address >= 0x0A000000u) {
+        return;
+    }
+    // Varios overlays comparten ventana: solo hay uno cargado a la vez.
+    for (auto it = g_overlay_modules.begin(); it != g_overlay_modules.end();) {
+        if (it->second.base == load_address) {
+            it = g_overlay_modules.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    std::uint64_t end = static_cast<std::uint64_t>(load_address) + 0x40u +
+                        text_size + data_size;
+    if (end > 0x0A000000u || end <= load_address) end = 0x0A000000u;
+    const std::uint32_t uid = g_next_module_uid++;
+    g_overlay_modules[uid] = {name, load_address, static_cast<std::uint32_t>(end)};
+    std::fprintf(stderr, "[hle] modulo overlay '%s' uid=%u 0x%08X-0x%08X\n",
+                 name, uid, load_address, static_cast<std::uint32_t>(end));
+}
 
 void pes6_install_extra_hle(Runtime &rt) {
     install_module_mgr(rt);
     install_utility(rt);
     install_mpeg(rt);
+    install_network_stubs(rt);
 }
 
 }  // namespace psprecomp
