@@ -119,6 +119,12 @@ std::uint64_t g_trace_left = 0;
 void init_hook(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
                std::uint32_t pc, std::int32_t) {
     g_last_pc = pc;
+    if (pc == 0x08825790u && std::getenv("PES6_STATE_LOG")) {
+        std::fprintf(stderr,
+                     "[state] 0x%08X 60A0=%02X 60A1=%02X counter=%u\n",
+                     rt.memory().load32(0x089ECF88u), rt.memory().load8(0x089D60A0u),
+                     rt.memory().load8(0x089D60A1u), rt.memory().load32(0x089D6070u));
+    }
     pes6_hook_overlay_mount(rt, ctx, pc);
 #ifdef PES6_HAVE_VULKAN
     if (g_present_runtime != nullptr) {
@@ -399,6 +405,22 @@ int main(int argc, char **argv) {
             }
             ejecutados += trozo;
 
+            if (const char *fm = std::getenv("PES6_FORCE_MENU")) {
+                const std::uint64_t desde = std::strtoull(fm, nullptr, 0);
+                if (ejecutados >= desde) {
+                    runtime.memory().store8(0x089D60A1u, 1u);
+                }
+            }
+            if (std::getenv("PES6_STATE_LOG") && ejecutados % 1000000ull == 0ull) {
+                std::fprintf(stderr,
+                             "[state] desp=%llu hilo=%u pc=0x%08X estado=0x%08X "
+                             "60A0=%02X 60A1=%02X counter=%u\n",
+                             static_cast<unsigned long long>(ejecutados), t.uid, t.ctx.pc,
+                             runtime.memory().load32(0x089ECF88u),
+                             runtime.memory().load8(0x089D60A0u),
+                             runtime.memory().load8(0x089D60A1u),
+                             runtime.memory().load32(0x089D6070u));
+            }
             std::uint32_t buid = 0, bsema = 0;
             bool bdelay = false;
             std::uint64_t bwake = 0;
