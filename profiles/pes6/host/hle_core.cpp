@@ -84,6 +84,23 @@ std::deque<std::uint32_t> g_woken;
 
 int g_next_fd = 3;
 std::uint32_t g_buttons = 0;
+// Reloj de video: 60 Hz. Los hilos que esperan vblank se duermen hasta el
+// siguiente borde en vez de girar.
+std::uint64_t now_us();
+constexpr std::uint64_t kFrameUs = 1000000u / 60u;
+std::uint64_t g_frame_next_us = 0;
+std::uint32_t g_framebuf = 0;
+std::uint32_t g_display_mode = 0;
+
+std::uint64_t siguiente_vblank() {
+    const std::uint64_t now = now_us();
+    if (g_frame_next_us <= now) {
+        g_frame_next_us = now + kFrameUs;
+    } else {
+        g_frame_next_us += kFrameUs;
+    }
+    return g_frame_next_us;
+}
 struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
 std::map<std::uint32_t, ThreadInfo> g_threads;
 // Cola de hilos arrancados: el boot crea y arranca varios seguidos, asi que una
@@ -427,12 +444,32 @@ void pes6_install_core_hle(Runtime &rt) {
     });
 
     // ---- display -----------------------------------------------------------
-    rt.register_hle("sceDisplay", 0x289D82FEu, [](Runtime &, AllegrexContext &c) { ret0(c); });  // SetFrameBuf
-    rt.register_hle("sceDisplay", 0x0E20F177u, [](Runtime &, AllegrexContext &c) { ret0(c); });  // SetMode
-    for (std::uint32_t nid : {0x984C27E7u, 0x9C6EAAD7u, 0x773DD3A3u, 0xEEDA2E54u,
-                              0x46F186C3u, 0xDBA6C4C4u}) {
-        rt.register_hle("sceDisplay", nid, [](Runtime &, AllegrexContext &c) { ret0(c); });
+    rt.register_hle("sceDisplay", 0x289D82FEu, [](Runtime &, AllegrexContext &c) {
+        g_framebuf = c.gpr[4];
+        ret0(c);
+    });  // SetFrameBuf
+    rt.register_hle("sceDisplay", 0x0E20F177u, [](Runtime &, AllegrexContext &c) {
+        g_display_mode = c.gpr[4];
+        ret0(c);
+    });  // SetMode
+    for (std::uint32_t nid : {0x984C27E7u, 0x9C6EAAD7u}) {
+        rt.register_hle("sceDisplay", nid, [](Runtime &rt, AllegrexContext &c) {
+            g_block = {true, true, 0u, siguiente_vblank(),
+                       static_cast<std::uint32_t>(runtime_thread_uid())};
+            rt.request_yield();
+            ret0(c);
+        });
     }
+    rt.register_hle("sceDisplay", 0x773DD3A3u, [](Runtime &, AllegrexContext &c) { ret0(c, 0u); });
+    rt.register_hle("sceDisplay", 0xEEDA2E54u, [](Runtime &rt, AllegrexContext &c) {
+        if (c.gpr[4]) rt.memory().store32(c.gpr[4], 0u);
+        ret0(c);
+    });
+    rt.register_hle("sceDisplay", 0x46F186C3u, [](Runtime &, AllegrexContext &c) { ret0(c, 60u); });
+    rt.register_hle("sceDisplay", 0xDBA6C4C4u, [](Runtime &rt, AllegrexContext &c) {
+        if (c.gpr[4]) rt.memory().store32(c.gpr[4], g_framebuf);
+        ret0(c);
+    });
 
     // ---- ficheros ----------------------------------------------------------
     rt.register_hle("IoFileMgrForUser", 0x109F50BCu, [](Runtime &rt, AllegrexContext &c) {
