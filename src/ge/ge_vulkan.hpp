@@ -20,7 +20,10 @@ namespace pes6::ge {
 
 class VulkanOffscreen {
 public:
-    VulkanOffscreen(std::uint32_t width, std::uint32_t height);
+    // `present=true` crea una swapchain headless (VK_EXT_headless_surface) para
+    // presentar de verdad sin ventana; si no esta disponible se queda offscreen.
+    VulkanOffscreen(std::uint32_t width, std::uint32_t height,
+                    bool present = false);
     ~VulkanOffscreen();
     VulkanOffscreen(const VulkanOffscreen &) = delete;
     VulkanOffscreen &operator=(const VulkanOffscreen &) = delete;
@@ -50,6 +53,10 @@ public:
 
     // Lee el framebuffer actual a `out` (width*height*4 bytes, RGBA8).
     bool read_pixels(std::vector<std::uint8_t> &out);
+
+    // Copia el framebuffer al swapchain headless y lo presenta.
+    [[nodiscard]] bool has_swapchain() const;
+    bool present();
 
 private:
     struct Impl;

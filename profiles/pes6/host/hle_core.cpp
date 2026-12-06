@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "psprecomp/runtime.hpp"
+
+#include "ge/ge_present.hpp"
 #include "overlay_aot.hpp"
 
 namespace psprecomp {
@@ -444,8 +446,10 @@ void pes6_install_core_hle(Runtime &rt) {
     });
 
     // ---- display -----------------------------------------------------------
+    // sceDisplaySetFrameBuf(topaddr, bufferwidth, pixelformat, sync)
     rt.register_hle("sceDisplay", 0x289D82FEu, [](Runtime &, AllegrexContext &c) {
         g_framebuf = c.gpr[4];
+        pes6::ge::pes6_ge_set_framebuffer(c.gpr[4], c.gpr[5], c.gpr[6]);
         ret0(c);
     });  // SetFrameBuf
     rt.register_hle("sceDisplay", 0x0E20F177u, [](Runtime &, AllegrexContext &c) {

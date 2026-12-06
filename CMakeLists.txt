@@ -81,6 +81,21 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
         "${GE_VULKAN_INCLUDE}")
     target_link_libraries(ge_vk_rects PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
     add_test(NAME ge_vk_rects COMMAND ge_vk_rects)
+
+    add_executable(ge_vk_present tools/ge_vk_present.cpp src/ge/ge_vulkan.cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
+    target_include_directories(ge_vk_present PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}"
+        "${GE_VULKAN_INCLUDE}")
+    target_link_libraries(ge_vk_present PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
+    add_test(NAME ge_vk_present COMMAND ge_vk_present --frames 2)
+
+    add_executable(ge_present_test tools/ge_present_test.cpp src/ge/ge_present.cpp
+        src/ge/ge_vulkan.cpp src/ge/ge_formats.cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
+    target_include_directories(ge_present_test PRIVATE src
+        "${CMAKE_CURRENT_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")
+    target_link_libraries(ge_present_test PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
+    add_test(NAME ge_present_test COMMAND ge_present_test)
 endif()
 
 # GE fase G1: formatos de pixel y CLUT

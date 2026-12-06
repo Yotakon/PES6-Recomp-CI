@@ -1,3 +1,24 @@
+
+# GE: HLE, decodificador y presentacion (Vulkan si esta disponible)
+set(PES6_GE_SOURCES
+    "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
+    "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
+    "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp"
+    "${CMAKE_SOURCE_DIR}/src/ge/ge_formats.cpp")
+set(PES6_GE_INCLUDES "${CMAKE_SOURCE_DIR}/src")
+set(PES6_GE_LIBS "")
+if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
+    list(APPEND PES6_GE_SOURCES
+        "${CMAKE_SOURCE_DIR}/src/ge/ge_vulkan.cpp"
+        "${CMAKE_SOURCE_DIR}/src/ge/ge_present.cpp"
+        "${CMAKE_BINARY_DIR}/ge_shaders.hpp")
+    list(APPEND PES6_GE_INCLUDES "${CMAKE_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")
+    list(APPEND PES6_GE_LIBS "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
+    set(PES6_GE_DEFS PES6_HAVE_VULKAN=1)
+else()
+    set(PES6_GE_DEFS "")
+endif()
+
 set(PES6_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(PES6_GENERATED_DIR "${PES6_PROFILE_DIR}/generated")
 

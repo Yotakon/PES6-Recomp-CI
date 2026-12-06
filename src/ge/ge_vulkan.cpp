@@ -64,9 +64,20 @@ struct VulkanOffscreen::Impl {
     VkBuffer readback = VK_NULL_HANDLE;
     VkDeviceMemory readback_memory = VK_NULL_HANDLE;
     void *readback_ptr = nullptr;
+
+    // Presentacion headless.
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+    VkExtent2D swap_extent{};
+    std::vector<VkImage> swap_images;
+    VkSemaphore acquire_sem = VK_NULL_HANDLE;
+    VkSemaphore render_sem = VK_NULL_HANDLE;
+    VkFence present_fence = VK_NULL_HANDLE;
+    bool has_swap = false;
 };
 
-VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height)
+VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
+                                 bool present)
     : impl_(new Impl), width_(width), height_(height) {
     Impl &v = *impl_;
     auto fail = [this](const char *what) {
@@ -77,8 +88,28 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height)
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "PES6-Recomp GE";
     app.apiVersion = VK_API_VERSION_1_1;
+    const char *present_extensions[] = {VK_KHR_SURFACE_EXTENSION_NAME,
+                                        "VK_EXT_headless_surface"};
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;
+    if (present) {
+        std::uint32_t ext_count = 0;
+        vkEnumerateInstanceExtensionProperties(nullptr, &ext_count, nullptr);
+        std::vector<VkExtensionProperties> exts(ext_count);
+        vkEnumerateInstanceExtensionProperties(nullptr, &ext_count, exts.data());
+        std::size_t found = 0;
+        for (const auto &ext : exts) {
+            for (const char *wanted : present_extensions) {
+                if (std::strcmp(ext.extensionName, wanted) == 0) ++found;
+            }
+        }
+        if (found == 2u) {
+            ici.enabledExtensionCount = 2;
+            ici.ppEnabledExtensionNames = present_extensions;
+        } else {
+            present = false;  // sin swapchain headless: queda offscreen
+        }
+    }
     if (vkCreateInstance(&ici, nullptr, &v.instance) != VK_SUCCESS) {
         fail("vkCreateInstance");
         return;
@@ -116,9 +147,14 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height)
     qci.queueFamilyIndex = v.queue_family;
     qci.queueCount = 1;
     qci.pQueuePriorities = &priority;
+    const char *device_extensions[] = {"VK_KHR_swapchain"};
     VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &qci;
+    if (present) {
+        dci.enabledExtensionCount = 1;
+        dci.ppEnabledExtensionNames = device_extensions;
+    }
     if (vkCreateDevice(v.gpu, &dci, nullptr, &v.device) != VK_SUCCESS) {
         fail("vkCreateDevice");
         return;
@@ -389,6 +425,63 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height)
         return;
     }
 
+    // Swapchain headless (presentacion real sin ventana).
+    if (present) {
+        auto create_surface = reinterpret_cast<PFN_vkCreateHeadlessSurfaceEXT>(
+            vkGetInstanceProcAddr(v.instance, "vkCreateHeadlessSurfaceEXT"));
+        if (create_surface == nullptr) {
+            fail("vkCreateHeadlessSurfaceEXT no disponible");
+            return;
+        }
+        VkHeadlessSurfaceCreateInfoEXT surface_info{
+            VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
+        if (create_surface(v.instance, &surface_info, nullptr, &v.surface) != VK_SUCCESS) {
+            fail("vkCreateHeadlessSurfaceEXT");
+            return;
+        }
+        VkSurfaceCapabilitiesKHR caps{};
+        vkGetPhysicalDeviceSurfaceCapabilitiesKHR(v.gpu, v.surface, &caps);
+        std::uint32_t format_count = 0;
+        vkGetPhysicalDeviceSurfaceFormatsKHR(v.gpu, v.surface, &format_count, nullptr);
+        std::vector<VkSurfaceFormatKHR> formats(format_count);
+        vkGetPhysicalDeviceSurfaceFormatsKHR(v.gpu, v.surface, &format_count, formats.data());
+        VkSurfaceFormatKHR chosen = formats.empty()
+            ? VkSurfaceFormatKHR{VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}
+            : formats.front();
+        v.swap_extent = caps.currentExtent.width == UINT32_MAX
+            ? VkExtent2D{width_, height_} : caps.currentExtent;
+        VkSwapchainCreateInfoKHR sci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
+        sci.surface = v.surface;
+        sci.minImageCount = caps.minImageCount + 1;
+        if (caps.maxImageCount > 0 && sci.minImageCount > caps.maxImageCount)
+            sci.minImageCount = caps.maxImageCount;
+        sci.imageFormat = chosen.format;
+        sci.imageColorSpace = chosen.colorSpace;
+        sci.imageExtent = v.swap_extent;
+        sci.imageArrayLayers = 1;
+        sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        sci.preTransform = caps.currentTransform;
+        sci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+        sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+        sci.clipped = VK_TRUE;
+        if (vkCreateSwapchainKHR(v.device, &sci, nullptr, &v.swapchain) != VK_SUCCESS) {
+            fail("vkCreateSwapchainKHR");
+            return;
+        }
+        std::uint32_t image_count = 0;
+        vkGetSwapchainImagesKHR(v.device, v.swapchain, &image_count, nullptr);
+        v.swap_images.resize(image_count);
+        vkGetSwapchainImagesKHR(v.device, v.swapchain, &image_count, v.swap_images.data());
+        VkSemaphoreCreateInfo sem{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+        vkCreateSemaphore(v.device, &sem, nullptr, &v.acquire_sem);
+        vkCreateSemaphore(v.device, &sem, nullptr, &v.render_sem);
+        VkFenceCreateInfo fence{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+        fence.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+        vkCreateFence(v.device, &fence, nullptr, &v.present_fence);
+        v.has_swap = true;
+    }
+
     ok_ = true;
 }
 
@@ -396,6 +489,10 @@ VulkanOffscreen::~VulkanOffscreen() {
     Impl &v = *impl_;
     if (v.device != VK_NULL_HANDLE) vkDeviceWaitIdle(v.device);
     if (v.device != VK_NULL_HANDLE) {
+        if (v.present_fence) vkDestroyFence(v.device, v.present_fence, nullptr);
+        if (v.render_sem) vkDestroySemaphore(v.device, v.render_sem, nullptr);
+        if (v.acquire_sem) vkDestroySemaphore(v.device, v.acquire_sem, nullptr);
+        if (v.swapchain) vkDestroySwapchainKHR(v.device, v.swapchain, nullptr);
         if (v.readback_ptr) vkUnmapMemory(v.device, v.readback_memory);
         if (v.readback) vkDestroyBuffer(v.device, v.readback, nullptr);
         if (v.readback_memory) vkFreeMemory(v.device, v.readback_memory, nullptr);
@@ -420,6 +517,7 @@ VulkanOffscreen::~VulkanOffscreen() {
         if (v.pool) vkDestroyCommandPool(v.device, v.pool, nullptr);
         vkDestroyDevice(v.device, nullptr);
     }
+    if (v.surface && v.instance) vkDestroySurfaceKHR(v.instance, v.surface, nullptr);
     if (v.instance) vkDestroyInstance(v.instance, nullptr);
 }
 
@@ -670,6 +768,73 @@ bool VulkanOffscreen::draw_rects(const std::vector<Rect> &rects,
     vkDestroyBuffer(v.device, buffer, nullptr);
     vkFreeMemory(v.device, memory, nullptr);
     return ok;
+}
+
+bool VulkanOffscreen::has_swapchain() const { return impl_->has_swap; }
+
+bool VulkanOffscreen::present() {
+    Impl &v = *impl_;
+    if (!v.has_swap || v.swapchain == VK_NULL_HANDLE) return false;
+    std::uint32_t index = 0;
+    if (vkAcquireNextImageKHR(v.device, v.swapchain, UINT64_MAX, v.acquire_sem,
+                              VK_NULL_HANDLE, &index) != VK_SUCCESS) {
+        return false;
+    }
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    if (vkBeginCommandBuffer(v.cmd, &bi) != VK_SUCCESS) return false;
+    VkImageMemoryBarrier to_dst{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    to_dst.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    to_dst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    to_dst.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    to_dst.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    to_dst.image = v.swap_images[index];
+    to_dst.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    to_dst.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
+                         1, &to_dst);
+    VkImageBlit blit{};
+    blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    blit.srcOffsets[0] = {0, 0, 0};
+    blit.srcOffsets[1] = {static_cast<std::int32_t>(width_),
+                          static_cast<std::int32_t>(height_), 1};
+    blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    blit.dstOffsets[0] = {0, 0, 0};
+    blit.dstOffsets[1] = {static_cast<std::int32_t>(v.swap_extent.width),
+                          static_cast<std::int32_t>(v.swap_extent.height), 1};
+    vkCmdBlitImage(v.cmd, v.color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   v.swap_images[index], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                   &blit, VK_FILTER_NEAREST);
+    VkImageMemoryBarrier to_present = to_dst;
+    to_present.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    to_present.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    to_present.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    to_present.dstAccessMask = 0;
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0,
+                         nullptr, 1, &to_present);
+    vkEndCommandBuffer(v.cmd);
+
+    vkResetFences(v.device, 1, &v.present_fence);
+    const VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.waitSemaphoreCount = 1;
+    submit.pWaitSemaphores = &v.acquire_sem;
+    submit.pWaitDstStageMask = &wait_stage;
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &v.cmd;
+    submit.signalSemaphoreCount = 1;
+    submit.pSignalSemaphores = &v.render_sem;
+    if (vkQueueSubmit(v.queue, 1, &submit, v.present_fence) != VK_SUCCESS) return false;
+    VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+    pi.waitSemaphoreCount = 1;
+    pi.pWaitSemaphores = &v.render_sem;
+    pi.swapchainCount = 1;
+    pi.pSwapchains = &v.swapchain;
+    pi.pImageIndices = &index;
+    const VkResult presented = vkQueuePresentKHR(v.queue, &pi);
+    vkWaitForFences(v.device, 1, &v.present_fence, VK_TRUE, UINT64_MAX);
+    return presented == VK_SUCCESS || presented == VK_SUBOPTIMAL_KHR;
 }
 
 bool VulkanOffscreen::read_pixels(std::vector<std::uint8_t> &out) {

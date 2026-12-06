@@ -18,6 +18,11 @@
 #include "psprecomp/allegrex_context.hpp"
 #include "psprecomp/elf32.hpp"
 #include "psprecomp/runtime.hpp"
+#include "audio_device.hpp"
+
+#ifdef PES6_HAVE_VULKAN
+#include "ge/ge_present.hpp"
+#endif
 
 namespace psprecomp {
 void register_generated_functions(Runtime &runtime);
@@ -54,6 +59,29 @@ struct RunInit {
     std::uint32_t a0 = 0;
     std::uint32_t a1 = 0;
 };
+
+#ifdef PES6_HAVE_VULKAN
+pes6::ge::Presenter g_presenter;
+psprecomp::Runtime *g_present_runtime = nullptr;
+std::uint64_t g_present_next = 0;
+
+// Presenta el framebuffer del guest cada cierto numero de despachos. Solo hace
+// algo si el juego llamo a sceDisplaySetFrameBuf (stride != 0).
+void present_hook(std::uint64_t dispatch, std::uint32_t) {
+    if (g_present_runtime == nullptr || dispatch < g_present_next) return;
+    g_present_next = dispatch + 250000u;
+    std::uint32_t address = 0, stride = 0, format = 0;
+    pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+    if (stride == 0) return;
+    g_presenter.set_framebuffer(address, stride, format);
+    const auto &vram = g_present_runtime->memory().vram_bytes();
+    if (g_presenter.present(vram.data(), vram.size())) {
+        if (const char *out = std::getenv("PES6_FRAME_OUT")) {
+            g_presenter.save_ppm(out);
+        }
+    }
+}
+#endif
 
 RunInit g_init;
 std::uint32_t g_gp = 0;
@@ -141,6 +169,19 @@ int main(int argc, char **argv) {
 
         g_gp = module ? module->gp : 0u;
 
+#ifdef PES6_HAVE_VULKAN
+        if (std::getenv("PES6_PRESENT") != nullptr) {
+            if (g_presenter.init(512, 272)) {
+                g_present_runtime = &runtime;
+                psprecomp::set_runtime_heartbeat_hook(present_hook, 250000u);
+                std::fprintf(stderr, "[ge] present 512x272 swapchain=%s\n",
+                             g_presenter.has_swapchain() ? "si" : "no");
+            } else {
+                std::fprintf(stderr, "[ge] backend Vulkan no disponible\n");
+            }
+        }
+#endif
+
         // Prueba de humo de un bloque AOT suelto (p.ej. un destino de tabla):
         // se entra en `probar` con un stack sintetico cuyo $ra guardado es
         // 0xDEADBEE0; si el bloque se ejecuta, la parada es ese centinela.
@@ -164,6 +205,14 @@ int main(int argc, char **argv) {
             g_trace_left = std::strtoull(trace, nullptr, 0);
         }
         psprecomp::set_runtime_pre_dispatch_hook(init_hook);
+
+        // La salida de audio se abre solo cuando se va a ejecutar el juego
+        // (no en --probar ni en la consulta de informacion). Si falla, el HLE
+        // sigue con PES6_AUDIO_DUMP o en silencio.
+        struct AudioDeviceGuard {
+            AudioDeviceGuard() { psprecomp::pes6_audio_open_device(); }
+            ~AudioDeviceGuard() { psprecomp::pes6_audio_close_device(); }
+        } audio_device;
 
         if (const char *miss_path = std::getenv("PES6_MISSES")) {
             g_misses = std::fopen(miss_path, "w");

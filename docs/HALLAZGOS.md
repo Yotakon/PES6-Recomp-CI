@@ -565,3 +565,22 @@ que aparezcan cuando el juego dibuje con los overlays ya compilados.
 - `ge_decode` nombra ya esos opcodes, asi que `PES6_GE_TRACE` imprime
   `call`, `color0`, `addr_lo24`, etc.
 - `ctest`: 4/4 (lista, decodificador, formatos y rectangulos Vulkan).
+
+## GE: swapchain headless y present del framebuffer (2026-12-06)
+
+- `VulkanOffscreen(width, height, present=true)` crea una **swapchain headless**
+  con `VK_EXT_headless_surface` (lavapipe la soporta) y presenta con blit desde
+  la imagen offscreen. `has_swapchain()` y `present()` exponen el estado.
+- `src/ge/ge_present.*`: `Presenter` convierte la VRAM del guest
+  (565/5551/4444/8888, con stride arbitrario) a RGBA8 512x272, la sube al
+  backend y la presenta. `sceDisplaySetFrameBuf` ya guarda direccion, stride y
+  formato (`pes6_ge_set_framebuffer`).
+- Conexion al bucle: `main.cpp` crea el Presenter con `PES6_PRESENT=1` y usa el
+  heartbeat del runtime para presentar cada 250.000 despachos; con
+  `PES6_FRAME_OUT=frame.ppm` deja ademas cada frame en disco.
+- `pes6_native` incluye ahora `ge_decode`, `ge_formats`, `ge_vulkan` y
+  `ge_present`, con los shaders embebidos y enlace a libvulkan (definido
+  `PES6_HAVE_VULKAN` cuando estan disponibles).
+- Tests: `ge_vk_present` (3 frames presentados por swapchain headless) y
+  `ge_present_test` (VRAM 5551 sintetica -> RGBA -> swapchain, colores
+  correctos). `ctest` 6/6.
