@@ -66,13 +66,13 @@ bool Presenter::present(const std::uint8_t *vram, std::size_t vram_size) {
             if (bpp == 2u) {
                 const auto value = static_cast<std::uint16_t>(row[x * 2] |
                     (static_cast<std::uint16_t>(row[x * 2 + 1]) << 8));
-                decode16(value, format, px);
+                decode_ge16(value, format, px);
             } else {
                 const auto value = static_cast<std::uint32_t>(row[x * 4] |
                     (static_cast<std::uint32_t>(row[x * 4 + 1]) << 8) |
                     (static_cast<std::uint32_t>(row[x * 4 + 2]) << 16) |
                     (static_cast<std::uint32_t>(row[x * 4 + 3]) << 24));
-                decode32(value, px);
+                decode_ge32(value, px);
             }
             const std::size_t dst = (static_cast<std::size_t>(y) * width_ + x) * 4u;
             rgba_[dst + 0] = px[0];

@@ -672,3 +672,92 @@ Hechos:
 - Medido con la lista real: **1 PRIM, 16 vertices, 16 triangulos, 139.264
   pixeles** (512x272) y **8 colores distintos** en el framebuffer. `--run
   3500000` termina con exit=0.
+
+## GE paso 3: color real, texturas y limites del arranque (2026-12-06)
+
+Objetivo: acercar el raster al color real del juego. Codigo:
+`src/ge/ge_raster.*` y `src/ge/ge_formats.*` (el resto sigue igual).
+
+### Registros del GE (corrige la hipotesis del paso 2)
+
+- `0x9C-0x9F` son **FBP/FBW/ZBP/ZBW** (framebuffer y depth), no texturas. La
+  tarea citaba ahi TBP/TBW; el hardware usa:
+  - `0xA0-0xA7` TBP0-7 (puntero, 16 B alineado; bits 24-27 en TBW),
+  - `0xA8-0xAF` TBW0-7 (bits 0-15 ancho en pixeles; bits 16-20 parte alta),
+  - `0xB8-0xBF` TSIZE0-7 (log2 ancho en 0-3, log2 alto en 8-11),
+  - `0xC2` TMODE (bit 0 = swizzle), `0xC3` TPSM, `0xC5` CMODE,
+  - `0xB0/0xB1` CBP/CBPH (paleta), `0xC7` TWRAP (S bit 0, T bit 8).
+- `0xE2-0xE5` son **DITH0-3** (matriz de dither), no colores de material. La
+  heuristica que los decodificaba como RGBA4444 era incorrecta y se elimino.
+- Orden real de canales (PSP): 565 `BBBBBGGGGGGRRRRR`, 5551
+  `ABBBBBGGGGGRRRRR`, 4444 `AAAABBBBGGGGRRRR`, 8888 bytes RGBA. El
+  `Presenter` usa ahora `decode_ge16/decode_ge32`; `decode16` se conserva por
+  compatibilidad con sus pruebas sinteticas.
+- CMODE sigue a `sceGuClutMode`: formato en bits 0-1, shift en 2-6, mascara en
+  8-15 y `csa` (inicio) en 16-20. El indice es
+  `((raw >> shift) & mask) | (csa << 4)`, con tope 0x1FF (16 bits) o 0xFF
+  (8888).
+- Swizzle: bloques de **16 B x 8 filas** (para 16 bpp, 8x8 pixeles; para 8 bpp,
+  16x8; para 4 bpp, 32x8). La formula de `swizzle_offset_bytes` coincide con la
+  rotacion de 3 bits documentada por ps2dev y se probo contra ella.
+
+### Vertex y texturas
+
+- VTYPE: posicion s8/s16/float, UV u8/u16/float, color 565/5551/4444/8888,
+  indices 8/16 bits por IADDR (`0x02`). En through las UV enteras son
+  coordenadas de texel (no se dividen); sin through se normalizan y se aplican
+  escala/offset (`0x48-0x4B`), pero **las matrices no se implementan**: se
+  avisa una vez y se degrada a coordenadas de pantalla.
+- Texturas soportadas: 565, 5551, 4444, 8888, CLUT4 y CLUT8, lineales o con
+  swizzle. Muestreo por punto mas cercano; alfa 0 = transparente. T16/T32/DXT
+  se registran como no soportadas y no se dibujan.
+- Si un PRIM no tiene color de vertice ni textura valida no se escribe nada (no
+  se inventa color). La paleta de 8 colores queda solo detras de
+  `PES6_GE_RASTER_DEBUG=1`.
+- Rendimiento: antes de copiar registros se escanea la lista; si no hay `0x04`
+  ni saltos/llamadas se sale sin trabajo. La textura se decodifica una vez por
+  lista y se cachea mientras no cambien sus registros.
+
+### Medido en el arranque
+
+- Listas: `0x089AD3F8` (222 palabras, reset de estado; 0 PRIM) y
+  `0x089D78C0` (55 palabras). La segunda salta sobre los vertices y ejecuta
+  `PRIM 0x04060002`: **tipo 6 (rectangulo), 2 vertices**, VTYPE through con
+  color 8888 y posicion s16 (stride 12).
+- Vertices reales: `(0,0)` y `(480,272)`, color **`0x00000000`** (alfa 0). No
+  hay estado de textura (`tc_type=0`, TBP/TBW/TSIZE a cero): `tex=-1`.
+- Resultado normal: `prims=1 verts=2 tris=2 pixels=0 textured=0
+  colors=0/1 distinct=1 vcolor=00000000`. El rectangulo es un clear
+  transparente; no se escribe nada y el PPM queda negro (no se rompe el
+  frame). Con `PES6_GE_RASTER_DEBUG=1` si se pinta: `pixels=130560` (480x272),
+  dos triangulos con dos colores de paleta y 32 px de margen derecho negros.
+- El juego actual (con el audio ATRAC en curso de la sesion principal) se queda
+  tras abrir `0_sound.afs` y no llega a `sceDisplaySetFrameBuf`; por eso el PPM
+  del comando normal sale negro. Para ver la geometria sin ese aviso se anadio
+  `PES6_GE_RASTER_SCRATCH=1`: rasteriza al framebuffer que el propio GE acaba
+  de configurar (FBP/FBW/PSM, `0x9C/0x9D/0xD2`; en el arranque 0x04000000, 512,
+  5551) y, si no hay ninguno, a un buffer 5551 a cero. Con
+  `PES6_GE_RASTER_PPM=ruta.ppm` vuelca ese framebuffer a PPM.
+
+### Comandos
+
+```sh
+# el de la tarea (framebuffer real del guest)
+PES6_GE_RASTER_LOG=1 PES6_PRESENT=1 PES6_FRAME_OUT=frame.ppm \
+  build/auto/pes6/pes6_native --run 3500000
+
+# geometria del arranque sin esperar a sceDisplaySetFrameBuf
+PES6_GE_RASTER_LOG=1 PES6_GE_RASTER_SCRATCH=1 \
+  PES6_GE_RASTER_PPM=scratch.ppm build/auto/pes6/pes6_native --run 3500000
+
+# oraculo (ISO del release material-C)
+tools/oraculo_ge.sh ~/pes6data/ULES00476.iso 1234 45
+```
+
+El oraculo deja `build/ge/oracle/frame.png` (480x272) y las listas. Nuestro PPM
+normal es 512x272 y negro porque el puerto aun no llega al menu; la comparacion
+de pixeles no aplica todavia.
+
+Nota de enlace: `hle_audio.cpp` usa `psprecomp::atrac`, pero
+`profiles/pes6/CMakeLists.txt` no incluia `host/atrac_decoder.cpp` ni
+`third_party/at3_standalone`; se anadieron para que `pes6_native` enlace.

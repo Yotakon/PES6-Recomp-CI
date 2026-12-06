@@ -18,8 +18,10 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "ge/ge_decode.hpp"
+#include "ge/ge_formats.hpp"
 #include "ge/ge_list.hpp"
 #include "ge/ge_present.hpp"
 #include "ge/ge_raster.hpp"
@@ -99,12 +101,43 @@ void rasterize_captured(psprecomp::Runtime &rt, const CapturedList &captured,
     (void)list;
     return;
 #endif
-    if (stride == 0u) return;
+    // Con PES6_GE_RASTER_SCRATCH=1 se rasteriza aunque el juego aun no haya
+    // llamado a sceDisplaySetFrameBuf, sobre un framebuffer 512x272 5551 de
+    // prueba. Sirve para ver la geometria/colores reales de las listas del
+    // arranque sin tocar la presentacion normal.
+    static std::vector<std::uint8_t> scratch;
+    bool scratch_mode = false;      // hay framebuffer de prueba (sin display)
+    bool scratch_zero = false;      // el de prueba es un buffer a cero
+    if (stride == 0u) {
+        const char *env = std::getenv("PES6_GE_RASTER_SCRATCH");
+        if (env == nullptr || *env == '\0' || *env == '0') return;
+        // Preferimos el framebuffer que el propio GE acaba de configurar
+        // (FBP/FBW/PSM, 0x9C/0x9D/0xD2) sobre un buffer inventado.
+        const std::uint32_t ge_fbp = g_ge_state.regs[0x9C] & 0x001FFFF0u;
+        const std::uint32_t ge_fbw = g_ge_state.regs[0x9D] & 0xFFFFu;
+        const std::uint32_t ge_psm = g_ge_state.regs[0xD2] & 3u;
+        if (ge_fbw != 0u) {
+            address = 0x04000000u | ge_fbp;
+            stride = ge_fbw;
+            format = ge_psm;
+        } else {
+            scratch.assign(512u * 272u * 2u, 0);
+            address = 0u;
+            stride = 512u;
+            format = 1u;
+            scratch_zero = true;
+        }
+        scratch_mode = true;
+    }
     const std::uint32_t canon = address & 0x1FFFFFFFu;
     std::uint8_t *base = nullptr;
     std::size_t size = 0;
     std::uint32_t offset = 0;
-    if (canon >= 0x08000000u && canon < 0x0A000000u) {
+    if (scratch_zero) {
+        base = scratch.data();
+        size = scratch.size();
+        offset = 0;
+    } else if (canon >= 0x08000000u && canon < 0x0A000000u) {
         const auto &ram = rt.memory().bytes();
         base = const_cast<std::uint8_t *>(ram.data());
         size = ram.size();
@@ -118,13 +151,56 @@ void rasterize_captured(psprecomp::Runtime &rt, const CapturedList &captured,
     if (base == nullptr) return;
     pes6::ge::ge_raster_list(g_ge_state, captured.data, captured.length, offset,
                              stride, format, base, size);
+    const auto &stats = pes6::ge::ge_raster_last_stats();
+    if (scratch_mode && stats.primitives > 0u) {
+        if (const char *out = std::getenv("PES6_GE_RASTER_PPM")) {
+            if (FILE *f = std::fopen(out, "wb")) {
+                const std::uint32_t bpp = format == 3u ? 4u : 2u;
+                std::fprintf(f, "P6\n512 272\n255\n");
+                for (std::uint32_t y = 0; y < 272u; ++y) {
+                    for (std::uint32_t x = 0; x < 512u; ++x) {
+                        std::uint8_t px[4]{};
+                        if (x < stride) {
+                            const std::size_t at = static_cast<std::size_t>(offset) +
+                                (static_cast<std::size_t>(y) * stride + x) * bpp;
+                            if (at + bpp <= size) {
+                                if (bpp == 2u) {
+                                    const auto value = static_cast<std::uint16_t>(
+                                        base[at] | (static_cast<std::uint16_t>(base[at + 1u]) << 8u));
+                                    pes6::ge::decode_ge16(
+                                        value, static_cast<pes6::ge::PixelFormat>(format & 3u), px);
+                                } else {
+                                    const auto value = static_cast<std::uint32_t>(
+                                        base[at] | (static_cast<std::uint32_t>(base[at + 1u]) << 8u) |
+                                        (static_cast<std::uint32_t>(base[at + 2u]) << 16u) |
+                                        (static_cast<std::uint32_t>(base[at + 3u]) << 24u));
+                                    pes6::ge::decode_ge32(value, px);
+                                }
+                            }
+                        }
+                        std::fwrite(px, 1, 3, f);
+                    }
+                }
+                std::fclose(f);
+            }
+        }
+    }
     if (raster_log_enabled()) {
-        const auto &stats = pes6::ge::ge_raster_last_stats();
         std::fprintf(stderr,
-                     "[ge] raster id=%u list=0x%08X prims=%u verts=%u tris=%u "
-                     "pixels=%llu jumps=%u debug_color=%d ended=%d\n",
-                     id, list, stats.primitives, stats.vertices, stats.triangles,
+                     "[ge] raster id=%u list=0x%08X fmt=%u stride=%u scratch=%d "
+                     "prims=%u verts=%u tris=%u pixels=%llu jumps=%u textured=%u "
+                     "tex=%d:%ux%u%s texels=%llu colors=%u/%u distinct=%u "
+                     "vcolor=%08X idx=%u transform=%u debug_color=%d ended=%d\n",
+                     id, list, format, stride, scratch_mode ? 1 : 0,
+                     stats.primitives, stats.vertices, stats.triangles,
                      static_cast<unsigned long long>(stats.pixels), stats.jumps,
+                     stats.textured_primitives, stats.texture_format,
+                     stats.texture_width, stats.texture_height,
+                     stats.texture_swizzled ? "s" : "l",
+                     static_cast<unsigned long long>(stats.sampled_texels),
+                     stats.colored_primitives, stats.uncolored_primitives,
+                     stats.distinct_vertex_colors, stats.first_vertex_color,
+                     stats.index_primitives, stats.transform_ignored,
                      stats.used_debug_color ? 1 : 0, stats.ended ? 1 : 0);
     }
 }

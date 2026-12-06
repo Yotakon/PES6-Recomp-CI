@@ -7,6 +7,8 @@
 #include <cstring>
 #include <vector>
 
+#include "ge/ge_formats.hpp"
+
 namespace pes6::ge {
 namespace {
 
@@ -15,6 +17,7 @@ constexpr std::uint32_t kScreenHeight = 272;
 constexpr std::size_t kMaxNestedBytes = 0x10000u;   // 64 KB por sublista
 constexpr std::uint32_t kMaxCommands = 1u << 20;    // tope anti-bucle
 constexpr std::uint32_t kMaxJumps = 64;
+constexpr std::uint32_t kMaxTextureLog2 = 10u;      // 1024x1024 como maximo
 
 GeMemoryReader g_reader = nullptr;
 void *g_reader_user = nullptr;
@@ -25,7 +28,10 @@ struct Color8 {
 };
 
 struct Config {
-    bool debug_colors = true;
+    // La paleta de depuracion solo se usa si PES6_GE_RASTER_DEBUG=1. Por
+    // defecto manda el color real (vertice o textura); si no hay color valido
+    // el pixel se deja como estaba.
+    bool debug_colors = false;
     bool have_flat = false;
     Color8 flat{255, 255, 255, 255};
 
@@ -49,7 +55,6 @@ const Config &config() {
     return cfg;
 }
 
-// Paleta de depuracion (solo cuando el color plano medido es transparente).
 constexpr Color8 kDebugPalette[8] = {
     {255, 64, 64, 255}, {64, 200, 64, 255}, {64, 96, 255, 255},
     {240, 220, 64, 255}, {64, 220, 220, 255}, {230, 64, 220, 255},
@@ -61,6 +66,7 @@ struct VertexLayout {
     std::uint32_t tc_type = 0;
     std::uint32_t color_type = 0;
     std::uint32_t position_type = 0;
+    std::uint32_t index_type = 0;
     std::uint32_t tc_offset = 0;
     std::uint32_t color_offset = 0;
     std::uint32_t position_offset = 0;
@@ -89,6 +95,7 @@ bool build_layout(std::uint32_t type, VertexLayout &layout) {
     layout.color_type = (type >> 2u) & 7u;
     const std::uint32_t normal_type = (type >> 5u) & 3u;
     layout.position_type = (type >> 7u) & 3u;
+    layout.index_type = (type >> 11u) & 3u;
     const std::uint32_t weight_type = (type >> 9u) & 3u;
     const std::uint32_t weight_count = ((type >> 14u) & 7u) + 1u;
     const std::uint32_t morph_count = ((type >> 18u) & 7u) + 1u;
@@ -134,12 +141,39 @@ std::uint32_t le32(const std::uint8_t *p) {
            (static_cast<std::uint32_t>(p[3]) << 24);
 }
 
+float float24(std::uint32_t value) {
+    const std::uint32_t bits = value << 8u;
+    float result = 0.0f;
+    std::memcpy(&result, &bits, sizeof result);
+    return result;
+}
+
 const std::uint8_t *read_exact(std::uint32_t address, std::size_t length) {
     if (g_reader == nullptr || length == 0u) return nullptr;
     return g_reader(g_reader_user, address, length);
 }
 
-// Los registros de direccion del GE solo guardan 24 bits. Los datos de PES 6
+// Intenta resolver una direccion fisica de 28 bits en las regiones del guest.
+// La direccion de textura ya lleva el bit de region (0x04 EDRAM / 0x08 RAM) en
+// los 4 bits altos de TBW, asi que se prueba tal cual antes de completarla.
+const std::uint8_t *resolve_region(std::uint32_t address, std::size_t length,
+                                   std::uint32_t *canonical = nullptr) {
+    const std::uint32_t candidates[] = {
+        address,
+        (address & 0x0FFFFFFFu) | 0x08000000u,
+        (address & 0x001FFFFFu) | 0x04000000u,
+        address & 0x1FFFFFFFu,
+    };
+    for (std::uint32_t candidate : candidates) {
+        if (const std::uint8_t *p = read_exact(candidate, length)) {
+            if (canonical != nullptr) *canonical = candidate;
+            return p;
+        }
+    }
+    return nullptr;
+}
+
+// Los registros de direccion del GE solo guardan 24/28 bits. Los datos de PES 6
 // viven en RAM (0x08......) o, para algunas listas, en EDRAM (0x04......); se
 // elige la region donde la palabra es legible. Si ninguna responde se asume RAM.
 std::uint32_t guest_address_for(std::uint32_t imm) {
@@ -172,18 +206,181 @@ bool resolve_segment(std::uint32_t address, const std::uint8_t *list,
     return false;
 }
 
-// Valor de pixel para el framebuffer del guest.
+// ---------------------------------------------------------------------------
+// Estado de textura (TPSM/TBP/TBW/TSIZE/CLUT). Nombres de registro del GE:
+//   0xA0-0xA7 TBP0-7, 0xA8-0xAF TBW0-7, 0xB8-0xBF TSIZE0-7,
+//   0xC2 TMODE (bit 0 = swizzle), 0xC3 TPSM, 0xC5 CMODE,
+//   0xB0/0xB1 CBP/CBPH (puntero de la paleta).
+// ---------------------------------------------------------------------------
+
+struct TextureState {
+    bool valid = false;
+    bool unsupported = false;
+    std::uint32_t address = 0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::uint32_t buffer_width = 0;
+    int format = 0;
+    bool swizzled = false;
+    std::uint32_t clut_address = 0;
+    int clut_format = 0;
+    unsigned clut_shift = 0;
+    unsigned clut_mask = 0;
+    unsigned clut_start = 0;
+};
+
+unsigned format_bits(int format) {
+    switch (format) {
+        case 0: case 1: case 2: case 6: return 16;
+        case 3: case 7: return 32;
+        case 4: return 4;
+        case 5: return 8;
+        default: return 0;
+    }
+}
+
+bool same_texture(const TextureState &a, const TextureState &b) {
+    return a.valid == b.valid && a.unsupported == b.unsupported &&
+           a.address == b.address && a.width == b.width && a.height == b.height &&
+           a.buffer_width == b.buffer_width && a.format == b.format &&
+           a.swizzled == b.swizzled && a.clut_address == b.clut_address &&
+           a.clut_format == b.clut_format && a.clut_shift == b.clut_shift &&
+           a.clut_mask == b.clut_mask && a.clut_start == b.clut_start;
+}
+
+TextureState texture_state(const std::uint32_t *regs) {
+    TextureState t;
+    t.address = (regs[0xA0] & 0x00FFFFF0u) |
+                ((regs[0xA8] << 8u) & 0x0F000000u);
+    const std::uint32_t size = regs[0xB8];
+    const std::uint32_t width_log = size & 0xFu;
+    const std::uint32_t height_log = (size >> 8u) & 0xFu;
+    t.width = 1u << width_log;
+    t.height = 1u << height_log;
+    t.buffer_width = regs[0xA8] & 0xFFFFu;
+    if (t.buffer_width == 0u) t.buffer_width = t.width;
+    if (t.buffer_width < t.width) t.buffer_width = t.width;
+    t.format = static_cast<int>(regs[0xC3] & 0xFu);
+    t.swizzled = (regs[0xC2] & 1u) != 0u;
+    t.unsupported = t.format >= 6 || format_bits(t.format) == 0u;
+    const bool configured = size != 0u || regs[0xA0] != 0u;
+    t.valid = configured && !t.unsupported && width_log <= kMaxTextureLog2 &&
+              height_log <= kMaxTextureLog2 && format_bits(t.format) != 0u;
+    t.clut_address = (regs[0xB0] & 0x00FFFFF0u) |
+                     ((regs[0xB1] << 8u) & 0x0F000000u);
+    const std::uint32_t cmode = regs[0xC5];
+    t.clut_format = static_cast<int>(cmode & 3u);
+    t.clut_shift = (cmode >> 2u) & 0x1Fu;
+    t.clut_mask = (cmode >> 8u) & 0xFFu;
+    t.clut_start = ((cmode >> 16u) & 0x1Fu) << 4u;
+    return t;
+}
+
+struct TextureCache {
+    TextureState state;
+    bool attempted = false;
+    bool ok = false;
+    std::vector<std::uint8_t> rgba;
+};
+
+bool prepare_texture(const TextureState &state, TextureCache &cache) {
+    if (cache.attempted && same_texture(cache.state, state)) return cache.ok;
+    cache = TextureCache{};
+    cache.state = state;
+    cache.attempted = true;
+    if (!state.valid) return false;
+
+    const unsigned bits = format_bits(state.format);
+    const std::size_t bytes = texture_bytes(state.width, state.height,
+                                            state.buffer_width, bits,
+                                            state.swizzled);
+    if (bytes == 0u) return false;
+    std::uint32_t canonical = 0;
+    const std::uint8_t *pixels = resolve_region(state.address, bytes, &canonical);
+    if (pixels == nullptr) return false;
+
+    TextureView view;
+    view.data = pixels;
+    view.size = bytes;
+    view.width = state.width;
+    view.height = state.height;
+    view.buffer_width = state.buffer_width;
+    view.format = state.format;
+    view.swizzled = state.swizzled;
+    if (state.format >= 4) {
+        const unsigned entry_bytes = state.clut_format == 3 ? 4u : 2u;
+        const std::size_t entries = state.clut_format == 3 ? 256u : 512u;
+        const std::size_t clut_bytes = entries * entry_bytes;
+        const std::uint8_t *clut = resolve_region(state.clut_address, clut_bytes);
+        if (clut == nullptr) return false;  // sin paleta no hay color valido
+        view.clut = clut;
+        view.clut_size = clut_bytes;
+        view.clut_format = state.clut_format;
+        view.clut_shift = state.clut_shift;
+        view.clut_mask = state.clut_mask;
+        view.clut_start = state.clut_start;
+    }
+    cache.ok = decode_texture_rgba(view, cache.rgba);
+    return cache.ok;
+}
+
+unsigned wrap_coord(int value, std::uint32_t dimension, unsigned mode) {
+    if (dimension == 0u) return 0u;
+    if (mode == 0u) {  // REPEAT
+        if ((dimension & (dimension - 1u)) == 0u)
+            return static_cast<unsigned>(value) & (dimension - 1u);
+        int result = value % static_cast<int>(dimension);
+        if (result < 0) result += static_cast<int>(dimension);
+        return static_cast<unsigned>(result);
+    }
+    if (mode == 2u) {  // MIRROR
+        const int period = static_cast<int>(dimension) * 2;
+        int result = value % period;
+        if (result < 0) result += period;
+        if (result >= static_cast<int>(dimension))
+            result = period - 1 - result;
+        return static_cast<unsigned>(result);
+    }
+    return static_cast<unsigned>(std::clamp(value, 0,
+                                            static_cast<int>(dimension) - 1));
+}
+
+struct Sampler {
+    const std::vector<std::uint8_t> *rgba = nullptr;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    unsigned wrap_u = 1;
+    unsigned wrap_v = 1;
+
+    bool sample(float u, float v, Color8 &out) const {
+        if (rgba == nullptr || rgba->empty() || width == 0u || height == 0u)
+            return false;
+        const int x = static_cast<int>(std::floor(u));
+        const int y = static_cast<int>(std::floor(v));
+        const unsigned cx = wrap_coord(x, width, wrap_u);
+        const unsigned cy = wrap_coord(y, height, wrap_v);
+        const std::size_t offset = (static_cast<std::size_t>(cy) * width + cx) * 4u;
+        if (offset + 4u > rgba->size()) return false;
+        out.r = (*rgba)[offset + 0];
+        out.g = (*rgba)[offset + 1];
+        out.b = (*rgba)[offset + 2];
+        out.a = (*rgba)[offset + 3];
+        return true;
+    }
+};
+
+// Valor de pixel para el framebuffer del guest (orden real de la PSP: BGR).
 std::uint32_t encode_color(const Color8 &c, std::uint32_t format) {
     const std::uint32_t r5 = c.r >> 3, g5 = c.g >> 3, b5 = c.b >> 3;
     const std::uint32_t r4 = c.r >> 4, g4 = c.g >> 4, b4 = c.b >> 4, a4 = c.a >> 4;
     switch (format) {
-        case 0u:  // 565
-            return (r5 << 11) | ((c.g >> 2) << 5) | b5;
-        case 1u:  // 5551 (ABBBBBGGGGGRRRRR, igual que ge_formats)
+        case 0u:  // 565: BBBBBGGGGGGRRRRR
+            return r5 | ((c.g >> 2) << 5) | (b5 << 11);
+        case 1u:  // 5551: ABBBBBGGGGGRRRRR
             return r5 | (g5 << 5) | (b5 << 10) | (c.a >= 128 ? 0x8000u : 0u);
-        case 2u:  // 4444
-            return (r4 << 12) | (g4 << 8) | (b4 << 4) | a4;
-        default:  // 8888 (RGBA en memoria)
+        case 2u:  // 4444: AAAABBBBGGGGRRRR
+            return r4 | (g4 << 4) | (b4 << 8) | (a4 << 12);
+        default:  // 8888 (bytes RGBA)
             return static_cast<std::uint32_t>(c.r) |
                    (static_cast<std::uint32_t>(c.g) << 8) |
                    (static_cast<std::uint32_t>(c.b) << 16) |
@@ -211,12 +408,9 @@ bool write_pixel(Target &t, int x, int y, std::uint32_t value) {
         static_cast<std::size_t>(y) * t.stride * t.bpp +
         static_cast<std::size_t>(x) * t.bpp;
     if (offset + t.bpp > t.size) return false;
-    if (t.bpp == 2u) {
-        t.data[offset] = static_cast<std::uint8_t>(value & 0xFFu);
-        t.data[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFFu);
-    } else {
-        t.data[offset] = static_cast<std::uint8_t>(value & 0xFFu);
-        t.data[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFFu);
+    t.data[offset] = static_cast<std::uint8_t>(value & 0xFFu);
+    t.data[offset + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFFu);
+    if (t.bpp == 4u) {
         t.data[offset + 2] = static_cast<std::uint8_t>((value >> 16) & 0xFFu);
         t.data[offset + 3] = static_cast<std::uint8_t>((value >> 24) & 0xFFu);
     }
@@ -227,17 +421,106 @@ float edge(float ax, float ay, float bx, float by, float px, float py) {
     return (px - ax) * (by - ay) - (py - ay) * (bx - ax);
 }
 
-void raster_triangle(Target &target, float x0, float y0, float x1, float y1,
-                     float x2, float y2, std::uint32_t pixel) {
-    const float area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+struct RVertex {
+    float x = 0.0f;
+    float y = 0.0f;
+    float u = 0.0f;  // en texels
+    float v = 0.0f;
+    Color8 color{255, 255, 255, 255};
+    bool valid = false;
+    bool has_uv = false;
+    bool has_color = false;
+};
+
+struct DrawContext {
+    const Config *cfg = nullptr;
+    Target *target = nullptr;
+    bool use_texture = false;
+    Sampler sampler;
+    bool debug = false;
+    std::uint64_t triangle_index = 0;
+};
+
+std::uint8_t clamp_channel(float value) {
+    return static_cast<std::uint8_t>(std::clamp(value, 0.0f, 255.0f));
+}
+
+Color8 lerp_color(const Color8 &a, const Color8 &b, const Color8 &c,
+                  float wa, float wb, float wc) {
+    Color8 out;
+    out.r = clamp_channel(a.r * wa + b.r * wb + c.r * wc);
+    out.g = clamp_channel(a.g * wa + b.g * wb + c.g * wc);
+    out.b = clamp_channel(a.b * wa + b.b * wb + c.b * wc);
+    out.a = clamp_channel(a.a * wa + b.a * wb + c.a * wc);
+    return out;
+}
+
+Color8 modulate(const Color8 &v, const Color8 &t) {
+    Color8 out;
+    out.r = static_cast<std::uint8_t>((v.r * t.r + 127u) / 255u);
+    out.g = static_cast<std::uint8_t>((v.g * t.g + 127u) / 255u);
+    out.b = static_cast<std::uint8_t>((v.b * t.b + 127u) / 255u);
+    out.a = static_cast<std::uint8_t>((v.a * t.a + 127u) / 255u);
+    return out;
+}
+
+std::uint32_t debug_pixel(DrawContext &ctx) {
+    const Color8 &c = kDebugPalette[ctx.triangle_index & 7u];
+    return encode_color(c, ctx.target->format);
+}
+
+bool resolve_fragment(DrawContext &ctx, const RVertex &a, const RVertex &b,
+                      const RVertex &c, float wa, float wb, float wc,
+                      std::uint32_t &pixel) {
+    if (ctx.debug) {
+        // Modo de depuracion: paleta por triangulo, como en el paso 2.
+        pixel = debug_pixel(ctx);
+        g_stats.used_debug_color = true;
+        return true;
+    }
+    const bool have_vertex_color = a.has_color || b.has_color || c.has_color;
+    bool visible = false;
+    Color8 color;
+    if (have_vertex_color) {
+        color = lerp_color(a.has_color ? a.color : Color8{255, 255, 255, 255},
+                           b.has_color ? b.color : Color8{255, 255, 255, 255},
+                           c.has_color ? c.color : Color8{255, 255, 255, 255},
+                           wa, wb, wc);
+        visible = color.a != 0u;
+    }
+
+    if (ctx.use_texture && (a.has_uv || b.has_uv || c.has_uv)) {
+        const float u = a.u * wa + b.u * wb + c.u * wc;
+        const float v = a.v * wa + b.v * wb + c.v * wc;
+        Color8 texel;
+        if (ctx.sampler.sample(u, v, texel)) {
+            g_stats.sampled_texels++;
+            if (texel.a == 0u) return false;  // alfa 0 = transparente
+            color = have_vertex_color ? modulate(color, texel) : texel;
+            visible = color.a != 0u;
+        }
+    }
+
+    if (visible) {
+        pixel = encode_color(color, ctx.target->format);
+        return true;
+    }
+    // Sin color valido: no se inventa nada y el pixel se deja como estaba.
+    return false;
+}
+
+void raster_triangle(DrawContext &ctx, const RVertex &a, const RVertex &b,
+                     const RVertex &c) {
+    Target &target = *ctx.target;
+    const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
     if (!std::isfinite(area) || std::fabs(area) < 1.0e-6f) {
         ++g_stats.clipped_triangles;
         return;
     }
-    const float min_x = std::min({x0, x1, x2});
-    const float max_x = std::max({x0, x1, x2});
-    const float min_y = std::min({y0, y1, y2});
-    const float max_y = std::max({y0, y1, y2});
+    const float min_x = std::min({a.x, b.x, c.x});
+    const float max_x = std::max({a.x, b.x, c.x});
+    const float min_y = std::min({a.y, b.y, c.y});
+    const float max_y = std::max({a.y, b.y, c.y});
     if (!std::isfinite(min_x) || !std::isfinite(max_x) ||
         !std::isfinite(min_y) || !std::isfinite(max_y)) {
         ++g_stats.clipped_triangles;
@@ -257,33 +540,83 @@ void raster_triangle(Target &target, float x0, float y0, float x1, float y1,
                                static_cast<int>(std::ceil(max_y)));
     const bool positive = area > 0.0f;
     std::uint64_t written = 0;
+    std::uint64_t transparent = 0;
     for (int y = start_y; y <= end_y; ++y) {
         const float py = static_cast<float>(y) + 0.5f;
         for (int x = start_x; x <= end_x; ++x) {
             const float px = static_cast<float>(x) + 0.5f;
-            const float w0 = edge(x1, y1, x2, y2, px, py);
-            const float w1 = edge(x2, y2, x0, y0, px, py);
-            const float w2 = edge(x0, y0, x1, y1, px, py);
+            const float w0 = edge(b.x, b.y, c.x, c.y, px, py);
+            const float w1 = edge(c.x, c.y, a.x, a.y, px, py);
+            const float w2 = edge(a.x, a.y, b.x, b.y, px, py);
             const bool inside = positive ? (w0 <= 0.0f && w1 <= 0.0f && w2 <= 0.0f)
                                          : (w0 >= 0.0f && w1 >= 0.0f && w2 >= 0.0f);
             if (!inside) continue;
+            const float wsum = w0 + w1 + w2;
+            if (!std::isfinite(wsum) || std::fabs(wsum) < 1.0e-6f) continue;
+            std::uint32_t pixel = 0;
+            if (!resolve_fragment(ctx, a, b, c, w0 / wsum, w1 / wsum, w2 / wsum,
+                                  pixel)) {
+                ++transparent;
+                continue;
+            }
             if (write_pixel(target, x, y, pixel)) ++written;
         }
     }
     ++g_stats.triangles;
     g_stats.pixels += written;
+    g_stats.transparent_pixels += transparent;
+    if (ctx.debug) ++ctx.triangle_index;
 }
 
-struct ScreenVertex {
-    float x = 0.0f;
-    float y = 0.0f;
-    bool valid = false;
-};
+void raster_line(DrawContext &ctx, const RVertex &a, const RVertex &b) {
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const int steps = static_cast<int>(std::ceil(std::max(std::fabs(dx),
+                                                          std::fabs(dy))));
+    if (steps <= 0) {
+        std::uint32_t pixel = 0;
+        if (resolve_fragment(ctx, a, b, b, 1.0f, 0.0f, 0.0f, pixel))
+            write_pixel(*ctx.target, static_cast<int>(a.x), static_cast<int>(a.y),
+                        pixel);
+        return;
+    }
+    for (int i = 0; i <= steps; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(steps);
+        const int x = static_cast<int>(std::floor(a.x + (b.x - a.x) * t + 0.5f));
+        const int y = static_cast<int>(std::floor(a.y + (b.y - a.y) * t + 0.5f));
+        RVertex p;
+        p.x = static_cast<float>(x);
+        p.y = static_cast<float>(y);
+        p.u = a.u + (b.u - a.u) * t;
+        p.v = a.v + (b.v - a.v) * t;
+        p.has_uv = a.has_uv || b.has_uv;
+        p.has_color = a.has_color || b.has_color;
+        p.color = lerp_color(a.color, b.color, b.color, 1.0f - t, t, 0.0f);
+        std::uint32_t pixel = 0;
+        if (resolve_fragment(ctx, p, p, p, 1.0f, 0.0f, 0.0f, pixel))
+            write_pixel(*ctx.target, x, y, pixel);
+    }
+    ++g_stats.triangles;
+    if (ctx.debug) ++ctx.triangle_index;
+}
 
+void raster_point(DrawContext &ctx, const RVertex &v) {
+    std::uint32_t pixel = 0;
+    if (resolve_fragment(ctx, v, v, v, 1.0f, 0.0f, 0.0f, pixel))
+        write_pixel(*ctx.target, static_cast<int>(std::floor(v.x)),
+                    static_cast<int>(std::floor(v.y)), pixel);
+    if (ctx.debug) ++ctx.triangle_index;
+}
+
+// Decodifica un vertice. Los enteros de posicion en modo through son pixeles;
+// las UV enteras en through son coordenadas de texel (el GE no aplica escala
+// ni offset al saltarse el pipeline de transformacion).
 bool decode_vertex(const std::uint8_t *p, const VertexLayout &layout,
-                   ScreenVertex &out) {
-    out = ScreenVertex{};
+                   const TextureState &texture, const std::uint32_t *regs,
+                   RVertex &out) {
+    out = RVertex{};
     if (p == nullptr) return false;
+
     switch (layout.position_type) {
         case 1u:
             out.x = static_cast<float>(static_cast<std::int8_t>(p[layout.position_offset]));
@@ -294,8 +627,8 @@ bool decode_vertex(const std::uint8_t *p, const VertexLayout &layout,
             out.y = static_cast<float>(static_cast<std::int16_t>(le16(p + layout.position_offset + 2u)));
             break;
         case 3u: {
-            std::uint32_t x = le32(p + layout.position_offset);
-            std::uint32_t y = le32(p + layout.position_offset + 4u);
+            const std::uint32_t x = le32(p + layout.position_offset);
+            const std::uint32_t y = le32(p + layout.position_offset + 4u);
             std::memcpy(&out.x, &x, sizeof out.x);
             std::memcpy(&out.y, &y, sizeof out.y);
             break;
@@ -303,15 +636,124 @@ bool decode_vertex(const std::uint8_t *p, const VertexLayout &layout,
         default:
             return false;
     }
-    out.valid = std::isfinite(out.x) && std::isfinite(out.y);
-    return out.valid;
+    if (!std::isfinite(out.x) || !std::isfinite(out.y)) return false;
+    if (std::fabs(out.x) > 1.0e6f || std::fabs(out.y) > 1.0e6f) return false;
+    out.valid = true;
+
+    if (layout.tc_type != 0u) {
+        float u = 0.0f, v = 0.0f;
+        switch (layout.tc_type) {
+            case 1u:
+                u = static_cast<float>(p[layout.tc_offset]);
+                v = static_cast<float>(p[layout.tc_offset + 1u]);
+                break;
+            case 2u:
+                u = static_cast<float>(le16(p + layout.tc_offset));
+                v = static_cast<float>(le16(p + layout.tc_offset + 2u));
+                break;
+            case 3u: {
+                const std::uint32_t ub = le32(p + layout.tc_offset);
+                const std::uint32_t vb = le32(p + layout.tc_offset + 4u);
+                std::memcpy(&u, &ub, sizeof u);
+                std::memcpy(&v, &vb, sizeof v);
+                break;
+            }
+            default:
+                break;
+        }
+        if (layout.through) {
+            out.u = u;
+            out.v = v;
+        } else {
+            // Degradacion documentada: sin matrices se aplican al menos la
+            // escala/offset de textura y se normalizan las UV enteras.
+            if (layout.tc_type == 1u) {
+                u *= 1.0f / 128.0f;
+                v *= 1.0f / 128.0f;
+            } else if (layout.tc_type == 2u) {
+                u *= 1.0f / 32768.0f;
+                v *= 1.0f / 32768.0f;
+            }
+            const float scale_u = float24(regs[0x48] & 0xFFFFFFu);
+            const float scale_v = float24(regs[0x49] & 0xFFFFFFu);
+            const float offset_u = float24(regs[0x4A] & 0xFFFFFFu);
+            const float offset_v = float24(regs[0x4B] & 0xFFFFFFu);
+            if (std::isfinite(scale_u) && std::isfinite(offset_u) &&
+                std::isfinite(scale_v) && std::isfinite(offset_v) &&
+                texture.width != 0u && texture.height != 0u) {
+                out.u = (u * scale_u + offset_u) * static_cast<float>(texture.width);
+                out.v = (v * scale_v + offset_v) * static_cast<float>(texture.height);
+            }
+        }
+        out.has_uv = std::isfinite(out.u) && std::isfinite(out.v);
+    }
+
+    if (layout.color_type >= 4u) {
+        std::uint8_t rgba[4]{};
+        switch (layout.color_type) {
+            case 4u:
+                decode_ge16(static_cast<std::uint16_t>(le16(p + layout.color_offset)),
+                            PixelFormat::Psm5650, rgba);
+                break;
+            case 5u:
+                decode_ge16(static_cast<std::uint16_t>(le16(p + layout.color_offset)),
+                            PixelFormat::Psm5551, rgba);
+                break;
+            case 6u:
+                decode_ge16(static_cast<std::uint16_t>(le16(p + layout.color_offset)),
+                            PixelFormat::Psm4444, rgba);
+                break;
+            case 7u:
+                decode_ge32(le32(p + layout.color_offset), rgba);
+                break;
+            default:
+                break;
+        }
+        out.color = Color8{rgba[0], rgba[1], rgba[2], rgba[3]};
+        out.has_color = true;
+    }
+    return true;
 }
 
-// Decodifica `count` vertices a partir de `vaddr` y los deja en `out`.
-bool decode_stream(std::uint32_t vaddr, const VertexLayout &layout,
-                   std::uint32_t count, std::vector<ScreenVertex> &out) {
+// Decodifica `count` vertices desde VADDR (o desde los indices de IADDR si
+// VTYPE lleva indices). Actualiza las direcciones para el siguiente PRIM.
+bool decode_stream(std::uint32_t vaddr, std::uint32_t iaddr,
+                   const VertexLayout &layout, const TextureState &texture,
+                   const std::uint32_t *regs, std::uint32_t count,
+                   std::vector<RVertex> &out, std::uint32_t &next_vaddr,
+                   std::uint32_t &next_iaddr) {
+    out.clear();
     if (layout.stride == 0u || count == 0u) return false;
-    out.assign(count, ScreenVertex{});
+    out.resize(count);
+    const bool indexed = layout.index_type != 0u && iaddr != 0u;
+    const std::uint32_t index_bytes = layout.index_type == 1u ? 1u
+        : layout.index_type == 2u ? 2u : 0u;
+
+    if (indexed && index_bytes != 0u) {
+        const std::size_t needed = static_cast<std::size_t>(index_bytes) * count;
+        const std::uint8_t *index_data = read_exact(iaddr, needed);
+        bool any = false;
+        for (std::uint32_t i = 0; i < count; ++i) {
+            std::uint32_t index = 0;
+            if (index_data != nullptr) {
+                index = index_bytes == 1u
+                    ? index_data[i]
+                    : le16(index_data + static_cast<std::size_t>(i) * 2u);
+            } else {
+                const std::uint8_t *ip = read_exact(iaddr + i * index_bytes,
+                                                    index_bytes);
+                if (ip == nullptr) continue;
+                index = index_bytes == 1u ? ip[0] : le16(ip);
+            }
+            const std::uint8_t *p = read_exact(vaddr + index * layout.stride,
+                                               layout.stride);
+            any |= decode_vertex(p, layout, texture, regs, out[i]);
+        }
+        next_vaddr = vaddr;
+        next_iaddr = iaddr + static_cast<std::uint32_t>(needed);
+        return any;
+    }
+
     const std::size_t needed = static_cast<std::size_t>(layout.stride) * count;
     const std::uint8_t *stream = read_exact(vaddr, needed);
     bool any = false;
@@ -319,29 +761,11 @@ bool decode_stream(std::uint32_t vaddr, const VertexLayout &layout,
         const std::uint8_t *p = stream != nullptr
             ? stream + static_cast<std::size_t>(i) * layout.stride
             : read_exact(vaddr + i * layout.stride, layout.stride);
-        any |= decode_vertex(p, layout, out[i]);
+        any |= decode_vertex(p, layout, texture, regs, out[i]);
     }
+    next_vaddr = vaddr + static_cast<std::uint32_t>(needed);
+    next_iaddr = iaddr;
     return any;
-}
-
-// 0xE2-0xE5: RGBA4444 medido en el codigo generado del juego. Devuelve true si
-// el inmediato describe un color visible (alfa y algun canal RGB != 0).
-bool decode_material_color(std::uint32_t imm, Color8 &out) {
-    const std::uint32_t a = imm & 0xFu;
-    const std::uint32_t r = (imm >> 12u) & 0xFu;
-    const std::uint32_t g = (imm >> 8u) & 0xFu;
-    const std::uint32_t b = (imm >> 4u) & 0xFu;
-    if (a == 0u || (r | g | b) == 0u) return false;
-    out = Color8{static_cast<std::uint8_t>(r * 17u),
-                 static_cast<std::uint8_t>(g * 17u),
-                 static_cast<std::uint8_t>(b * 17u), 255};
-    return true;
-}
-
-std::uint32_t pixel_color(const Color8 &flat, bool debug, std::uint64_t index,
-                          std::uint32_t target_format) {
-    const Color8 color = debug ? kDebugPalette[index & 7u] : flat;
-    return encode_color(color, target_format);
 }
 
 // Tipo de primitiva (bits 16-18) y numero de vertices (bits 0-15).
@@ -349,64 +773,91 @@ std::uint32_t pixel_color(const Color8 &flat, bool debug, std::uint64_t index,
 std::uint32_t prim_type(std::uint32_t imm) { return (imm >> 16u) & 7u; }
 std::uint32_t prim_count(std::uint32_t imm) { return imm & 0xFFFFu; }
 
-void draw_primitive(std::uint32_t type, std::uint32_t count,
-                    const VertexLayout &layout, std::uint32_t vaddr,
-                    const Color8 &flat, bool debug, Target &target) {
-    std::vector<ScreenVertex> vertices;
-    if (!decode_stream(vaddr, layout, count, vertices)) return;
-    g_stats.vertices += count;
-    static const bool trace = std::getenv("PES6_GE_RASTER_TRACE") != nullptr;
-    if (trace) {
-        for (std::uint32_t i = 0; i < count && i < 8u; ++i) {
-            std::fprintf(stderr, "[raster-trace]   v%u=(%.1f,%.1f) valid=%d\n", i,
-                         vertices[i].x, vertices[i].y, vertices[i].valid ? 1 : 0);
-        }
-    }
-
-    std::uint64_t tri_index = 0;
+void draw_primitive(DrawContext &ctx, std::uint32_t type,
+                    const std::vector<RVertex> &vertices) {
+    const std::uint32_t count = static_cast<std::uint32_t>(vertices.size());
     auto emit = [&](std::uint32_t ia, std::uint32_t ib, std::uint32_t ic) {
-        const ScreenVertex &a = vertices[ia];
-        const ScreenVertex &b = vertices[ib];
-        const ScreenVertex &c = vertices[ic];
+        const RVertex &a = vertices[ia];
+        const RVertex &b = vertices[ib];
+        const RVertex &c = vertices[ic];
         if (!a.valid || !b.valid || !c.valid) {
             ++g_stats.clipped_triangles;
             return;
         }
-        const std::uint32_t pixel =
-            pixel_color(flat, debug, tri_index++, target.format);
-        raster_triangle(target, a.x, a.y, b.x, b.y, c.x, c.y, pixel);
+        raster_triangle(ctx, a, b, c);
     };
 
     ++g_stats.primitives;
     switch (type) {
-        case 1u:  // tira de triangulos (alias pedido por la tarea)
-        case 4u:  // TRIANGLE_STRIP real del GE
+        case 0u:  // puntos
+            for (const auto &v : vertices)
+                if (v.valid) raster_point(ctx, v);
+            break;
+        case 1u:  // lineas
+            for (std::uint32_t i = 0; i + 1u < count; i += 2u)
+                if (vertices[i].valid && vertices[i + 1u].valid)
+                    raster_line(ctx, vertices[i], vertices[i + 1u]);
+            break;
+        case 2u:  // tira de lineas
+            for (std::uint32_t i = 0; i + 1u < count; ++i)
+                if (vertices[i].valid && vertices[i + 1u].valid)
+                    raster_line(ctx, vertices[i], vertices[i + 1u]);
+            break;
+        case 3u:  // triangulos
+            for (std::uint32_t i = 0; i + 2u < count; i += 3u)
+                emit(i, i + 1u, i + 2u);
+            break;
+        case 4u:  // tira de triangulos
             for (std::uint32_t i = 0; i + 2u < count; ++i) {
                 if ((i & 1u) == 0u) emit(i, i + 1u, i + 2u);
                 else emit(i + 1u, i, i + 2u);
             }
             break;
-        case 2u:  // abanico (alias pedido por la tarea)
-        case 5u:  // TRIANGLE_FAN real del GE
-            for (std::uint32_t i = 1u; i + 1u < count; ++i) emit(0u, i, i + 1u);
+        case 5u:  // abanico
+            for (std::uint32_t i = 1u; i + 1u < count; ++i)
+                emit(0u, i, i + 1u);
             break;
-        case 6u:  // rectangulos/sprites: dos vertices por rectangulo
+        case 6u: {  // rectangulos/sprites: dos vertices por rectangulo
             for (std::uint32_t i = 0; i + 1u < count; i += 2u) {
-                const ScreenVertex &p0 = vertices[i];
-                const ScreenVertex &p1 = vertices[i + 1u];
+                const RVertex &p0 = vertices[i];
+                const RVertex &p1 = vertices[i + 1u];
                 if (!p0.valid || !p1.valid) continue;
-                const float x0 = std::min(p0.x, p1.x), x1 = std::max(p0.x, p1.x);
-                const float y0 = std::min(p0.y, p1.y), y1 = std::max(p0.y, p1.y);
-                const std::uint32_t pix0 =
-                    pixel_color(flat, debug, tri_index++, target.format);
-                raster_triangle(target, x0, y0, x1, y0, x1, y1, pix0);
-                const std::uint32_t pix1 =
-                    pixel_color(flat, debug, tri_index++, target.format);
-                raster_triangle(target, x0, y0, x1, y1, x0, y1, pix1);
+                const bool p0_left = p0.x <= p1.x;
+                const bool p0_top = p0.y <= p1.y;
+                const float left = std::min(p0.x, p1.x);
+                const float right = std::max(p0.x, p1.x);
+                const float top = std::min(p0.y, p1.y);
+                const float bottom = std::max(p0.y, p1.y);
+                RVertex tl, tr, bl, br;
+                tl.x = left; tl.y = top;
+                tr.x = right; tr.y = top;
+                bl.x = left; bl.y = bottom;
+                br.x = right; br.y = bottom;
+                tl.valid = tr.valid = bl.valid = br.valid = true;
+                const bool has_uv = p0.has_uv && p1.has_uv;
+                if (has_uv) {
+                    const float u_left = p0_left ? p0.u : p1.u;
+                    const float u_right = p0_left ? p1.u : p0.u;
+                    const float v_top = p0_top ? p0.v : p1.v;
+                    const float v_bottom = p0_top ? p1.v : p0.v;
+                    tl.u = bl.u = u_left;
+                    tr.u = br.u = u_right;
+                    tl.v = tr.v = v_top;
+                    bl.v = br.v = v_bottom;
+                    tl.has_uv = tr.has_uv = bl.has_uv = br.has_uv = true;
+                }
+                const bool has_color = p0.has_color || p1.has_color;
+                if (has_color) {
+                    const Color8 color = p0.has_color ? p0.color : p1.color;
+                    tl.color = tr.color = bl.color = br.color = color;
+                    tl.has_color = tr.has_color = bl.has_color = br.has_color = true;
+                }
+                raster_triangle(ctx, tl, tr, br);
+                raster_triangle(ctx, tl, br, bl);
             }
             break;
-        default:  // 0/3: triangulos (el 0 es el alias de la tarea; el 3 es el GE)
-            for (std::uint32_t i = 0; i + 2u < count; i += 3u) emit(i, i + 1u, i + 2u);
+        }
+        default:
             break;
     }
 }
@@ -421,6 +872,18 @@ bool segment_word(const Segment &s, std::uint32_t &word) {
     if (s.data == nullptr || s.pc + 4u > s.length) return false;
     std::memcpy(&word, s.data + s.pc, 4u);
     return true;
+}
+
+// Evita copiar registros y preparar el target en listas que solo son estado.
+bool list_may_draw(const std::uint8_t *cmds, std::size_t len) {
+    bool flow = false;
+    const std::size_t words = len / 4u;
+    for (std::size_t i = 0; i < words; ++i) {
+        const std::uint8_t op = cmds[i * 4u + 3u];
+        if (op == 0x04u) return true;
+        if (op == 0x08u || op == 0x0Au) flow = true;
+    }
+    return flow;
 }
 
 }  // namespace
@@ -438,6 +901,7 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                     std::size_t vram_size) {
     g_stats = GeRasterStats{};
     if (cmds == nullptr || len < 4u || vram == nullptr || fb_stride == 0u) return;
+    if (!list_may_draw(cmds, len)) return;
 
     Target target;
     target.data = vram;
@@ -462,13 +926,26 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
     bool layout_ok = build_layout(regs[0x12] & 0x00FFFFFFu, layout);
 
     const Config &cfg = config();
-    Color8 flat = cfg.have_flat ? cfg.flat : Color8{255, 255, 255, 255};
-    bool have_flat = cfg.have_flat;
+    DrawContext ctx;
+    ctx.cfg = &cfg;
+    ctx.target = &target;
+    ctx.debug = cfg.debug_colors;
+    bool flat_override = cfg.have_flat;
+    Color8 flat = cfg.flat;
     g_stats.used_debug_color = false;
+    g_stats.used_vertex_color = false;
+    g_stats.used_texture_color = false;
 
     Segment current{cmds, len, 0u};
     std::vector<Segment> returns;
     std::uint32_t vaddr = guest_address_for(regs[0x01] & 0x00FFFFFFu);
+    std::uint32_t iaddr = 0u;
+    TextureCache texture_cache;
+    std::vector<RVertex> vertices;
+    std::vector<std::uint32_t> colors_seen;
+    const bool trace = std::getenv("PES6_GE_RASTER_TRACE") != nullptr;
+    bool logged_transform = false;
+    Sampler sampler;
 
     std::uint32_t processed = 0;
     while (processed++ < kMaxCommands) {
@@ -486,14 +963,13 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
         const std::uint32_t opcode = word >> 24u;
         const std::uint32_t imm = word & 0x00FFFFFFu;
         regs[opcode] = imm;
-        static const bool trace = std::getenv("PES6_GE_RASTER_TRACE") != nullptr;
         if (trace) {
             std::fprintf(stderr, "[raster-trace] op=%02X imm=%06X pc=%zu\n", opcode,
                          imm, current.pc - 4u);
         }
 
         switch (opcode) {
-            case 0x08u: {  // JUMP (la tarea lo llamaba CALL)
+            case 0x08u: {  // JUMP
                 const std::uint32_t target_addr = guest_address_for(imm);
                 const std::uint8_t *data = nullptr;
                 std::size_t length = 0;
@@ -534,38 +1010,114 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
             case 0x01u:  // VADDR
                 vaddr = guest_address_for(imm);
                 break;
-            case 0xE2u:
-            case 0xE3u:
-            case 0xE4u:
-            case 0xE5u: {
-                // El color plano se toma de la propia lista ejecutada; si los
-                // cuatro comandos son transparentes/negros se usa la paleta de
-                // depuracion para que un clear negro siga siendo visible.
-                Color8 candidate;
-                if (!have_flat && decode_material_color(imm, candidate)) {
-                    flat = candidate;
-                    have_flat = true;
-                }
+            case 0x02u:  // IADDR
+                iaddr = guest_address_for(imm);
                 break;
-            }
             case 0x04u: {  // PRIM
                 if (!layout_ok) break;
                 const std::uint32_t type = prim_type(imm);
                 const std::uint32_t count = prim_count(imm);
-                const bool debug_color = cfg.debug_colors && !have_flat;
-                if (debug_color) g_stats.used_debug_color = true;
                 if (trace) {
                     std::fprintf(stderr,
                                  "[raster-trace] PRIM type=%u count=%u vaddr=%06X "
-                                 "stride=%u through=%d ok=%d\n",
+                                 "stride=%u through=%d index=%u\n",
                                  type, count, vaddr, layout.stride,
-                                 layout.through ? 1 : 0, layout_ok ? 1 : 0);
+                                 layout.through ? 1 : 0, layout.index_type);
                 }
-                if (count != 0u) {
-                    draw_primitive(type, count, layout, vaddr, flat, debug_color,
-                                   target);
-                    vaddr += count * layout.stride;
+                if (count == 0u) break;
+
+                const TextureState texture = texture_state(regs);
+                sampler.rgba = nullptr;
+                sampler.width = texture.width;
+                sampler.height = texture.height;
+                // TWRAP: bit 0 = clamp en S, bit 8 = clamp en T (0 = repetir).
+                const std::uint32_t wrap = regs[0xC7];
+                sampler.wrap_u = (wrap & 1u) != 0u ? 1u : 0u;
+                sampler.wrap_v = (wrap & 0x100u) != 0u ? 1u : 0u;
+                if (texture.valid) {
+                    if (prepare_texture(texture, texture_cache)) {
+                        sampler.rgba = &texture_cache.rgba;
+                        g_stats.textured_primitives++;
+                        g_stats.used_texture_color = true;
+                        if (g_stats.texture_width == 0u) {
+                            g_stats.texture_width = texture.width;
+                            g_stats.texture_height = texture.height;
+                            g_stats.texture_format = texture.format;
+                            g_stats.texture_swizzled = texture.swizzled;
+                        }
+                    } else {
+                        g_stats.unsupported_textures++;
+                    }
+                } else if (texture.unsupported) {
+                    g_stats.unsupported_textures++;
                 }
+                if (!layout.through && !logged_transform) {
+                    logged_transform = true;
+                    g_stats.transform_ignored = 1;
+                    std::fprintf(stderr,
+                                 "[raster] VTYPE sin through (0x%06X): matrices no "
+                                 "soportadas, se degrada a coordenadas de pantalla\n",
+                                 regs[0x12] & 0x00FFFFFFu);
+                }
+
+                std::uint32_t next_vaddr = vaddr;
+                std::uint32_t next_iaddr = iaddr;
+                if (!decode_stream(vaddr, iaddr, layout, texture, regs, count,
+                                   vertices, next_vaddr, next_iaddr)) {
+                    break;
+                }
+                g_stats.vertices += count;
+                if (layout.index_type != 0u) g_stats.index_primitives++;
+                vaddr = next_vaddr;
+                iaddr = next_iaddr;
+                if (trace) {
+                    for (std::uint32_t i = 0; i < count && i < 4u; ++i) {
+                        const RVertex &v = vertices[i];
+                        std::fprintf(stderr,
+                                     "[raster-trace]   v%u=(%.1f,%.1f) uv=(%.2f,%.2f) "
+                                     "color=%02X%02X%02X%02X valid=%d c=%d\n",
+                                     i, v.x, v.y, v.u, v.v, v.color.r, v.color.g,
+                                     v.color.b, v.color.a, v.valid ? 1 : 0,
+                                     v.has_color ? 1 : 0);
+                    }
+                }
+
+                std::uint32_t colored = 0;
+                for (const auto &v : vertices) {
+                    if (!v.has_color) continue;
+                    const std::uint32_t packed =
+                        static_cast<std::uint32_t>(v.color.r) |
+                        (static_cast<std::uint32_t>(v.color.g) << 8u) |
+                        (static_cast<std::uint32_t>(v.color.b) << 16u) |
+                        (static_cast<std::uint32_t>(v.color.a) << 24u);
+                    if (g_stats.first_vertex_color == 0u &&
+                        g_stats.distinct_vertex_colors == 0u)
+                        g_stats.first_vertex_color = packed;
+                    if (std::find(colors_seen.begin(), colors_seen.end(), packed) ==
+                        colors_seen.end()) {
+                        if (colors_seen.size() < 64u) colors_seen.push_back(packed);
+                        g_stats.distinct_vertex_colors =
+                            static_cast<std::uint32_t>(colors_seen.size());
+                    }
+                    if (v.color.a != 0u) ++colored;
+                }
+                if (colored != 0u) {
+                    g_stats.colored_primitives++;
+                    g_stats.used_vertex_color = true;
+                } else if (sampler.rgba == nullptr) {
+                    g_stats.uncolored_primitives++;
+                }
+
+                ctx.use_texture = sampler.rgba != nullptr;
+                ctx.sampler = sampler;
+                if (flat_override) {
+                    // PES6_GE_RASTER_FLAT fuerza un color de prueba, como antes.
+                    for (auto &v : vertices) {
+                        v.color = flat;
+                        v.has_color = true;
+                    }
+                }
+                draw_primitive(ctx, type, vertices);
                 break;
             }
             default:
