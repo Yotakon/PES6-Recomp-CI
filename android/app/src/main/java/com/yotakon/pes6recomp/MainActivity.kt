@@ -32,6 +32,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var logView: TextView
     private lateinit var progress: LinearProgressIndicator
     private lateinit var pickElf: MaterialButton
+    private lateinit var pickAfs: MaterialButton
+    private lateinit var afsLabel: TextView
     private lateinit var generate: MaterialButton
     private lateinit var upload: MaterialButton
     private lateinit var saveZip: MaterialButton
@@ -50,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     /** Evita que el watcher borre el token guardado al inicializar los campos. */
     private var cargandoCampos = true
     private val elfFile by lazy { File(filesDir, "pes6_EBOOT.ELF") }
+    private val afsFile by lazy { File(filesDir, "pes6_over.afs") }
     private val generatedDir by lazy { File(filesDir, "generated") }
     private val seedsFile by lazy { File(filesDir, "pes6_semillas_auto.csv") }
 
@@ -76,6 +79,8 @@ class MainActivity : AppCompatActivity() {
         logView = findViewById(R.id.log)
         progress = findViewById(R.id.progress)
         pickElf = findViewById(R.id.pickElf)
+        pickAfs = findViewById(R.id.pickAfs)
+        afsLabel = findViewById(R.id.afsLabel)
         generate = findViewById(R.id.generate)
         upload = findViewById(R.id.upload)
         saveZip = findViewById(R.id.saveZip)
@@ -172,10 +177,14 @@ class MainActivity : AppCompatActivity() {
             generate.isEnabled = true
             generated = generatedDir.isDirectory && generatedDir.listFiles()?.isNotEmpty() == true
         }
+        if (afsFile.isFile) {
+            afsLabel.text = "Overlays: ${afsFile.name} (${afsFile.length() / 1024 / 1024} MB)"
+        }
         upload.isEnabled = generated
         logView.text = CorpusZip.appDescription()
 
         pickElf.setOnClickListener { chooseElf() }
+        pickAfs.setOnClickListener { chooseAfs() }
         generate.setOnClickListener { generateCorpus() }
         upload.setOnClickListener { uploadCorpus() }
         saveZip.setOnClickListener { guardarZip() }
@@ -210,21 +219,39 @@ class MainActivity : AppCompatActivity() {
         startActivityForResult(intent, REQUEST_ELF)
     }
 
+    private fun chooseAfs() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(intent, REQUEST_AFS)
+    }
+
     @Deprecated("startActivityForResult")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_ELF || resultCode != Activity.RESULT_OK) return
+        if (resultCode != Activity.RESULT_OK) return
+        val target = when (requestCode) {
+            REQUEST_ELF -> elfFile
+            REQUEST_AFS -> afsFile
+            else -> return
+        }
         val uri = data?.data ?: return
-        runTask("Copiando ELF...") {
+        val etiqueta = if (requestCode == REQUEST_ELF) "ELF" else "Overlays"
+        runTask("Copiando $etiqueta...") {
             contentResolver.openInputStream(uri).use { input ->
                 requireNotNull(input) { "no se pudo abrir el documento" }
-                CorpusZip.copyToFile(this, input, elfFile)
+                CorpusZip.copyToFile(this, input, target)
             }
             val name = displayName(uri)
-            message("ELF copiado: ${name ?: uri.lastPathSegment} -> ${elfFile.length()} B")
+            message("$etiqueta copiado: ${name ?: uri.lastPathSegment} -> ${target.length()} B")
             runOnUiThread {
-                elfLabel.text = "ELF: ${elfFile.name} (${elfFile.length() / 1024 / 1024} MB)"
-                generate.isEnabled = true
+                if (requestCode == REQUEST_ELF) {
+                    elfLabel.text = "ELF: ${elfFile.name} (${elfFile.length() / 1024 / 1024} MB)"
+                    generate.isEnabled = true
+                } else {
+                    afsLabel.text = "Overlays: ${afsFile.name} (${afsFile.length() / 1024 / 1024} MB)"
+                }
             }
         }
     }
@@ -426,19 +453,29 @@ class MainActivity : AppCompatActivity() {
             client.uploadAsset(release.id, zip, "generated.zip")
             message("asset subido: generated.zip")
 
+            if (afsFile.isFile) {
+                client.deleteAsset(release.id, "pes6_over.afs")
+                client.uploadAsset(release.id, afsFile, "pes6_over.afs", "application/octet-stream")
+                message("asset subido: pes6_over.afs")
+            } else {
+                message("AVISO: falta pes6_over.afs; build-corpus fallara en overlays")
+            }
+
             client.dispatchWorkflow("build-corpus.yml", ref, mapOf("tag" to tag))
             message("workflow build-corpus.yml lanzado; sigo su estado...")
             var ultimo = ""
             var url = ""
-            repeat(90) {
+            for (intento in 0 until 90) {
                 Thread.sleep(10_000)
-                val run = client.latestWorkflowRun("build-corpus.yml") ?: return@repeat
-                if (run.first != ultimo) {
-                    ultimo = run.first
-                    url = run.second
-                    message("build: $ultimo")
+                val run = client.latestWorkflowRun("build-corpus.yml")
+                if (run != null) {
+                    if (run.first != ultimo) {
+                        ultimo = run.first
+                        url = run.second
+                        message("build: $ultimo")
+                    }
+                    if (ultimo.contains("completed")) break
                 }
-                if (ultimo.contains("completed")) return@repeat
             }
             if (url.isNotEmpty()) message("run: $url")
             zip.delete()
@@ -472,6 +509,7 @@ class MainActivity : AppCompatActivity() {
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         pickElf.isEnabled = !busy
+        pickAfs.isEnabled = !busy
         generate.isEnabled = !busy && elfFile.isFile
         upload.isEnabled = !busy && generated
     }
@@ -484,5 +522,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_ELF = 1001
+        private const val REQUEST_AFS = 1002
     }
 }

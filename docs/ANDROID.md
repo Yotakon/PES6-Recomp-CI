@@ -75,3 +75,14 @@ instrucciones de la cuenta (7.854 semillas / 356.774 PCs en vez de 6.537 /
 `ref` elegido y solo se acepta si trae al menos tantas semillas como el
 respaldo. Ademas el directorio de salida se borra recursivamente antes de
 generar.
+
+### Datos sin actualizar la app
+
+Las semillas se descargan del repo en cada generacion (con el token) y se
+cachean en `files/pes6_semillas_auto.csv`; si la descarga falla se usa la cache
+y solo en el primer arranque se cae al asset empaquetado. Para los overlays,
+la app deja elegir `pes6_over.afs` una vez, lo guarda y lo sube a la release
+junto a `generated.zip`; el CI ya lo descarga. Asi los datos (semillas y AFS)
+pueden cambiar sin publicar un APK nuevo. El generador nativo (`psp_recomp`)
+sigue siendo codigo dentro del APK: si cambia su CLI o el analisis, si hace
+falta actualizar la app.

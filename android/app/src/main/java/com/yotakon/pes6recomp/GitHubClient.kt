@@ -60,7 +60,8 @@ class GitHubClient(private val token: String, private val repo: String) {
         }
     }
 
-    fun uploadAsset(releaseId: Long, file: File, name: String) {
+    fun uploadAsset(releaseId: Long, file: File, name: String,
+                    contentType: String = "application/zip") {
         val url = URL("https://uploads.github.com/repos/$repo/releases/$releaseId/assets?name=$name")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -69,7 +70,7 @@ class GitHubClient(private val token: String, private val repo: String) {
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             setRequestProperty("User-Agent", "PES6-Recomp-Builder")
-            setRequestProperty("Content-Type", "application/zip")
+            setRequestProperty("Content-Type", contentType)
             setFixedLengthStreamingMode(file.length())
             connectTimeout = 30_000
             readTimeout = 300_000
