@@ -480,3 +480,31 @@ Datos:
 Pendiente de aclarar: en la sublista el destino del `0x10` es `0x019D78C8`,
 distinto de la direccion legible `0x089D78C8`; hay que ver si es una forma
 fisica/mascara del GE antes de implementar el decodificador.
+
+## GE: decodificador y formato de lista confirmado (2026-12-05)
+
+Con cuatro capturas (dos nuestras y dos del oraculo) se cierra la duda de la
+longitud: **todos los comandos son una palabra** con el opcode en el byte alto y
+un inmediato de 24 bits. Las cuatro listas se descomponen hasta `0x0C` sin
+sobrar ni faltar palabras:
+
+| Lista | Palabras | Comandos | Fin |
+| --- | --- | --- | --- |
+| reset (nuestra) | 222 | 221 | `0x0C` |
+| boot (nuestra) | 55 | 54 | `0x0C` |
+| `0x089D78C0` (oraculo) | 58 | 57 | `0x0C` |
+| `0x089D7988` (oraculo) | 8 | 7 | `0x0C` |
+
+Consecuencia: no hay comandos de longitud variable. El `0x10` que parecia una
+llamada con direccion no lo es: en `0x089D78C0` la secuencia es
+`0x10` inm `0x080000` y despues `0x08` inm `0x9D7988`, es decir el comando de
+salto es `0x08` y su inmediato es la direccion de la sublista sin el byte alto
+(`0x089D7988`). Los terminadores son `0x0C` (finish) y `0x0D` (end); `0x0F` es
+`ret` y aparece antes del finish en las listas con sublista.
+
+Herramientas nuevas:
+
+- `src/ge/ge_decode.*` + `tools/ge_decode_test.cpp` (ctest): separa opcode e
+  inmediato, cuenta por opcode y exige consumir exactamente la lista.
+- `tools/diff_frames.py`: compara el frame del port con el del oraculo
+  (tolerancia, fraccion maxima y PNG de diferencias).
