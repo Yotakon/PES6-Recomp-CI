@@ -17,6 +17,8 @@ juego ni código ya recompilado de terceros.
 | `analysis/pes6_imports.csv` | 229 NID con nombre y dirección de stub |
 | `analysis/pes6_nids_resueltos.csv` | 120 NID con nombre extraídos de pspsdk |
 | `host/main.cpp` | Bootstrap: carga el ELF, registra el AOT y puede ejecutar |
+| `host/hle_audio.cpp` | HLE de sceAudio, sceSasCore y sceAtrac3plus; sink PCM |
+| `host/audio_device.cpp` | Salida AAudio del dispositivo (Android API 26+) |
 | `host/hle_extra.cpp` | ModuleMgr, sceUtility (guardado) y sceMpeg |
 | `scripts/generar_aot.sh` | Generación por lotes (convierte `instructions` a `size` y limpia el registro) |
 | `generated/` | Corpus AOT (derivado del juego, **ignorado por git**) |

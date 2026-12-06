@@ -12,7 +12,9 @@
 
 #include "psprecomp/runtime.hpp"
 
+#ifdef PES6_HAVE_VULKAN
 #include "ge/ge_present.hpp"
+#endif
 #include "overlay_aot.hpp"
 #include "hle_extra.hpp"
 
@@ -450,7 +452,9 @@ void pes6_install_core_hle(Runtime &rt) {
     // sceDisplaySetFrameBuf(topaddr, bufferwidth, pixelformat, sync)
     rt.register_hle("sceDisplay", 0x289D82FEu, [](Runtime &, AllegrexContext &c) {
         g_framebuf = c.gpr[4];
+#ifdef PES6_HAVE_VULKAN
         pes6::ge::pes6_ge_set_framebuffer(c.gpr[4], c.gpr[5], c.gpr[6]);
+#endif
         ret0(c);
     });  // SetFrameBuf
     rt.register_hle("sceDisplay", 0x0E20F177u, [](Runtime &, AllegrexContext &c) {

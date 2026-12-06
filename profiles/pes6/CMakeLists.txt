@@ -1,4 +1,8 @@
 
+set(PES6_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+set(PES6_GENERATED_DIR "${PES6_PROFILE_DIR}/generated")
+set(PES6_OVL_DIR "${PES6_PROFILE_DIR}/overlays")
+
 # GE: HLE, decodificador y presentacion (Vulkan si esta disponible)
 set(PES6_GE_SOURCES
     "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
@@ -15,13 +19,39 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
     list(APPEND PES6_GE_INCLUDES "${CMAKE_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")
     list(APPEND PES6_GE_LIBS "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
     set(PES6_GE_DEFS PES6_HAVE_VULKAN=1)
+    # ge_shaders.hpp lo genera un custom command del CMake raiz; el target
+    # tiene que esperar a que exista antes de compilar ge_vulkan.cpp.
+    if(NOT TARGET pes6_ge_shaders)
+        add_custom_target(pes6_ge_shaders
+            DEPENDS "${CMAKE_BINARY_DIR}/ge_shaders.hpp")
+    endif()
+    set(PES6_GE_DEPS pes6_ge_shaders)
 else()
     set(PES6_GE_DEFS "")
+    set(PES6_GE_DEPS "")
 endif()
 
-set(PES6_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-set(PES6_GENERATED_DIR "${PES6_PROFILE_DIR}/generated")
-set(PES6_OVL_DIR "${PES6_PROFILE_DIR}/overlays")
+# GE en una libreria de objetos: sus includes/defines de Vulkan no cambian las
+# lineas de compilacion del corpus AOT (si cambiaran, se recompilaria entero).
+add_library(pes6_ge_objects OBJECT ${PES6_GE_SOURCES})
+target_include_directories(pes6_ge_objects PRIVATE ${PES6_GE_INCLUDES}
+    "${PES6_PROFILE_DIR}/host"
+    "${CMAKE_SOURCE_DIR}/third_party/PSPRecomp/include")
+if(PES6_GE_DEFS)
+    target_compile_definitions(pes6_ge_objects PRIVATE ${PES6_GE_DEFS})
+endif()
+if(PES6_GE_DEPS)
+    add_dependencies(pes6_ge_objects ${PES6_GE_DEPS})
+endif()
+
+# Solo los dos ficheros de host que consultan PES6_HAVE_VULKAN; el corpus AOT
+# conserva sus flags y no se recompila al activar/desactivar Vulkan.
+if(PES6_GE_DEFS)
+    set_source_files_properties(
+        "${PES6_PROFILE_DIR}/host/main.cpp"
+        "${PES6_PROFILE_DIR}/host/hle_core.cpp"
+        PROPERTIES COMPILE_DEFINITIONS "${PES6_GE_DEFS}")
+endif()
 
 # Salida PCM real: AAudio es una libreria del sistema Android. Se comprueba
 # que el compilador pueda usar la API (Android 26+); si no, audio_device.cpp
@@ -71,15 +101,17 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "${PES6_OVL_DIR}/host/overlay_aot_stub.cpp"
         "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
         "${PES6_PROFILE_DIR}/host/audio_device.cpp"
-        "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
-        "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
-        "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp")
+        $<TARGET_OBJECTS:pes6_ge_objects>)
     target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host"
         "${PES6_OVL_DIR}/host"
         "${CMAKE_SOURCE_DIR}/src")
-    target_link_libraries(pes6_native PRIVATE psprecomp_core ${PES6_AUDIO_LIBS})
+    target_link_libraries(pes6_native PRIVATE psprecomp_core ${PES6_AUDIO_LIBS}
+        ${PES6_GE_LIBS})
     if(PES6_HAVE_AAUDIO)
         target_compile_definitions(pes6_native PRIVATE PES6_HAVE_AAUDIO=1)
+    endif()
+    if(PES6_GE_DEPS)
+        add_dependencies(pes6_native ${PES6_GE_DEPS})
     endif()
     return()
 endif()
@@ -87,7 +119,6 @@ endif()
 file(GLOB PES6_AOT CONFIGURE_DEPENDS "${PES6_GENERATED_DIR}/*.cpp")
 
 # Corpus AOT de overlays (opcional): profiles/pes6/overlays/generated/<slug>/
-set(PES6_OVL_DIR "${PES6_PROFILE_DIR}/overlays")
 file(GLOB PES6_OVL_AOT CONFIGURE_DEPENDS
     "${PES6_OVL_DIR}/generated/*/*.cpp"
     "${PES6_OVL_DIR}/generated/registro_overlays.cpp")
@@ -105,9 +136,7 @@ add_executable(pes6_native
     "${PES6_PROFILE_DIR}/host/hle_extra.cpp"
     "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
     "${PES6_PROFILE_DIR}/host/audio_device.cpp"
-    "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
-    "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
-    "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp"
+    $<TARGET_OBJECTS:pes6_ge_objects>
     ${PES6_AOT})
 
 target_include_directories(pes6_native PRIVATE
@@ -117,9 +146,13 @@ target_include_directories(pes6_native PRIVATE
     "${PES6_PROFILE_DIR}/host"
     "${CMAKE_SOURCE_DIR}/src")
 
-target_link_libraries(pes6_native PRIVATE psprecomp_core ${CMAKE_DL_LIBS} ${PES6_AUDIO_LIBS})
+target_link_libraries(pes6_native PRIVATE psprecomp_core ${CMAKE_DL_LIBS}
+    ${PES6_AUDIO_LIBS} ${PES6_GE_LIBS})
 if(PES6_HAVE_AAUDIO)
     target_compile_definitions(pes6_native PRIVATE PES6_HAVE_AAUDIO=1)
+endif()
+if(PES6_GE_DEPS)
+    add_dependencies(pes6_native ${PES6_GE_DEPS})
 endif()
 if(ANDROID)
     # Renderer del port Android: Vulkan (aun sin ventana en el host de consola).
