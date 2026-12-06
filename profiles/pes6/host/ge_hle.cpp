@@ -91,7 +91,14 @@ void rasterize_captured(psprecomp::Runtime &rt, const CapturedList &captured,
                         std::uint32_t id, std::uint32_t list) {
     if (captured.data == nullptr || captured.length < 4u) return;
     std::uint32_t address = 0, stride = 0, format = 0;
+#ifdef PES6_HAVE_VULKAN
     pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+#else
+    // Sin backend Vulkan no hay `ge_present` enlazado (CI x86_64 sin Vulkan).
+    (void)id;
+    (void)list;
+    return;
+#endif
     if (stride == 0u) return;
     const std::uint32_t canon = address & 0x1FFFFFFFu;
     std::uint8_t *base = nullptr;
