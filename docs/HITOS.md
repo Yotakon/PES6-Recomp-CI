@@ -24,7 +24,7 @@ parada "esperada" no sustituyen a un gate que devuelva codigo 0.
 
 | # | Hito | Gate principal |
 | --- | --- | --- |
-| 1 | Primer frame | PPM 512x272 presentado y `diff_frames.py` contra el oraculo con salida 0 |
+| 1 | Primer frame | PPM 512x272 presentado y `verificar_frame.sh` contra el menu del oraculo con salida 0 |
 | 2 | Menu navegable | Entrada reproducible y navegacion ida/vuelta con frames distintos y retorno estable |
 | 3 | Partido | Kickoff, reloj avanzando y 60 s de juego sin paradas no controladas |
 | 4 | Audio | PCM de juego no silencioso y dispositivo AAudio abierto |
@@ -34,31 +34,57 @@ parada "esperada" no sustituyen a un gate que devuelva codigo 0.
 ## 1. Primer frame
 
 **Objetivo:** el juego llama a `sceDisplaySetFrameBuf` y el host presenta ese
-framebuffer como una imagen 512x272 comparable al oraculo de PPSSPP.
+framebuffer como un PPM 512x272 comparable al oraculo de PPSSPP, cuya zona
+visible es 480x272. El oraculo es la pantalla de seleccion de idioma (primer
+menu de PES 6), no el primer frame negro del arranque.
 
-**Estado 2026-12-06:** el arranque llama a `sceDisplaySetFrameBuf` (0x04044000,
-512 px, formato 5551) y el Presenter Vulkan genera un PPM de 417.792 bytes con
-`ok=1`. El contenido es **negro** porque las listas GE se capturan pero aun no
-se ejecutan contra el renderer; falta el interprete GE (estado + vertices).
+**Estado 2026-12-06 (tarde):** el arranque llama a `sceDisplaySetFrameBuf`
+(0x04044000, 512 px, formato 5551) y el Presenter Vulkan genera un PPM de
+417.792 bytes con `ok=1`, pero el contenido sigue siendo **negro uniforme**:
+las listas GE se capturan y aun no se ejecutan contra el renderer. El gate
+falla con salida 2, que es el resultado esperado hasta que exista el interprete
+GE (estado + vertices). No se sube la tolerancia para disimularlo.
+
+### Origen del oraculo de menu
 
 ```sh
-mkdir -p build/evidencia/primer_frame
-PES6_PRESENT=1 \
-PES6_FRAME_OUT=build/evidencia/primer_frame/frame.ppm \
-build/all/pes6/pes6_native assets/pes6_EBOOT.ELF --run 50000000 \
+mkdir -p build/evidencia/primer_frame/oraculo
+tools/oraculo_menu.sh "$HOME/pes6data/ULES00476.iso" \
+  build/evidencia/primer_frame/oraculo 1235 "0 3 6 9 12 15 18" \
+  > build/evidencia/primer_frame/oraculo.log 2>&1
+
+# Frames 0 y 3 s: negro. Desde 6 s: seleccion de idioma (English/Francais/
+# Deutsch/Italiano/Espanol), que se mantiene hasta 18 s.
+# El elegido es el de 15 s; se copia como referencia fija del gate.
+cp build/evidencia/primer_frame/oraculo/oraculo_015.png \
+   build/evidencia/primer_frame/oraculo/menu.png
+cp build/evidencia/primer_frame/oraculo/oraculo_015.bin \
+   build/evidencia/primer_frame/oraculo/menu.bin
+sha256sum build/evidencia/primer_frame/oraculo/menu.png
+# 1607f07faf59e9d1c599dd7d66485146d048921560cd5b33ae52c859cd1a26a6
+```
+
+`oraculo_menu.sh` lanza el unico PPSSPPHeadless permitido
+(`~/pptest/PPSSPPHeadless-native/PPSSPPHeadless`, b912959) con `taskset -c 0-3`
+y `nice -n 19` en segundo plano, captura a tiempos **emulados** y deja
+`comando.txt`, `info.tsv`, `capturas.tsv`, `contacto.png` y `SHA256SUMS`.
+`eleccion.txt` justifica el frame: 330 colores, 54.9 % de pixeles fuera del
+color dominante y bbox 36,55..443,230; coincide bit a bit con el oraculo
+anterior de `build/ge/oracle/frame.png`.
+
+### Frame del port y gate
+
+```sh
+PES6_PRESENT=1 PES6_FRAME_OUT=build/evidencia/primer_frame/frame.ppm \
+  build/auto/pes6/pes6_native --run 3500000 \
   > build/evidencia/primer_frame/run.out \
   2> build/evidencia/primer_frame/run.log
 
-# El oraculo deja build/ge/oracle/frame.png y las listas del GE.
-tools/oraculo_ge.sh "$HOME/pes6data/ULES00476.iso" 1234 90 \
-  > build/evidencia/primer_frame/oraculo.log 2>&1
-
-python3 tools/diff_frames.py \
-  build/evidencia/primer_frame/frame.ppm build/ge/oracle/frame.png \
-  --tol 8 --max-frac 0.01 \
-  --out build/evidencia/primer_frame/diff.png \
-  > build/evidencia/primer_frame/diff.log 2>&1
-echo $? > build/evidencia/primer_frame/diff.exit
+tools/verificar_frame.sh build/evidencia/primer_frame/frame.ppm \
+  build/evidencia/primer_frame/oraculo/menu.png \
+  --out-dir build/evidencia/primer_frame \
+  > build/evidencia/primer_frame/verificar.log 2>&1
+echo $? > build/evidencia/primer_frame/verificar.exit
 ```
 
 Comprobaciones:
@@ -66,37 +92,74 @@ Comprobaciones:
 1. `run.log` contiene `[ge] present 512x272 swapchain=si`; no contiene
    `backend Vulkan no disponible`, `No recompiled function` ni
    `sin hilos listos`.
-2. `frame.ppm` es un PPM `P6`, con cabecera `512 272` y 255 niveles. Se
-   verifica sin depender de Pillow:
-   `head -c 15 frame.ppm | od -An -c` y el tamano de pixeles
-   `512 * 272 * 3 = 417792` bytes.
-3. El PPM tiene contenido real: no es uniforme. Al menos el 10 % de los pixeles
-   difiere del color dominante y el bounding box de esa diferencia cubre al
-   menos el 30 % del ancho y el 20 % del alto. El script de comprobacion se
-   guarda junto a la evidencia.
-4. `diff.exit` vale `0`. `diff.log` no debe contener
-   `tamanos distintos`; `--max-frac 0.01` es el limite de pixeles distintos por
-   redondeo de color, y `--tol 8` solo admite diferencias de canal por
-   conversion 565/5551. No se sube la tolerancia para que pase.
-5. La geometria es la del oraculo: misma resolucion, sin reescalado, sin
-   desplazamiento de una fila o columna. Un desplazamiento de un pixel mueve
-   los bordes de texto y supera el 1 % de diferencia, asi que el gate 4 lo
-   detecta. Revision manual de `frame.ppm` y `diff.png`: HUD/menu completo, sin
-   filas duplicadas ni contenido cortado, aspecto 512:272.
-6. La parada del proceso es `Dispatch limit` (o el fin normal del guion de
-   entrada), nunca una excepcion de memoria, instruccion no soportada o
+2. `frame.ppm` es un PPM `P6`, cabecera `512 272`, maxval 255 y exactamente
+   `512 * 272 * 3 = 417792` bytes de pixeles. Lo valida `verificar_frame.sh`
+   sin depender de Pillow.
+3. El oraculo es `menu.png`, 480x272, capturado del framebuffer del GE por
+   PPSSPP (no una captura de ventana, no un frame del arranque). Su SHA-256 es
+   el de arriba; si cambia, se regenera y se vuelve a elegir el menu.
+4. Geometria: el unico ajuste es `--fit crop --crop-x 0`, que recorta las 512
+   columnas del port a las 480 visibles (`x=0..479`); el oraculo no se toca y
+   no se reescala nada. Las 32 columnas de mas son stride del framebuffer, no
+   geometria visible. Un desplazamiento de una fila o columna mueve los bordes
+   del texto y aparece en el `bbox`; no se corrige con tolerancia.
+5. Umbral: `diff_frames.py --tol 8 --max-frac 0.01 --max-mean 4.0`.
+   - `--tol 8` admite solo diferencias de canal por redondeo 5551/565.
+   - `--max-frac 0.01` admite como maximo el 1 % de pixeles distintos.
+   - `--max-mean 4.0` limita la diferencia media por canal y detecta un
+     desplazamiento global pequeno que `--tol 8` ocultaria.
+   - Un frame negro/uniforme no se evalua solo por pixeles: si el color
+     dominante cubre >= 99,9 % o la luminancia media es < 2, devuelve 2
+     ("FRAME SIN CONTENIDO") y no cuenta como aprobado.
+6. Revision manual: `diff.png` no debe mostrar diferencias generalizadas (el
+   frame negro deja en rojo toda la zona del menu) y `frame.ppm` debe mostrar
+   el mismo menu, sin filas duplicadas ni contenido cortado. La fila del idioma
+   seleccionado tiene brillo animado: una diferencia limitada a
+   `x=50..429 y=106..133` es fase de animacion y se resuelve capturando el
+   frame del port en la misma fase, no subiendo el umbral. Una diferencia
+   fuera de esa banda es geometria o contenido.
+7. La parada es el fin normal de `--run` (`scheduler: 3500000 despachos` en
+   `run.out`), nunca una excepcion de memoria, instruccion no soportada o
    import sin HLE.
 
-Evidencia: `frame.ppm`, su `sha256sum`, `run.log`, `run.out`, `diff.log`,
-`diff.exit`, `diff.png`, `oraculo.log` y el SHA-256 de
-`build/ge/oracle/frame.png`.
+### Resultado actual (fallo esperado)
+
+```text
+A frame.ppm   512x272  dominante=(0,0,0) 100.0%  colores=1  luma=0.00
+B menu.png    480x272  dominante=(0,0,0)  45.1%  colores=330 luma=69.44
+ajuste: recorte 512x272 -> 480x272 (x=0..479)
+distintos=71660/130560 (54.887%)  media=68.387  max=255  tol=8
+bbox x=36..443 y=55..230 (55.0% del area)
+FRAME SIN CONTENIDO (A): uniforme (100.0% del color (0, 0, 0))
+salida 2
+```
+
+El 54,887 % y la media 68,387 son la diferencia real entre un frame negro y el
+menu; `diff.png` marca en rojo toda la zona del menu (71.660 px, el fondo negro
+coincide). La causa del fallo no es el umbral: A tiene un solo color y
+luminancia 0, y el gate rechaza cualquier frame vacio. Cuando el interprete GE
+dibuje la lista del menu, `diff.exit` debe ser 0 y el `bbox` debe quedar dentro
+del menu.
+
+**Autoprueba del arnes:** el mismo `menu.png` embebido en un PPM 512x272 (480
+columnas utiles + 32 negras de stride) pasa con 0 pixeles (`prueba_arnes/`).
+El mismo contenido reescalado 512->480 con `--fit scale` da 16,135 % y falla,
+lo que confirma que el ajuste correcto es el recorte, no el reescalado. El negro
+de nuestro port da 54,887 % y salida 2 en tres ejecuciones consecutivas.
+
+Evidencia en `build/evidencia/primer_frame/`: `frame.ppm` y su SHA-256,
+`run.log`, `run.out`, `verificar.log` (y `verificar.1..3.log`),
+`verificar.exit`, `diff.log`, `diff.exit`, `diff.png`, `prueba_arnes/` y
+`oraculo/` con sus frames, `menu.png`, `comando.txt`, `capturas.tsv`,
+`eleccion.txt` y `SHA256SUMS`.
 
 **No cuenta como terminado:** un PPM negro o de un color; que solo se haya
 llamado a `sceDisplaySetFrameBuf`; un frame generado por un test o por el
-presenter con VRAM sintetica; comparar contra una captura reescalada o de otra
-resolucion; aprobar con `--tol 32`, `--max-frac 0.05` o recortando la imagen;
-presentar sin `PES6_FRAME_OUT` y afirmar que se vio; o un frame que solo se
-obtiene saltando despachos con `PES6_NO_SKIP`.
+presenter con VRAM sintetica; comparar contra una captura reescalada, de otra
+resolucion o recortada del oraculo (solo se permite recortar el margen de
+stride 512->480 del port); aprobar con `--tol 32`, `--max-frac 0.05` o
+subiendo `--max-mean`; presentar sin `PES6_FRAME_OUT` y afirmar que se vio; o un
+frame que solo se obtiene saltando despachos con `PES6_NO_SKIP`.
 
 ## 2. Menu navegable
 
