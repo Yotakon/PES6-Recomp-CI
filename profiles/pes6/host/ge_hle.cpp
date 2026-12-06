@@ -9,6 +9,7 @@
 //   PES6_GE_LOG=N    registra los N primeros eventos (listas, sync, break)
 //   PES6_GE_DUMP=dir vuelca cada lista a dir/list_NNNN.bin
 //   PES6_GE_WORDS=N  imprime las N primeras palabras de cada lista
+//   PES6_GE_STATE_LOG=1 aplica el estado de cada lista y resume comandos/PRIM
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +20,7 @@
 
 #include "ge/ge_decode.hpp"
 #include "ge/ge_list.hpp"
+#include "ge/ge_state.hpp"
 #include "psprecomp/runtime.hpp"
 
 namespace psprecomp {
@@ -53,6 +55,16 @@ struct GeCallback {
     std::uint32_t finish_arg = 0;
 };
 std::map<std::uint32_t, GeCallback> g_callbacks;
+
+// Estado del GE reconstruido. Los registros persisten entre listas; los
+// contadores se reinician con ge_state_begin_list en cada captura.
+pes6::ge::GeState g_ge_state;
+
+// Estructura de una lista ya leida de RAM del guest.
+struct CapturedList {
+    const std::uint8_t *data = nullptr;
+    std::size_t length = 0;
+};
 
 // El GE de verdad avisa al juego cuando termina una lista; PES 6 recicla sus
 // buffers de comandos desde ese callback. Sin invocarlo, el pool se agota, el
@@ -101,6 +113,14 @@ bool log_event() {
     return true;
 }
 
+bool state_log_enabled() {
+    static const bool enabled = [] {
+        const char *env = std::getenv("PES6_GE_STATE_LOG");
+        return env != nullptr && *env != '\0' && *env != '0';
+    }();
+    return enabled;
+}
+
 // Lee hasta `wanted` bytes de RAM del guest, recortando si el puntero cruza el
 // final del mapa. Devuelve nullptr si ni una palabra es valida.
 const std::uint8_t *read_guest(Runtime &rt, std::uint32_t address,
@@ -117,8 +137,8 @@ const std::uint8_t *read_guest(Runtime &rt, std::uint32_t address,
     return nullptr;
 }
 
-void capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
-                  const char *tag, std::uint32_t id) {
+CapturedList capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
+                          const char *tag, std::uint32_t id) {
     init_config();
     std::size_t wanted = pes6::ge::guess_length(list, stall, kMaxListBytes);
     if (wanted <= 4u) wanted = kDefaultListBytes;
@@ -127,7 +147,7 @@ void capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
     if (data == nullptr) {
         std::fprintf(stderr, "[ge] %s id=%u lista 0x%08X no legible\n", tag, id,
                      list);
-        return;
+        return {};
     }
     // Con stall=0 no hay longitud: se corta en el terminador habitual de una
     // display list (0x0C000000 fin / 0x0D000000 fin con interrupcion) para no
@@ -179,11 +199,14 @@ void capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
         std::fprintf(stderr, "\n");
     }
     ++g_list_index;
+    return {data, got};
 }
 
 }  // namespace
 
 void pes6_install_ge(Runtime &rt) {
+    pes6::ge::ge_state_reset(g_ge_state);
+    pes6::ge::ge_state_global_reset();
     const bool verbose = log_event();
     if (verbose) std::fprintf(stderr, "[ge] HLE de sceGe_user instalado (G0)\n");
 
@@ -203,8 +226,20 @@ void pes6_install_ge(Runtime &rt) {
             const std::uint32_t arg = c.gpr[7];
             const std::uint32_t id = g_next_list_id++;
             g_list_stall[id] = stall;
-            capture_list(rt_, list, stall,
-                         nid == 0xAB49E76Au ? "enqueue" : "enqueue-head", id);
+            const CapturedList captured =
+                capture_list(rt_, list, stall,
+                             nid == 0xAB49E76Au ? "enqueue" : "enqueue-head", id);
+            if (captured.data != nullptr) {
+                // El estado se aplica siempre (los registros persisten como en
+                // el hardware); el resumen solo se imprime con el log activo.
+                const auto decoded = pes6::ge::decode(captured.data, captured.length);
+                pes6::ge::ge_state_begin_list(g_ge_state);
+                pes6::ge::ge_state_apply_list(g_ge_state, decoded);
+                if (state_log_enabled()) {
+                    std::fprintf(stderr, "[ge] state id=%u list=0x%08X %s\n", id, list,
+                                 pes6::ge::ge_state_summary(g_ge_state).c_str());
+                }
+            }
             // El finish no se dispara aqui: en hardware llega cuando el GE
             // termina la lista, y el juego lo observa con ListSync/DrawSync.
             if (g_callbacks.count(cbid) != 0u) g_pending_lists[id] = {cbid, arg, list};
