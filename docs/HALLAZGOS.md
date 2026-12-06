@@ -177,6 +177,14 @@ módulo bajo demanda en `bloque * 0x800`. El HLE construye el índice al abrir
 lectura de 2048 B. En la traza de arranque no hay ninguna lectura de módulo: el
 juego se queda en el bucle de presentación esperando entrada.
 
+El gestor de módulos propio del juego está en `0x08879A18` (init, tablas en
+`0x08A07DF4`/`0x08A07DFC`), instala desde buffer en `0x08879D74`
+(`a0`=índice, `a1`=buffer con `MWo3`) y monta en `0x0887A17C` (`a0`=base ya
+copiada). El HLE engancha la lectura y, con `PES6_OVL_MOUNT_HOOK`, también
+`0x08879D74`/`0x0887A17C` por pre-dispatch/pre-chained; así el registro no
+depende de que el juego pida la escena ni de que la lectura empiece en la
+cabecera.
+
 En RAM el texto se copia en `load` y los datos en `load + text + 0x40`: el
 hueco de 0x40 B lo rellena el cargador y los `lui/addiu` de los propios
 overlays apuntan a esa dirección. Los ELF sintéticos marcan `.text` como R|X (5)

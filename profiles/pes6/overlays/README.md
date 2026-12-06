@@ -93,6 +93,12 @@ están implementadas las variantes asíncronas (`sceIoOpenAsync`,
 `sceIoReadAsync`, `sceIoLseekAsync`, `sceIoWaitAsync`, `sceIoPollAsync`,
 `sceIoCloseAsync`), que el EBOOT importa.
 
+Con `PES6_OVL_MOUNT_HOOK=1` se enganchan además los puntos de montaje del gestor
+del juego (`0x08879D74` instalador, `0x0887A17C` montaje, `0x0887A040`
+descriptor) por pre-dispatch/pre-chained; sirve cuando la lectura no empieza en
+la cabecera o llega por DMA. Activa el observador de cadenas y ralentiza, así
+que es opcional.
+
 Sin `generated/`, CMake compila `host/overlay_aot_stub.cpp` y
 `registrar_overlay_aot` devuelve `false`; así el binario enlaza aunque todavía
 no se haya generado el AOT de overlays.
