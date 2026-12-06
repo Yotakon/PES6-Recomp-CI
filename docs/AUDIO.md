@@ -105,8 +105,10 @@ nulo, y `sceAudioChReserve` + `OutputBlocking` entrega exactamente 256 frames al
 sink. El fuente compila sin avisos con `-Wall -Wextra`.
 
 La ruta AAudio se probo en el dispositivo con un tono de 440 Hz: el stream abre
-a 44.100 Hz, escribe los bloques y cierra sin errores. Falta confirmarlo con el
-juego real y medir underruns/latencia.
+a 44.100 Hz, escribe los bloques y cierra sin errores. El binario integrado
+(`build/all`) abre y cierra el dispositivo correctamente. En una pasada de 30 M
+despachos el arranque abre `0_sound.afs` pero todavia no llega a `sceSasInit`
+ni a `sceAudioOutput*`; el primer frame audible del juego queda pendiente.
 
 ## Pendiente
 
