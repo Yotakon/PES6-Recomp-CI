@@ -43,7 +43,7 @@ jobs:
           gh release download "$TAG" --pattern generated.zip --dir corpus -R "$GITHUB_REPOSITORY"
           mkdir -p profiles/pes6/generated
           unzip -q corpus/generated.zip -d profiles/pes6/generated
-          ls profiles/pes6/generated | head
+          ls profiles/pes6/generated | head -n 20 || true
 
       - name: Framework host (codegen de overlays)
         run: |
@@ -60,7 +60,7 @@ jobs:
           mkdir -p assets
           cp corpus/pes6_over.afs assets/pes6_over.afs
           PSP_RECOMP=build/fw/psp_recomp bash profiles/pes6/overlays/scripts/generar_aot.sh
-          ls profiles/pes6/overlays/generated | head
+          ls profiles/pes6/overlays/generated | head -n 20 || true
 
       - name: Configurar (Android arm64)
         run: |
