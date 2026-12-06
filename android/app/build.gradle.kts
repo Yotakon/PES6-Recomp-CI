@@ -11,8 +11,8 @@ android {
         applicationId = "com.yotakon.pes6recomp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "0.5.2"
+        versionCode = 13
+        versionName = "0.5.3"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
