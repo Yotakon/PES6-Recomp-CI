@@ -69,15 +69,17 @@ los primeros 50 stubs de import (`jr $ra` de 8 B) como si fueran funciones.
 
 ## Verificacion de la cadena (2026-12-04)
 
-- `pes6_native` enlaza y arranca: **4.650 funciones registradas** con el corpus
-  base (4.421 AOT + 229 wrappers). Con los 233 candidatos verificados se generó
-  un corpus de 4.654 funciones / 274.616 instrucciones / 16 lotes / 42 MB; el
-  build de ese corpus queda pendiente de verificar.
-- `--run` y `--trace` son el punto de entrada actual; el perfil ya registra los
-  229 stubs HLE y 31 handlers reales de arranque (memoria, tiempo, hilos, ctrl,
-  display y ficheros). El arranque completo sigue sin verificar.
+- `pes6_native` enlaza y arranca. El binario completo (corpus + overlays +
+  resume) pesa **452 MB** y registra **98.141 funciones**; con `--run 10000000`
+  completa 10 M de despachos con 5 hilos (user_main + 3 kt + principal).
+- `--run`/`--trace` son el punto de entrada; el perfil registra los 229 stubs,
+  los handlers de núcleo, audio, GE y `hle_extra` (ModuleMgr, sceUtility,
+  sceMpeg). El arranque hasta el menú jugable sigue sin verificar.
 - El corpus ya no se trunca: `sub_08804000` cubre sus 60 instrucciones
   (`0x08804000`-`0x088040EC`) y `sub_0898EC08` ejecuta su `jr $ra`.
+- Build GE: `PES6_GE_SOURCES` se define después de `PES6_PROFILE_DIR` y se
+  compila en `pes6_ge_objects`; antes faltaba `ge_present.cpp` en el enlace
+  (`undefined symbol pes6_ge_set_framebuffer`).
 
 ## Cobertura real del ELF principal
 
@@ -162,8 +164,10 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
 - Los nombres de los NID se resuelven con `tools/nids_pspsdk.py` a partir de
   los `.a` de pspsdk: `pes6_nids_resueltos.csv` cubre 120 de los 229.
 - Prueba de humo (`build/tmp/test_hle_extra.cpp`, no versionada):
-  ModuleId=1, guardado 16 B, load 16 B, estado 2/3/4, `sceMpegCreate` y frame
-  negro con Y=16/Cb=128 → `HLE_EXTRA_OK`.
+  ModuleId=1, guardado 16 B, load 16 B, lista, estado 2/3/4, `sceMpegCreate`
+  y frame negro con Y=16/Cb=128 → `HLE_EXTRA_OK`. En el binario completo el
+  arranque llega a 10 M de despachos con 5 hilos; para ejercitar guardado/
+  sceMpeg hace falta pasar del menú (input).
 
 ## Imports
 
