@@ -161,6 +161,12 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
   directorio y SIZES/GETSIZE informan de espacio libre; FILES rellena
   `fileList`. Al guardar se escribe `PARAM.SFO` y los `ICON0.PNG`,
   `ICON1.PMF`, `PIC1.PNG` y `SND0.AT3` que aporte el juego.
+- **Resto de plataforma**: UMD (disco presente/listo, activar/desactivar y
+  callbacks), power/suspend/volatile mem, RTC local, USB como error definitivo,
+  InterruptManager, Stdio (fds 0/1/2), Io chdir/ioctl/rename y LoadExec
+  (`sceKernelExitGame` detiene el host).
+- **ThreadMan extra**: event flags reales (create/set/clear/wait/delete/refer),
+  callbacks, alarmas, sleep/wakeup, prioridad, exit y delete de hilo.
 - **sceMpeg (24 NID)**: `Init/Finish`, `QueryMemSize`, `Create/Delete`,
   ringbuffer (`QueryMemSize/Construct/Destruct/Put/AvailableSize`), streams,
   `InitAu/GetAvcAu/GetAtracAu`, y `AvcDecode*` con **frames negros YCbCr
@@ -185,9 +191,9 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
 - 229 NID en 28 modulos. Concentracion: ThreadMan 31, sceMpeg 24, sceSasCore 21,
   sceUtility 17, IoFileMgr 17, sceGe_user 11, sceAtrac3plus 10, sceAudio 9.
 - `configs/nids.csv` del framework solo tiene 42 entradas (las que usa VCS):
-  **82 de los 229 NID de PES 6 quedan sin nombre**. `tools/nids_pspsdk.py`
-  extrae el mapa de los `.a` de pspsdk y deja 147 resueltos en
-  `pes6_nids_resueltos.csv`; el resto hay que resolverlo por NID/NID-db.
+  **solo 4 de los 229 NID de PES 6 quedan sin nombre**. `tools/nids_pspsdk.py`
+  extrae el mapa de los `.a` de pspsdk y deja 225 resueltos en
+  `pes6_nids_resueltos.csv`; los 4 restantes son NID sin símbolo en pspsdk.
 - El perfil importa el HLE de `ThreadManForUser`, `IoFileMgrForUser`,
   `SysMemUserForUser`, `ModuleMgrForUser`, `LoadExecForUser`, `UtilsForUser`,
   `sceCtrl`, `sceDisplay` y `sceGe_user` antes de poder dibujar nada.

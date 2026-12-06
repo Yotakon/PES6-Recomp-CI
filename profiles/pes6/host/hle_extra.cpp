@@ -8,9 +8,11 @@
 #include "hle_extra.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -869,6 +871,130 @@ void install_network_stubs(Runtime &rt) {
     }
 }
 
+// ---- resto de HLE de plataforma ------------------------------------------
+//
+// Modulos que el juego importa pero no forman parte del bucle de render:
+// UMD, power, RTC, USB, suspend, interrupciones, stdio, io y LoadExec.
+
+std::filesystem::path host_path(std::string path) {
+    const std::string disc = "disc0:/PSP_GAME/USRDIR/";
+    const std::string ms = "ms0:/";
+    if (path.rfind(disc, 0) == 0) return std::filesystem::path("assets") / path.substr(disc.size());
+    if (path.rfind("disc0:", 0) == 0) return std::filesystem::path("assets") / path.substr(6);
+    if (path.rfind(ms, 0) == 0) return std::filesystem::path("assets") / "ms0" / path.substr(ms.size());
+    if (path.rfind("umd0:", 0) == 0) return std::filesystem::path("assets") / path.substr(5);
+    return std::filesystem::path("assets") / path;
+}
+
+void install_rest_hle(Runtime &rt) {
+    // UMD: disco presente y listo; las esperas no bloquean.
+    rt.register_hle("sceUmdUser", 0x46EBB729u,  // CheckMedium
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = 1u; });
+    rt.register_hle("sceUmdUser", 0x6B4A146Cu,  // GetDriveStat
+                    [](Runtime &, AllegrexContext &c) {
+                        c.gpr[2] = 0x32u;  // PRESENT|INITED|READY
+                    });
+    for (std::uint32_t nid : {0x4A9E5E29u, 0x8EF08FCEu, 0x6AF9B50Au,
+                              0xC6183D47u, 0xE83742BAu}) {
+        rt.register_hle("sceUmdUser", nid,
+                        [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    }
+    rt.register_hle("sceUmdUser", 0xAEE7404Du,  // RegisterUMDCallBack
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = 0x5000u; });
+    rt.register_hle("sceUmdUser", 0xBD2BDE07u,  // UnRegisterUMDCallBack
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+
+    // Energia, suspend y memoria volatil.
+    rt.register_hle("scePower", 0x04B7766Eu,  // RegisterCallback
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = 0x5100u; });
+    for (const char *library : {"scePower", "sceSuspendForUser"}) {
+        rt.register_hle(library, 0x090CCB3Fu, [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+        rt.register_hle(library, 0xEADB1BD7u, [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+        rt.register_hle(library, 0x3AEE7261u, [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+        rt.register_hle(library, 0x3E0271D3u, [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+        rt.register_hle(library, 0xA569E425u, [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    }
+
+    // RTC local.
+    rt.register_hle("sceRtc", 0xE7C27D1Bu,  // GetCurrentClockLocalTime
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::time_t now = std::time(nullptr);
+                        std::tm tm{};
+                        localtime_r(&now, &tm);
+                        const std::uint32_t dst = c.gpr[4];
+                        if (dst != 0u && rt.memory().contains(dst, 16u)) {
+                            rt.memory().store16(dst + 0u, static_cast<std::uint16_t>(tm.tm_year + 1900));
+                            rt.memory().store16(dst + 2u, static_cast<std::uint16_t>(tm.tm_mon + 1));
+                            rt.memory().store16(dst + 4u, static_cast<std::uint16_t>(tm.tm_mday));
+                            rt.memory().store16(dst + 6u, static_cast<std::uint16_t>(tm.tm_hour));
+                            rt.memory().store16(dst + 8u, static_cast<std::uint16_t>(tm.tm_min));
+                            rt.memory().store16(dst + 10u, static_cast<std::uint16_t>(tm.tm_sec));
+                            rt.memory().store32(dst + 12u, 0u);
+                        }
+                        c.gpr[2] = kOk;
+                    });
+
+    // USB: no soportado; el juego desactiva la opcion.
+    for (std::uint32_t nid : {0x586DB82Cu, 0xAE5DE6AFu, 0xC2464FA0u, 0xC572A9C8u}) {
+        rt.register_hle("sceUsb", nid,
+                        [](Runtime &, AllegrexContext &c) { c.gpr[2] = kNetNotSupported; });
+    }
+
+    // Interrupciones y stdio.
+    for (std::uint32_t nid : {0xCA04A2B9u, 0xD61E6961u, 0xFB8E22ECu}) {
+        rt.register_hle("InterruptManager", nid,
+                        [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    }
+    rt.register_hle("StdioForUser", 0x172D316Eu, [](Runtime &, AllegrexContext &c) { c.gpr[2] = 0u; });
+    rt.register_hle("StdioForUser", 0xA6BAB2E9u, [](Runtime &, AllegrexContext &c) { c.gpr[2] = 1u; });
+    rt.register_hle("StdioForUser", 0xF78BA90Au, [](Runtime &, AllegrexContext &c) { c.gpr[2] = 2u; });
+
+    // Io: chdir/ioctl/rename.
+    rt.register_hle("IoFileMgrForUser", 0x55F4717Du,
+                    [](Runtime &rt, AllegrexContext &c) {
+                        (void)rt.memory().read_c_string(c.gpr[4], 512);
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("IoFileMgrForUser", 0x63632449u,
+                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    rt.register_hle("IoFileMgrForUser", 0x779103A0u,
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::string from = rt.memory().read_c_string(c.gpr[4], 512);
+                        const std::string to = rt.memory().read_c_string(c.gpr[5], 512);
+                        std::error_code ec;
+                        std::filesystem::rename(host_path(from), host_path(to), ec);
+                        c.gpr[2] = ec ? static_cast<std::uint32_t>(-1) : kOk;
+                    });
+
+    // Libc: tiempo.
+    rt.register_hle("UtilsForUser", 0x27CC57F0u,  // time
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::time_t now = std::time(nullptr);
+                        wr32(rt, c.gpr[4], static_cast<std::uint32_t>(now));
+                        c.gpr[2] = static_cast<std::uint32_t>(now);
+                    });
+    rt.register_hle("UtilsForUser", 0x91E4F6A7u,  // clock
+                    [](Runtime &, AllegrexContext &c) {
+                        c.gpr[2] = static_cast<std::uint32_t>(std::clock());
+                    });
+    rt.register_hle("UtilsForUser", 0x71EC4271u,  // gettimeofday
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const auto now = std::chrono::system_clock::now().time_since_epoch();
+                        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(now).count();
+                        wr32(rt, c.gpr[4], static_cast<std::uint32_t>(us / 1000000));
+                        wr32(rt, c.gpr[4] + 4u, static_cast<std::uint32_t>(us % 1000000));
+                        c.gpr[2] = kOk;
+                    });
+
+    // LoadExec: salir del juego detiene el host.
+    rt.register_hle("LoadExecForUser", 0x05572A5Fu,  // sceKernelExitGame
+                    [](Runtime &rt, AllegrexContext &c) {
+                        std::fprintf(stderr, "[hle] sceKernelExitGame\n");
+                        rt.stop("sceKernelExitGame");
+                        c.gpr[2] = kOk;
+                    });
+}
+
 }  // namespace
 
 void pes6_note_overlay_module(const char *name, std::uint32_t load_address,
@@ -898,6 +1024,7 @@ void pes6_install_extra_hle(Runtime &rt) {
     install_utility(rt);
     install_mpeg(rt);
     install_network_stubs(rt);
+    install_rest_hle(rt);
 }
 
 }  // namespace psprecomp

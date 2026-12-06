@@ -109,6 +109,25 @@ std::uint64_t siguiente_vblank() {
 }
 struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
 std::map<std::uint32_t, ThreadInfo> g_threads;
+std::map<std::uint32_t, std::uint32_t> g_thread_priority;
+
+struct EventFlagState {
+    std::uint32_t attr = 0;
+    std::uint32_t init_bits = 0;
+    std::uint32_t bits = 0;
+    std::string name;
+    struct Waiter { std::uint32_t uid; std::uint32_t bits; std::uint32_t wait; };
+    std::deque<Waiter> waiters;
+};
+std::map<std::uint32_t, EventFlagState> g_events;
+std::uint32_t g_next_event = 0x4000u;
+
+struct CallbackState { std::uint32_t function = 0; std::uint32_t arg = 0; };
+std::map<std::uint32_t, CallbackState> g_callbacks;
+std::uint32_t g_next_callback = 0x4200u;
+struct AlarmState { std::uint32_t handler = 0; std::uint32_t arg = 0; std::uint32_t delay = 0; };
+std::map<std::uint32_t, AlarmState> g_alarms;
+std::uint32_t g_next_alarm = 0x4400u;
 // Cola de hilos arrancados: el boot crea y arranca varios seguidos, asi que una
 // sola ranura perdia todos menos el ultimo.
 constexpr std::size_t kPendingMax = 16;
@@ -175,6 +194,10 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
     auto *dst = rt.memory().raw_pointer(dst_addr, len);
     if (dst == nullptr) return -1;
     const std::size_t got = std::fread(dst, 1, len, it->second);
+    if (std::getenv("PES6_IO_LOG")) {
+        std::fprintf(stderr, "[io] fd=%d len=%u got=%zu pos=%ld\n", fd, len, got,
+                     std::ftell(it->second));
+    }
     if (got) registrar_overlay_desde_lectura(rt, dst, got);
     return static_cast<std::int64_t>(got);
 }
@@ -272,6 +295,191 @@ bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen, std::
 }
 
 std::size_t pes6_dropped_threads() { return g_pending_dropped; }
+
+bool event_matches(std::uint32_t value, std::uint32_t bits, std::uint32_t wait) {
+    return (wait & 1u) != 0u ? (value & bits) != 0u : (value & bits) == bits;
+}
+
+void install_thread_extras(Runtime &rt) {
+    const auto wake_events = [](EventFlagState &flag) {
+        for (auto it = flag.waiters.begin(); it != flag.waiters.end();) {
+            if (event_matches(flag.bits, it->bits, it->wait)) {
+                g_woken.push_back(it->uid);
+                it = flag.waiters.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    };
+
+    // Event flags reales (las entradas viejas quedan sustituidas al final).
+    rt.register_hle("ThreadManForUser", 0x55C20A00u, [](Runtime &rt, AllegrexContext &c) {
+        const std::uint32_t uid = g_next_event++;
+        EventFlagState flag;
+        flag.attr = c.gpr[5];
+        flag.init_bits = c.gpr[6];
+        flag.bits = c.gpr[6];
+        flag.name = rt.memory().read_c_string(c.gpr[4], 32);
+        g_events[uid] = std::move(flag);
+        c.gpr[2] = uid;
+    });
+    rt.register_hle("ThreadManForUser", 0x1FB15A32u, [wake_events](Runtime &, AllegrexContext &c) {
+        auto it = g_events.find(c.gpr[4]);
+        if (it != g_events.end()) {
+            it->second.bits |= c.gpr[5];
+            wake_events(it->second);
+        }
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0x812346E4u, [](Runtime &, AllegrexContext &c) {
+        auto it = g_events.find(c.gpr[4]);
+        if (it != g_events.end()) it->second.bits &= ~c.gpr[5];
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0x402FCF22u, [](Runtime &rt, AllegrexContext &c) {
+        auto it = g_events.find(c.gpr[4]);
+        if (it == g_events.end()) { c.gpr[2] = 0x80020130u; return; }
+        EventFlagState &flag = it->second;
+        const std::uint32_t bits = c.gpr[5];
+        const std::uint32_t wait = c.gpr[6];
+        if (event_matches(flag.bits, bits, wait)) {
+            if (c.gpr[7]) rt.memory().store32(c.gpr[7], flag.bits);
+            if ((wait & 0x20u) != 0u) flag.bits &= ~bits;
+            c.gpr[2] = 0u;
+            return;
+        }
+        const std::uint32_t timeout_ptr = rt.memory().load32(c.gpr[29] + 16u);
+        if (timeout_ptr != 0u && rt.memory().load32(timeout_ptr) == 0u) {
+            c.gpr[2] = 0x8002012Eu;  // timeout 0 y no listo
+            return;
+        }
+        flag.waiters.push_back({static_cast<std::uint32_t>(runtime_thread_uid()),
+                                bits, wait});
+        g_block = {true, false, 0u, 0u,
+                   static_cast<std::uint32_t>(runtime_thread_uid())};
+        rt.request_yield();
+        if (c.gpr[7]) rt.memory().store32(c.gpr[7], flag.bits);
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0xEF9E4C70u, [](Runtime &, AllegrexContext &c) {
+        g_events.erase(c.gpr[4]);
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0xA66B0120u, [](Runtime &rt, AllegrexContext &c) {
+        auto it = g_events.find(c.gpr[4]);
+        const std::uint32_t info = c.gpr[5];
+        if (it == g_events.end() || info == 0u) { c.gpr[2] = 0x80020130u; return; }
+        rt.memory().store32(info + 0u, 52u);
+        for (std::uint32_t i = 0u; i < 32u; ++i) {
+            rt.memory().store8(info + 4u + i,
+                               i < it->second.name.size()
+                                   ? static_cast<std::uint8_t>(it->second.name[i]) : 0u);
+        }
+        rt.memory().store32(info + 36u, it->second.attr);
+        rt.memory().store32(info + 40u, it->second.init_bits);
+        rt.memory().store32(info + 44u, it->second.bits);
+        rt.memory().store32(info + 48u, static_cast<std::uint32_t>(it->second.waiters.size()));
+        c.gpr[2] = 0u;
+    });
+
+    // Callbacks y alarmas: se aceptan y se registran; CheckCallback los ejecuta.
+    rt.register_hle("ThreadManForUser", 0xE81CAF8Fu, [](Runtime &rt, AllegrexContext &c) {
+        const std::uint32_t uid = g_next_callback++;
+        g_callbacks[uid] = {c.gpr[5], c.gpr[6]};
+        std::fprintf(stderr, "[hle] callback '%s' uid=%u\n",
+                     rt.memory().read_c_string(c.gpr[4], 32).c_str(), uid);
+        c.gpr[2] = uid;
+    });
+    rt.register_hle("ThreadManForUser", 0xEDBA5844u, [](Runtime &, AllegrexContext &c) {
+        g_callbacks.erase(c.gpr[4]);
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0x349D6D6Cu, [](Runtime &rt, AllegrexContext &c) {
+        for (const auto &[uid, cb] : g_callbacks) {
+            if (!cb.function || !rt.has_function(cb.function)) continue;
+            AllegrexContext ctx{};
+            ctx.pc = cb.function;
+            ctx.gpr[4] = c.gpr[4];
+            ctx.gpr[5] = cb.arg;
+            ctx.gpr[29] = 0x09F00000u;
+            (void)rt.invoke_isolated_aot(cb.function, ctx);
+            (void)uid;
+            break;
+        }
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0x6652B8CAu, [](Runtime &, AllegrexContext &c) {
+        const std::uint32_t uid = g_next_alarm++;
+        g_alarms[uid] = {c.gpr[4], c.gpr[5], c.gpr[6]};
+        c.gpr[2] = uid;
+    });
+    rt.register_hle("ThreadManForUser", 0x7E65B999u, [](Runtime &, AllegrexContext &c) {
+        g_alarms.erase(c.gpr[4]);
+        c.gpr[2] = 0u;
+    });
+
+    // Hilos: prioridad, dormir/despertar, salir y borrar.
+    rt.register_hle("ThreadManForUser", 0x94AA61EEu, [](Runtime &, AllegrexContext &c) {
+        const auto it = g_thread_priority.find(c.gpr[4]);
+        c.gpr[2] = it == g_thread_priority.end() ? 0x20u : it->second;
+    });
+    rt.register_hle("ThreadManForUser", 0x71BC9871u, [](Runtime &, AllegrexContext &c) {
+        g_thread_priority[c.gpr[4]] = c.gpr[5];
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0x9ACE131Eu, [](Runtime &rt, AllegrexContext &c) {
+        g_block = {true, true, 0u, UINT64_MAX,
+                   static_cast<std::uint32_t>(runtime_thread_uid())};
+        rt.request_yield();
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0xD59EAD2Fu, [](Runtime &, AllegrexContext &c) {
+        g_woken.push_back(c.gpr[4]);
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0xAA73C935u, [](Runtime &, AllegrexContext &c) {
+        c.pc = 0u;
+        c.gpr[2] = 0u;
+    });
+    for (std::uint32_t nid : {0x9FA03CD3u, 0x383F7BCCu}) {
+        rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) {
+            g_threads.erase(c.gpr[4]);
+            g_thread_priority.erase(c.gpr[4]);
+            if (c.gpr[4] == static_cast<std::uint32_t>(runtime_thread_uid())) c.pc = 0u;
+            c.gpr[2] = 0u;
+        });
+    }
+    rt.register_hle("ThreadManForUser", 0x28B6489Cu, [](Runtime &, AllegrexContext &c) {
+        auto it = g_semas.find(c.gpr[4]);
+        if (it != g_semas.end()) {
+            for (std::uint32_t uid : it->second.waiters) g_woken.push_back(uid);
+            g_semas.erase(it);
+        }
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0xBC6FEBC5u, [](Runtime &rt, AllegrexContext &c) {
+        const auto it = g_semas.find(c.gpr[4]);
+        const std::uint32_t info = c.gpr[5];
+        if (it == g_semas.end() || info == 0u) { c.gpr[2] = 0x80020130u; return; }
+        rt.memory().store32(info + 0u, 56u);
+        rt.memory().zero(info + 4u, 32u);
+        rt.memory().store32(info + 36u, 0u);
+        rt.memory().store32(info + 40u, it->second.count);
+        rt.memory().store32(info + 44u, it->second.count);
+        rt.memory().store32(info + 48u, 0x7FFFFFFFu);
+        rt.memory().store32(info + 52u, static_cast<std::uint32_t>(it->second.waiters.size()));
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0x6D212BACu, [](Runtime &rt, AllegrexContext &c) {
+        auto &sema = g_semas[c.gpr[4]];
+        if (sema.count > 0u) { --sema.count; c.gpr[2] = 0u; return; }
+        sema.waiters.push_back(static_cast<std::uint32_t>(runtime_thread_uid()));
+        g_block = {true, false, c.gpr[4], 0u,
+                   static_cast<std::uint32_t>(runtime_thread_uid())};
+        rt.request_yield();
+        c.gpr[2] = 0u;
+    });
+}
 
 void pes6_install_core_hle(Runtime &rt) {
     auto &mem = rt.memory();
@@ -547,6 +755,10 @@ void pes6_install_core_hle(Runtime &rt) {
         rt.register_hle("IoFileMgrForUser", nid, [nid](Runtime &rt, AllegrexContext &c) {
             const int fd = static_cast<int>(c.gpr[4]);
             const auto it = g_async_res.find(fd);
+            if (std::getenv("PES6_IO_LOG")) {
+                std::fprintf(stderr, "[async] nid=%08X fd=%d res=%lld\n", nid, fd,
+                             it != g_async_res.end() ? static_cast<long long>(it->second) : -1LL);
+            }
             completar_async(rt, c.gpr[5], it != g_async_res.end() ? it->second : -1);
             // PollAsync devuelve 1 si ya termino; WaitAsync devuelve 0.
             ret0(c, nid == 0x3251EA56u ? 1u : 0u);
@@ -559,6 +771,7 @@ void pes6_install_core_hle(Runtime &rt) {
     rt.register_hle("IoFileMgrForUser", 0x54F5FB11u, [](Runtime &, AllegrexContext &c) { ret0(c); });
     // ModuleMgr, sceUtility y sceMpeg viven en hle_extra.cpp y se registran al
     // final para sustituir estos stubs heredados.
+    install_thread_extras(rt);
     pes6_install_extra_hle(rt);
     rt.register_hle("LoadExecForUser", 0x4AC57943u, [](Runtime &, AllegrexContext &c) { ret0(c); });
 }
