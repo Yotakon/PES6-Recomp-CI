@@ -308,8 +308,9 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
   Vulkan produce un PPM 512x272 (`ok=1`). El raster CPU de las listas GE
   (`src/ge/ge_raster.cpp`) ya escribe en la VRAM del guest: 16 triangulos y
   pantalla completa por lista, **8 colores de depuracion** (el juego solo pinta
-  un clear negro). Con `PES6_SKIP_AT3=1` el arranque hace 3,5 M despachos sin
-  ningun PC sin traducir (6.632 semillas).
+  un clear negro). El arranque hace 3,5 M despachos sin ningun PC sin traducir
+  (6.632 semillas) **sin saltar el hilo At3**: las unidades calientes del corpus
+  (99, 93, 15) se compilan con `-O2` y su slice baja de 2.696 a 145 ms.
 - **Generador:** la "regresion" de 130 s a >9 min era el `taskset -c 0-3`; en los
   nucleos grandes el corpus completo tarda 27 s tras quitar el `replace` O(n^2)
   de `lower_constant_gpr_writes` (salida identica). El fork corrige ademas
