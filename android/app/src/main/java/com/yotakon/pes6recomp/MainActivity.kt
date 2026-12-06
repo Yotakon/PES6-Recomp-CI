@@ -210,9 +210,6 @@ class MainActivity : AppCompatActivity() {
         startActivityForResult(intent, REQUEST_ELF)
     }
 
-        startActivityForResult(intent, REQUEST_AFS)
-    }
-
     @Deprecated("startActivityForResult")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -491,6 +488,5 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_ELF = 1001
-        private const val REQUEST_AFS = 1002
     }
 }
