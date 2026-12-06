@@ -19,7 +19,7 @@ target `pes6_native` (con y sin corpus AOT).
 | --- | --- | --- |
 | sceAudio | 9 | Canales 0-7, reserva/release, Output*(Blocking/Panned), formato mono/estereo, volumen y longitud de bloque |
 | sceSasCore | 21 | Init, Core/CoreWithMix, 32 voces VAG (PS-ADPCM) y ruido, pitch 12.12, volumen, ADSR simple/completo, key on/off, pause, end flag, envelope height |
-| sceAtrac3plus | 10 | Estado de ID, buffer y streaming; `DecodeData` devuelve silencio y end flag |
+| sceAtrac3plus | 10 | ATRAC3+ real desde RAM (`fact`+`smpl`), 2048 frames por bloque, loop y modo silencio de reserva |
 
 ### sceAudio
 
@@ -49,11 +49,35 @@ target `pes6_native` (con y sin corpus AOT).
 
 ### sceAtrac3plus
 
-No hay decoder ATRAC3+ en el repo. Se mantiene el estado del ID, el buffer de
-streaming (`GetStreamDataInfo`, `AddStreamData`, `GetRemainFrame`), loop y
-segundo buffer, y `DecodeData` escribe `samples=0`, `end=1` para que el juego
-termine la pista en vez de esperar datos. La musica suena en silencio hasta
-integrar un decoder (ffmpeg/libatrac o un port propio).
+`DecodeData` produce PCM real desde 2026-12-06. El decoder es el
+`ext/at3_standalone` de PPSSPP (ATRAC3/ATRAC3+ de FFmpeg, LGPL-2.1+),
+vendorizado en `third_party/at3_standalone`; el wrapper esta en
+`profiles/pes6/host/atrac_decoder.{hpp,cpp}`.
+
+- `SetDataAndGetID` parsea el RIFF del buffer del guest y solo abre el decoder
+  si es `WAVE_FORMAT_EXTENSIBLE` con el GUID de ATRAC3+, 44100 Hz, 2 canales y
+  `block_align` 744 (el formato de `assets/0_sound.afs`). Cualquier otro flujo
+  conserva el comportamiento anterior: `samples=0`, `end=1`.
+- El chunk `data` se decodifica **in situ**: no se copia el stream. Cada bloque
+  de 744 B produce 2048 frames s16 estereotrados (planar float del decoder,
+  convertido y entrelazado).
+- `fact.dwSampleLength` limita las muestras validas y `fact[1]` es el retardo
+  del codificador. El primer sample valido es `0x170 + fact[1]`; por eso el
+  primer `DecodeData` tras `SetData` puede devolver **menos de 2048** frames
+  (p. ej. 71 con el primer stream de `0_sound.afs`) y el ultimo tambien.
+  Es el mismo comportamiento que PPSSPP/reference hardware.
+- `smpl` aporta el loop; `SetLoopNum` lo activa (0 = sin loop, -1 = infinito,
+  >0 = repeticiones). Al saltar se decodifica un bloque anterior y se descarta
+  para cebar el solapamiento MDCT/IPQF.
+- `GetRemainFrame` devuelve `0xFFFFFFFF` (`ALL_DATA_LOADED`) mientras el stream
+  esta abierto, igual que PPSSPP. `GetStreamDataInfo` devuelve
+  `writableBytes=0` y `AddStreamData` `0x80630009` si se intenta anadir datos:
+  la pista entera esta en RAM.
+- Un bloque corrupto entrega silencio y la reproduccion continua; no se corta
+  la pista.
+- Limitacion: se asume el modo "fichero entero en memoria", que es lo que hace
+  PES 6 con `sceAtracSetDataAndGetID`. No hay soporte de buffer circular con
+  `AddStreamData` real ni de ATRAC3 (solo ATRAC3+ 744/44100/2).
 
 ## Sink de host y volcado PCM
 
@@ -114,8 +138,8 @@ ni a `sceAudioOutput*`; el primer frame audible del juego queda pendiente.
 
 1. Ejecutar el juego con `PES6_AUDIO_LOG=20` y confirmar el primer frame audible;
    medir latencia/underruns y ajustar la capacidad del stream si hace falta.
-2. Decoder ATRAC3+ (stereo, loop y streaming) y su integracion con
-   `sceAtracDecodeData`.
+2. Probar en el juego el ATRAC3+ real (musica de `0_sound.afs`): primer frame,
+   loop con `smpl` y transiciones entre pistas.
 3. Reverb/wet de SAS y ruido con frecuencia real.
 4. Confirmar en el juego los valores de `sceSasInit` y el primer frame de audio.
 
@@ -137,3 +161,57 @@ despachos) y de **50 s** en el hilo `At3 Sound Thread`. Correcciones:
 
 Con esto el arranque llega a `sceDisplaySetFrameBuf` (0x04044000, 512 px,
 formato 1) en ~2,3 M despachos.
+
+## ATRAC3+ real (2026-12-06)
+
+### Formato de `0_sound.afs`
+
+Los streams medidos son RIFF WAVE con `fmt` de 52 B:
+`wFormatTag=0xFFFE` (WAVE_FORMAT_EXTENSIBLE) y el GUID de Sony
+`KSDATAFORMAT_SUBTYPE_ATRAC3PLUS` en `fmt+24`
+(`BF AA 23 E9 58 CB 71 44 A1 19 FF FA 01 E4 CE 62`), 2 canales,
+44100 Hz, `nBlockAlign=744`, `fact` de 8 B (`dwSampleLength` + retardo) y
+`smpl` de 60 B (primer loop). `data` es multiplo de 744:
+`bloques = data_size / 744` y cada bloque decodifica 2048 frames.
+`dwSampleLength` suele ser menor que `bloques*2048`: los bloques de mas son el
+cebado del codificador (retardo `0x170 + fact[1]`) y el redondeo final.
+
+Ejemplo (primer stream de `assets/0_sound.afs`, en el offset 32768):
+3492336 B de datos = 4694 bloques = 9.613.312 muestras decodificadas,
+`fact=(9609216, 3657)`, primer sample valido 4025 y loop
+`[3643459, 8935423)` en coordenadas decodificadas.
+
+### Wrapper (`profiles/pes6/host/atrac_decoder.*`)
+
+- `bool atrac::parse_stream(const uint8_t*, size_t, StreamInfo&)`: valida el
+  RIFF y extrae `data_offset`, bloques, `fact`, `smpl` y `riff_size`.
+- `atrac::Stream`: posee `ATRAC3PContext`. `open()`, `close()`, `info()`,
+  `set_loop_count()`, `samples_remaining()`, `blocks_remaining()`,
+  `finished()` y `decode()` (hasta 2048 frames s16 entrelazados por llamada).
+  `decode()` recibe el puntero al chunk `data` en cada llamada, asi que el HLE
+  resuelve la direccion del guest sin copiar el stream.
+- El wrapper replica el estado de playback de PPSSPP (`AtracCtx2`):
+  `decode_pos`, cursor de bloque, frames de cebado y contador de loops.
+
+### Licencia
+
+`third_party/at3_standalone` es LGPL-2.1-or-later (FFmpeg via PPSSPP). Ver
+`third_party/at3_standalone/THIRD_PARTY.md` para origen, fecha, lista de
+ficheros y los tres cambios locales (`mem.cpp`, `compat.cpp`,
+`ppsspp_config.h`). El resto del port sigue siendo MIT; el componente se puede
+reemplazar porque su fuente esta en el repositorio.
+
+### Limitaciones
+
+- Solo ATRAC3+ 44100 Hz, 2 canales, `block_align` 744. ATRAC3 (0x270) y otros
+  bitrates caen al modo silencio.
+- Se asume que `DataAndGetID` recibe el fichero completo (estado
+  `ALL_DATA_LOADED`). No se implementa el buffer circular de streaming, el
+  segundo buffer ni `sceAtracLowLevelDecode`.
+- `GetRemainFrame` devuelve `0xFFFFFFFF` en vez del numero exacto de frames:
+  es el valor de PPSSPP/hardware para "toda la pista en memoria".
+- El primer y el ultimo `DecodeData` pueden devolver menos de 2048 frames
+  (retardo y redondeo de `fact`); el juego ya debe manejar `samples < 2048`.
+- La decodificacion es secuencial en el hilo que llama al HLE (el hilo At3).
+  Coste medido pendiente en el dispositivo; el decoder trae tablas VLC
+  estaticas (~0,6 MB de BSS) que se inicializan una sola vez.

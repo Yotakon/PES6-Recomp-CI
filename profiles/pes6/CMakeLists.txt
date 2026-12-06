@@ -3,6 +3,21 @@ set(PES6_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(PES6_GENERATED_DIR "${PES6_PROFILE_DIR}/generated")
 set(PES6_OVL_DIR "${PES6_PROFILE_DIR}/overlays")
 
+# Audio ATRAC3+: wrapper propio + decodificador standalone de third_party.
+# hle_audio.cpp usa psprecomp::atrac; sin estas fuentes el enlace falla.
+set(PES6_ATRAC_DIR "${CMAKE_SOURCE_DIR}/third_party/at3_standalone")
+set(PES6_ATRAC_SOURCES
+    "${PES6_PROFILE_DIR}/host/atrac_decoder.cpp"
+    "${PES6_ATRAC_DIR}/atrac3plus.cpp"
+    "${PES6_ATRAC_DIR}/atrac3plusdec.cpp"
+    "${PES6_ATRAC_DIR}/atrac3plusdsp.cpp"
+    "${PES6_ATRAC_DIR}/atrac.cpp"
+    "${PES6_ATRAC_DIR}/atrac3.cpp"
+    "${PES6_ATRAC_DIR}/compat.cpp"
+    "${PES6_ATRAC_DIR}/fft.cpp"
+    "${PES6_ATRAC_DIR}/get_bits.cpp"
+    "${PES6_ATRAC_DIR}/mem.cpp")
+
 # GE: HLE, decodificador y presentacion (Vulkan si esta disponible)
 set(PES6_GE_SOURCES
     "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
@@ -114,6 +129,7 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "${PES6_OVL_DIR}/host/overlay_aot_stub.cpp"
         "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
         "${PES6_PROFILE_DIR}/host/audio_device.cpp"
+        ${PES6_ATRAC_SOURCES}
         $<TARGET_OBJECTS:pes6_ge_objects>)
     target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host"
         "${PES6_OVL_DIR}/host"
@@ -146,6 +162,7 @@ add_executable(pes6_native
     "${PES6_PROFILE_DIR}/host/hle_extra.cpp"
     "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
     "${PES6_PROFILE_DIR}/host/audio_device.cpp"
+    ${PES6_ATRAC_SOURCES}
     $<TARGET_OBJECTS:pes6_ge_objects>
     ${PES6_AOT})
 

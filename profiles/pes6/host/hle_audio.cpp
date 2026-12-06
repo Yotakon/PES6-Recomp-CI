@@ -30,6 +30,7 @@
 #include <map>
 #include <vector>
 
+#include "atrac_decoder.hpp"
 #include "psprecomp/runtime.hpp"
 
 namespace psprecomp {
@@ -80,9 +81,14 @@ constexpr std::uint32_t kSasErrNotInit = 0x80420100u;
 
 // sceAtrac3plus
 constexpr std::uint32_t kAtracErrNoId = 0x80630003u;
+constexpr std::uint32_t kAtracErrAllDataLoaded = 0x80630009u;
 constexpr std::uint32_t kAtracErrSizeTooSmall = 0x80630011u;
+constexpr std::uint32_t kAtracErrNoLoopInformation = 0x80630021u;
 constexpr std::uint32_t kAtracErrSecondBufferNotNeeded = 0x80630022u;
 constexpr std::uint32_t kAtracErrAddDataTooBig = 0x80630018u;
+// Valor que devuelve el hardware en GetRemainFrame cuando la pista entera esta
+// en memoria (PPSSPP: PSP_ATRAC_ALLDATA_IS_ON_MEMORY).
+constexpr std::uint32_t kAtracAllDataOnMemory = 0xFFFFFFFFu;
 
 int &log_budget_ref() {
     static int budget = -2;
@@ -1001,6 +1007,12 @@ struct AtracState {
     std::uint32_t second_size = 0;
     std::int32_t loop_count = 0;
     bool ended = false;
+    // ATRAC3+ real. Si `decoded` es false el ID sigue en el modo de silencio
+    // anterior (RIFF que no es ATRAC3+ 44100/2/744).
+    bool decoded = false;
+    atrac::Stream stream;
+    std::vector<std::int16_t> pcm;  // 2048 frames estereo de respaldo
+    std::uint32_t decode_calls = 0;
 };
 
 std::map<std::int32_t, AtracState> g_atrac;
@@ -1011,18 +1023,51 @@ AtracState *atrac_at(std::uint32_t id) {
     return it == g_atrac.end() ? nullptr : &it->second;
 }
 
-std::uint32_t atrac_set_data(Runtime &, AllegrexContext &ctx) {
+std::uint32_t atrac_set_data(Runtime &rt, AllegrexContext &ctx) {
     const std::uint32_t address = ctx.gpr[4];
     const std::uint32_t size = ctx.gpr[5];
     if (size < 0x100u) { set_ret(ctx, kAtracErrSizeTooSmall); return 0; }
+
     AtracState state;
     state.data_address = address;
     state.capacity = size;
     state.buffered = size;
     state.ended = false;
+    state.pcm.assign(atrac::kFramesPerBlock * 2u, 0);
+
+    // El buffer del guest puede ser mayor que el fichero: si el rango completo
+    // no es contiguo, se sondea la cabecera (que dice el tamano real) y se
+    // reintenta con ese tamano.
+    const std::uint8_t *base = rt.memory().raw_pointer(address, size);
+    std::size_t span = size;
+    if (base == nullptr) {
+        const std::size_t probe_len = std::min<std::size_t>(size, 4096u);
+        const std::uint8_t *probe_ptr = rt.memory().raw_pointer(address, probe_len);
+        atrac::StreamInfo probe;
+        if (probe_ptr != nullptr && atrac::parse_stream(probe_ptr, probe_len, probe) &&
+            probe.riff_size != 0u) {
+            span = std::min<std::size_t>(size, probe.riff_size);
+            base = rt.memory().raw_pointer(address, span);
+        }
+    }
+
+    if (base != nullptr && state.stream.open(base, span)) {
+        state.decoded = true;
+        const atrac::StreamInfo &info = state.stream.info();
+        audio_log("AtracSetDataAndGetID(0x%08X, %u): ATRAC3+ %u Hz %u ch, bloque %u B, "
+                  "datos +%u (%u bloques), %u muestras, delay %d (primer valido %d)%s",
+                  address, size, info.sample_rate, static_cast<unsigned>(info.channels),
+                  static_cast<unsigned>(info.block_align),
+                  info.data_offset, info.total_blocks, info.total_samples,
+                  info.first_sample_offset, info.first_valid_sample,
+                  info.has_loop ? ", smpl loop" : "");
+    } else {
+        audio_log("AtracSetDataAndGetID(0x%08X, %u) -> silencio (no es ATRAC3+ 44100/2/744)",
+                  address, size);
+    }
+
     const std::int32_t id = g_next_atrac_id++;
-    g_atrac[id] = state;
-    audio_log("AtracSetDataAndGetID(0x%08X, %u) -> id %d (silencio)", address, size, id);
+    g_atrac.emplace(id, std::move(state));
     set_ret(ctx, static_cast<std::uint32_t>(id));
     return 0;
 }
@@ -1039,9 +1084,17 @@ std::uint32_t atrac_release(Runtime &, AllegrexContext &ctx) {
 std::uint32_t atrac_get_stream_info(Runtime &rt, AllegrexContext &ctx) {
     AtracState *state = atrac_at(ctx.gpr[4]);
     if (state == nullptr) { set_ret(ctx, kAtracErrNoId); return 0; }
-    if (ctx.gpr[5] != 0u) rt.memory().store32(ctx.gpr[5], state->data_address);
-    if (ctx.gpr[6] != 0u) rt.memory().store32(ctx.gpr[6], state->capacity);
-    if (ctx.gpr[7] != 0u) rt.memory().store32(ctx.gpr[7], 0u);
+    if (state->decoded) {
+        // Pista entera en memoria: no hay nada que anadir. PPSSPP devuelve el
+        // buffer, 0 bytes escribibles y offset 0 en el estado ALL_DATA_LOADED.
+        if (ctx.gpr[5] != 0u) rt.memory().store32(ctx.gpr[5], state->data_address);
+        if (ctx.gpr[6] != 0u) rt.memory().store32(ctx.gpr[6], 0u);
+        if (ctx.gpr[7] != 0u) rt.memory().store32(ctx.gpr[7], 0u);
+    } else {
+        if (ctx.gpr[5] != 0u) rt.memory().store32(ctx.gpr[5], state->data_address);
+        if (ctx.gpr[6] != 0u) rt.memory().store32(ctx.gpr[6], state->capacity);
+        if (ctx.gpr[7] != 0u) rt.memory().store32(ctx.gpr[7], 0u);
+    }
     set_ret(ctx, 0u);
     return 0;
 }
@@ -1050,6 +1103,12 @@ std::uint32_t atrac_add_stream(Runtime &, AllegrexContext &ctx) {
     AtracState *state = atrac_at(ctx.gpr[4]);
     if (state == nullptr) { set_ret(ctx, kAtracErrNoId); return 0; }
     const std::uint32_t bytes = ctx.gpr[5];
+    if (state->decoded) {
+        // Ya esta todo cargado; el hardware devuelve este error (y algunos
+        // juegos llaman con 0, que no es un problema).
+        set_ret(ctx, bytes == 0u ? 0u : kAtracErrAllDataLoaded);
+        return 0;
+    }
     if (bytes > state->capacity) { set_ret(ctx, kAtracErrAddDataTooBig); return 0; }
     state->buffered = std::min(state->capacity, state->buffered + bytes);
     state->ended = false;
@@ -1060,7 +1119,9 @@ std::uint32_t atrac_add_stream(Runtime &, AllegrexContext &ctx) {
 std::uint32_t atrac_get_remain_frame(Runtime &rt, AllegrexContext &ctx) {
     AtracState *state = atrac_at(ctx.gpr[4]);
     if (state == nullptr) { set_ret(ctx, kAtracErrNoId); return 0; }
-    const std::uint32_t remain = state->ended ? 0u : std::max(1u, state->buffered / 8u);
+    const std::uint32_t remain = state->decoded
+        ? kAtracAllDataOnMemory
+        : (state->ended ? 0u : std::max(1u, state->buffered / 8u));
     if (ctx.gpr[5] != 0u) rt.memory().store32(ctx.gpr[5], remain);
     set_ret(ctx, 0u);
     return 0;
@@ -1069,12 +1130,52 @@ std::uint32_t atrac_get_remain_frame(Runtime &rt, AllegrexContext &ctx) {
 std::uint32_t atrac_decode_data(Runtime &rt, AllegrexContext &ctx) {
     AtracState *state = atrac_at(ctx.gpr[4]);
     if (state == nullptr) { set_ret(ctx, kAtracErrNoId); return 0; }
-    // ATRAC3+ no esta implementado: se declara el final para que el juego no
-    // espere datos que nunca van a llegar. El buffer de salida queda intacto.
-    if (ctx.gpr[6] != 0u) rt.memory().store32(ctx.gpr[6], 0u);  // muestras
-    if (ctx.gpr[7] != 0u) rt.memory().store32(ctx.gpr[7], 1u);  // end flag
-    if (ctx.gpr[8] != 0u) rt.memory().store32(ctx.gpr[8], 0u);  // frames restantes
-    state->ended = true;
+
+    std::uint32_t samples = 0;
+    std::uint32_t end = 1;
+    std::uint32_t remains = 0;
+
+    if (state->decoded && state->stream.is_open()) {
+        const atrac::StreamInfo &info = state->stream.info();
+        const std::uint8_t *base = rt.memory().raw_pointer(state->data_address, state->capacity);
+        if (base == nullptr) {
+            base = rt.memory().raw_pointer(state->data_address, info.data_offset + info.data_size);
+        }
+
+        // gpr[5] = buffer de salida s16 entrelazado. Un puntero nulo significa
+        // "decodifica y descarta" (PPSSPP lo permite).
+        std::int16_t *out = state->pcm.data();
+        if (ctx.gpr[5] != 0u) {
+            auto *guest = reinterpret_cast<std::int16_t *>(rt.memory().raw_pointer(
+                ctx.gpr[5], atrac::kFramesPerBlock * 2u * sizeof(std::int16_t)));
+            if (guest != nullptr) out = guest;
+        }
+
+        bool finished = true;
+        std::size_t frames = 0;
+        if (base != nullptr) {
+            frames = state->stream.decode(base + info.data_offset, info.data_size, out,
+                                          atrac::kFramesPerBlock, finished);
+        }
+
+        samples = static_cast<std::uint32_t>(frames);
+        end = finished ? 1u : 0u;
+        remains = kAtracAllDataOnMemory;
+        if (state->decode_calls < 2u) {
+            audio_log("AtracDecodeData(id=%u): %llu muestras, end=%u, quedan %u muestras (%u bloques)",
+                      ctx.gpr[4], static_cast<unsigned long long>(frames), end,
+                      state->stream.samples_remaining(), state->stream.blocks_remaining());
+        }
+        ++state->decode_calls;
+    } else {
+        // Fallback: RIFF no soportado. Se declara el final para que el juego no
+        // espere datos que nunca van a llegar.
+        state->ended = true;
+    }
+
+    if (ctx.gpr[6] != 0u) rt.memory().store32(ctx.gpr[6], samples);  // muestras
+    if (ctx.gpr[7] != 0u) rt.memory().store32(ctx.gpr[7], end);      // end flag
+    if (ctx.gpr[8] != 0u) rt.memory().store32(ctx.gpr[8], remains);  // frames restantes
     set_ret(ctx, 0u);
     return 0;
 }
@@ -1083,6 +1184,13 @@ std::uint32_t atrac_set_loop(Runtime &, AllegrexContext &ctx) {
     AtracState *state = atrac_at(ctx.gpr[4]);
     if (state == nullptr) { set_ret(ctx, kAtracErrNoId); return 0; }
     state->loop_count = static_cast<std::int32_t>(ctx.gpr[5]);
+    if (state->decoded) {
+        state->stream.set_loop_count(state->loop_count);
+        if (!state->stream.info().has_loop && state->loop_count > 0) {
+            set_ret(ctx, kAtracErrNoLoopInformation);
+            return 0;
+        }
+    }
     set_ret(ctx, 0u);
     return 0;
 }
