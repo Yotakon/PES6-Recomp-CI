@@ -15,6 +15,7 @@
 #include <fstream>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include "psprecomp/runtime.hpp"
 
@@ -54,6 +55,36 @@ std::string clean_component(const std::string &value) {
 
 std::filesystem::path savedata_root() {
     return std::filesystem::path("assets") / "ms0" / "PSP" / "SAVEDATA";
+}
+
+std::vector<std::string> savedata_list(const std::string &game) {
+    std::vector<std::string> names;
+    std::error_code ec;
+    const auto root = savedata_root();
+    if (!std::filesystem::is_directory(root, ec)) return names;
+    for (const auto &entry : std::filesystem::directory_iterator(root, ec)) {
+        if (!entry.is_directory()) continue;
+        const std::string name = entry.path().filename().string();
+        if (name.rfind(game, 0) == 0 && name.size() > game.size()) {
+            names.push_back(name.substr(game.size()));
+        }
+    }
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+void savedata_fill_name_list(Runtime &rt, std::uint32_t list_ptr,
+                             const std::vector<std::string> &names) {
+    if (list_ptr == 0u || !rt.memory().contains(list_ptr, 20u * 20u)) return;
+    for (std::uint32_t i = 0u; i < 20u; ++i) {
+        const std::uint32_t entry = list_ptr + i * 20u;
+        rt.memory().zero(entry, 20u);
+        if (i >= names.size()) continue;
+        const std::string &name = names[i];
+        for (std::uint32_t j = 0u; j < 19u && j < name.size(); ++j) {
+            rt.memory().store8(entry + j, static_cast<std::uint8_t>(name[j]));
+        }
+    }
 }
 
 enum class UtilState : std::uint32_t {
@@ -140,11 +171,13 @@ void savedata_init_start(Runtime &rt, AllegrexContext &ctx) {
     const auto file = dir / file_name;
 
     std::uint32_t result = kOk;
-    const bool save_mode = mode == 1u || mode == 3u || mode == 5u ||
+    const bool save_mode = mode == 1u || mode == 3u ||
                            mode == 13u || mode == 14u || mode == 17u || mode == 18u;
     const bool load_mode = mode == 0u || mode == 2u || mode == 15u || mode == 16u;
-    const bool delete_mode = mode == 6u || mode == 7u || mode == 9u || mode == 10u ||
+    const bool delete_mode = mode == 9u || mode == 10u ||
                              mode == 19u || mode == 20u || mode == 21u;
+    const bool list_mode = mode == 4u || mode == 5u || mode == 6u ||
+                           mode == 7u || mode == 11u || mode == 12u;
 
     if (save_mode) {
         savedata_write(rt, file, data_buf, data_size ? data_size : data_buf_size);
@@ -155,8 +188,33 @@ void savedata_init_start(Runtime &rt, AllegrexContext &ctx) {
         std::filesystem::remove_all(dir, ec);
         std::fprintf(stderr, "[hle] savedata: borrado %s%s\n", dir.c_str(),
                      ec ? " (error)" : "");
+    } else if (list_mode) {
+        const auto names = savedata_list(game);
+        const std::uint32_t name_list = rd32(rt, params + 96u);
+        if (name_list != 0u) savedata_fill_name_list(rt, name_list, names);
+        if (mode == 11u) {
+            const std::uint32_t id_list = rd32(rt, params + 1524u);
+            if (id_list != 0u && rt.memory().contains(id_list, 12u)) {
+                const std::uint32_t max_count = rd32(rt, id_list);
+                const std::uint32_t entries = rd32(rt, id_list + 8u);
+                const std::uint32_t count = std::min<std::uint32_t>(
+                    max_count, static_cast<std::uint32_t>(names.size()));
+                for (std::uint32_t i = 0u; i < count; ++i) {
+                    const std::uint32_t entry = entries + i * 72u;
+                    if (!rt.memory().contains(entry, 72u)) break;
+                    rt.memory().zero(entry, 72u);
+                    for (std::uint32_t j = 0u; j < 19u && j < names[i].size(); ++j) {
+                        rt.memory().store8(entry + 52u + j,
+                                           static_cast<std::uint8_t>(names[i][j]));
+                    }
+                }
+                wr32(rt, id_list + 4u, count);
+            }
+        }
+        std::fprintf(stderr, "[hle] savedata list mode=%u game='%s': %zu\n",
+                     mode, game.c_str(), names.size());
     } else {
-        // LIST/LISTSAVE/SIZES/FILES: se aceptan sin entradas por ahora.
+        // SIZES/FILES/GETSIZE: se aceptan sin datos por ahora.
         std::fprintf(stderr, "[hle] savedata: modo %u sin lista implementada\n", mode);
     }
 
