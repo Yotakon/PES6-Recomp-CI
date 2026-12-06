@@ -491,7 +491,24 @@ def _renombrar_unidad(directorio, slug):
             fh.write(texto)
 
 
-def generar_aot(overlays, destino, psp_recomp, span, verbose=False):
+def _semillas_desde_main(ov):
+    """Semillas mínimas: load + destinos del EBOOT que caen en este overlay."""
+    import csv
+    out = {ov.load}
+    ruta = "analysis/ovl/main_a_ovl.csv"
+    if os.path.exists(ruta):
+        for r in csv.DictReader(open(ruta)):
+            try:
+                t = int(r["target"], 16)
+            except (KeyError, ValueError):
+                continue
+            if ov.load <= t < ov.text_end:
+                out.add(t)
+    return sorted(out)
+
+
+def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
+                semillas_main=False):
     """Genera un corpus --auto por overlay y el registro de carga por modulo."""
     import glob
     import shutil
@@ -519,16 +536,18 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False):
             continue
         semillas = os.path.join(salida, "seeds.txt")
         os.makedirs(salida, exist_ok=True)
-        if ov.funcs:
+        direcciones = (_semillas_desde_main(ov) if semillas_main
+                       else sorted(ov.funcs))
+        if direcciones:
             with open(semillas, "w") as fh:
-                for addr in sorted(ov.funcs):
+                for addr in direcciones:
                     fh.write("0x%08X\n" % addr)
         cmd = [psp_recomp, elf, "--auto", salida, "0x%08X" % ov.load,
                str(span)]
-        if ov.funcs:
+        if direcciones:
             cmd.append(semillas)
         if verbose:
-            print("AOT %s (%d semillas)" % (ov.name, len(ov.funcs)),
+            print("AOT %s (%d semillas)" % (ov.name, len(direcciones)),
                   file=sys.stderr)
         res = subprocess.run(cmd, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True)
@@ -611,6 +630,9 @@ def main():
     ap.add_argument("--generar-aot", default=None, metavar="DIR",
                     help="genera AOT por overlay en DIR (p. ej. "
                          "profiles/pes6/overlays/generated)")
+    ap.add_argument("--semillas-main", action="store_true",
+                    help="siembra solo load + destinos del EBOOT en el overlay "
+                         "(rapido; util para game.ovl)")
     ap.add_argument("--psp-recomp", default="build/psprecomp/psp_recomp",
                     help="binario psp_recomp para --generar-aot")
     ap.add_argument("--span", default="0x20000",
@@ -757,7 +779,7 @@ def main():
 
     if a.generar_aot:
         generar_aot(overlays, a.generar_aot, a.psp_recomp,
-                    int(a.span, 0), a.verbose)
+                    int(a.span, 0), a.verbose, a.semillas_main)
 
     # indices
     with open(os.path.join(outdir, "index.json"), "w") as fh:

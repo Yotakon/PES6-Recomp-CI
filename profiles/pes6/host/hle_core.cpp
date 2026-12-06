@@ -76,12 +76,6 @@ struct BlockInfo {
 } g_block;
 std::deque<std::uint32_t> g_woken;
 
-bool pes6_take_woken(std::uint32_t *uid) {
-    if (g_woken.empty()) return false;
-    *uid = g_woken.front();
-    g_woken.pop_front();
-    return true;
-}
 int g_next_fd = 3;
 std::uint32_t g_buttons = 0;
 struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
@@ -168,6 +162,13 @@ void completar_async(Runtime &rt, std::uint32_t res_ptr, std::int64_t value) {
 }
 
 }  // namespace
+
+bool pes6_take_woken(std::uint32_t *uid) {
+    if (g_woken.empty()) return false;
+    *uid = g_woken.front();
+    g_woken.pop_front();
+    return true;
+}
 
 // Cualquier `jr $ra` del .text puede ser destino de un puntero de funcion que
 // el analisis estatico no ve. Registrarlos como retorno evita parar el arranque
