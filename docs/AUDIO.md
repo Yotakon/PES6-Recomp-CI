@@ -118,3 +118,20 @@ ni a `sceAudioOutput*`; el primer frame audible del juego queda pendiente.
    `sceAtracDecodeData`.
 3. Reverb/wet de SAS y ruido con frecuencia real.
 4. Confirmar en el juego los valores de `sceSasInit` y el primer frame de audio.
+
+## Bloqueo del sink y ritmo (2026-12-06)
+
+`AAudioStream_write` con timeout de 1 s bloqueaba al hilo del host dentro del
+emulador cooperativo: se midieron slices de **20 s** en el hilo de audio (50.000
+despachos) y de **50 s** en el hilo `At3 Sound Thread`. Correcciones:
+
+- la escritura a AAudio es **no bloqueante** (timeout 0; si la cola esta llena
+  se descarta el bloque y se registra el aviso);
+- las variantes `sceAudioOutput*Blocking` duermen al **hilo del guest**
+  (`pes6_delay_us`, frames/44100), no al host;
+- `PES6_TIME_SCALE=N` acelera el reloj emulado para depurar el arranque;
+- `PES6_SKIP_AT3=1` omite el hilo At3 (ATRAC3+ devuelve silencio) y evita 50 s
+  por vuelta.
+
+Con esto el arranque llega a `sceDisplaySetFrameBuf` (0x04044000, 512 px,
+formato 1) en ~2,3 M despachos.
