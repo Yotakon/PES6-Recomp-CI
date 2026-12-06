@@ -333,7 +333,9 @@ std::int64_t cerrar_archivo(int fd) {
     }
     g_fd_path.erase(fd);
     g_devices.erase(fd);
-    g_async_res.erase(fd);
+    // No borrar g_async_res: el juego hace sceIoCloseAsync y luego
+    // sceIoWaitAsyncCB; si se borra la entrada, el wait devuelve -1 y el hilo
+    // se queda girando (visto en 0x08998AA4 con 10 M de esperas).
     g_overlay_index.erase(fd);
     return 0;
 }
@@ -973,8 +975,8 @@ void pes6_install_core_hle(Runtime &rt) {
     });
     rt.register_hle("IoFileMgrForUser", 0xFF5940B6u, [](Runtime &, AllegrexContext &c) {
         const int fd = static_cast<int>(c.gpr[4]);
-        g_async_res[fd] = 0;
         cerrar_archivo(fd);
+        g_async_res[fd] = 0;
         ret0(c);
     });
     for (std::uint32_t nid : {0xE23EEC33u, 0x35DBD746u, 0x3251EA56u}) {
