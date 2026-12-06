@@ -31,12 +31,18 @@ void pes6_ge_get_framebuffer(std::uint32_t &address, std::uint32_t &stride,
     format = g_fb_format;
 }
 
-bool Presenter::init(std::uint32_t width, std::uint32_t height) {
+bool Presenter::init(std::uint32_t width, std::uint32_t height,
+                     std::uintptr_t native_window) {
     width_ = width;
     height_ = height;
-    vk_ = std::make_unique<VulkanOffscreen>(width, height, /*present=*/true);
+    vk_ = std::make_unique<VulkanOffscreen>(width, height, /*present=*/true,
+                                           native_window);
     rgba_.assign(static_cast<std::size_t>(width) * height * 4u, 0);
-    return vk_->valid();
+    if (!vk_->valid()) {
+        error_ = vk_->error();
+        return false;
+    }
+    return true;
 }
 
 void Presenter::set_framebuffer(std::uint32_t address, std::uint32_t stride,

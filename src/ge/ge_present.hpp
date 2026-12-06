@@ -17,7 +17,10 @@ namespace pes6::ge {
 
 class Presenter {
 public:
-    bool init(std::uint32_t width = 512, std::uint32_t height = 272);
+    // `native_window` != 0 presenta en esa ANativeWindow (APK Android); con 0
+    // se usa la swapchain headless de siempre.
+    bool init(std::uint32_t width = 512, std::uint32_t height = 272,
+              std::uintptr_t native_window = 0);
 
     // Datos de sceDisplaySetFrameBuf (formato 0=565, 1=5551, 2=4444, 3=8888).
     void set_framebuffer(std::uint32_t address, std::uint32_t stride,
@@ -26,6 +29,7 @@ public:
     [[nodiscard]] bool has_swapchain() const {
         return vk_ != nullptr && vk_->has_swapchain();
     }
+    [[nodiscard]] const std::string &error() const { return error_; }
 
     // Convierte `vram` (base del guest) y presenta un frame.
     bool present(const std::uint8_t *vram, std::size_t vram_size);
@@ -44,6 +48,7 @@ private:
     std::uint32_t format_ = 0;
     bool enabled_ = false;
     std::vector<std::uint8_t> rgba_;
+    std::string error_;
 };
 
 // Estado global que rellena el HLE de sceDisplay (host/main lo usa).

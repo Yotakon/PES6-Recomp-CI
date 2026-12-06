@@ -22,8 +22,13 @@ class VulkanOffscreen {
 public:
     // `present=true` crea una swapchain headless (VK_EXT_headless_surface) para
     // presentar de verdad sin ventana; si no esta disponible se queda offscreen.
+    //
+    // `native_window` es el ANativeWindow* del host Android (APK SDL3). Si no es
+    // cero se crea VK_KHR_android_surface sobre esa ventana y se presenta en
+    // ella; el fallback headless sigue disponible cuando vale 0.
     VulkanOffscreen(std::uint32_t width, std::uint32_t height,
-                    bool present = false);
+                    bool present = false,
+                    std::uintptr_t native_window = 0);
     ~VulkanOffscreen();
     VulkanOffscreen(const VulkanOffscreen &) = delete;
     VulkanOffscreen &operator=(const VulkanOffscreen &) = delete;

@@ -326,3 +326,51 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
   `pes6_semillas_auto.csv` con `psp_recomp --auto`; la app Android queda como
   opcion local. Flujo y validacion en [PROCESO.md](PROCESO.md).
 - Criterios de aceptacion en [HITOS.md](HITOS.md) y metodologia de perfilado en [RENDIMIENTO.md](RENDIMIENTO.md).
+
+## Host Android con SDL3 y modo jugar (2026-12-06)
+
+Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
+`hle_core.cpp`:
+
+- **Ventana/presente**: `PlayActivity` extiende `org.libsdl.app.SDLActivity`
+  (SDL3 3.4.22, `FetchContent` con SHA256 y clases Java de la misma version).
+  `SDL_main` crea una ventana 512x272 con `SDL_WINDOW_VULKAN`, obtiene el
+  `ANativeWindow*` de la propiedad `SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER` y lo
+  pasa a `Presenter::init(w, h, window)`.
+- **`src/ge` (unico cambio permitido)**: `VulkanOffscreen` acepta un cuarto
+  parametro `native_window`. Con el crea `VK_KHR_android_surface` +
+  `VkSwapchainKHR`; con 0 conserva la superficie headless. Para que el blit
+  final no convierta formato, se consulta el formato de la superficie **antes**
+  de crear la imagen de color y se usa el mismo en render pass, imagen y
+  swapchain; ademas se elige una cola con `vkGetPhysicalDeviceSurfaceSupportKHR`
+  si existe. Los tests `ge_vk_*`/`ge_present_test` siguen usando headless.
+- **Input**: `profiles/pes6/host/input.cpp` registra de nuevo
+  `sceCtrlReadBufferPositive` (0x1F803938) y `sceCtrlPeekBufferPositive`
+  (0x6A2774F3) **despues** de `pes6_install_core_hle`; `Runtime::register_hle`
+  reemplaza la entrada del core, asi que `hle_core.cpp` queda intacto. Estado
+  atomico: `pes6_set_buttons(mask)` (touch, JNI) OR
+  `pes6_set_gamepad_buttons(mask)` (SDL). `TouchPadView` hace multitouch real y
+  solo consume los dedos que caen en un boton.
+- **Scheduler**: `profiles/pes6/host/play.cpp` es un punto de entrada nuevo que
+  reutiliza Runtime, HLE y GE; alterna slices (`PES6_SLICE_DISPATCH`, por
+  defecto 8.000 despachos) con `SDL_PollEvent`, presenta al recibir
+  `pes6_take_frame_pending()` y recrea el Presenter si la superficie se pierde.
+  No modifica `main.cpp` (el host de consola sigue igual).
+- **Assets**: `AssetPreparer`/`Iso9660` (Kotlin) copian desde un arbol SAF
+  (`PSP_GAME/USRDIR`) o extraen de una ISO 9660 a `filesDir/assets`
+  (`0_sound.afs`, `0_text.afs`, `e_text.afs`, `pes6.pmf`, `over.afs`) y el
+  `pes6_EBOOT.ELF` descifrado. El host hace `chdir(filesDir)` porque el HLE abre
+  rutas relativas `assets/...`. Si falta algo se muestra la lista exacta; el
+  ELF de la pestaña Generar se reutiliza automaticamente.
+- **Audio**: se reutiliza `audio_device.cpp` (AAudio, API 26+), abierto antes
+  del primer slice y cerrado al salir.
+- **CI**: `android.yml` instala NDK r27c, CMake/Ninja y `glslang-tools`; el
+  input `corpus_tag` descarga `generated.zip` del release privado y compila el
+  APK jugable (233 unidades a `-O0`, 99/93/15 a `-O2`, `-j2`). Sin
+  `corpus_tag` se valida el APK host/shell (SDL3 + superficie + input). Los
+  shaders GE se generan en el build del APK, asi que `glslangValidator` es
+  obligatorio.
+- **Estado**: pendiente de la validacion del workflow en esta sesion; el
+  detalle de uso esta en `android/README.md`. Limitaciones: overlays sin AOT
+  (stub), ISO solo 9660 y posible perdida de swapchain al volver de segundo
+  plano (se recrea el Presenter).

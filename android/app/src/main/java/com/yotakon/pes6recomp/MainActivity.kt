@@ -151,6 +151,10 @@ class MainActivity : AppCompatActivity() {
 
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                R.id.action_play -> {
+                    startActivity(Intent(this, PlayActivity::class.java))
+                    true
+                }
                 R.id.action_theme -> {
                     if (tareaEnCurso) {
                         message("espera a que termine la tarea para cambiar el tema")

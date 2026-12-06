@@ -2,6 +2,10 @@
 
 #include <vulkan/vulkan.h>
 
+#if defined(__ANDROID__) && defined(VK_USE_PLATFORM_ANDROID_KHR)
+#include <android/native_window.h>
+#endif
+
 #include "ge_shaders.hpp"
 
 #include <cstring>
@@ -42,6 +46,7 @@ struct VulkanOffscreen::Impl {
     VkImage color = VK_NULL_HANDLE;
     VkDeviceMemory color_memory = VK_NULL_HANDLE;
     VkImageView color_view = VK_NULL_HANDLE;
+    VkFormat color_format = VK_FORMAT_R8G8B8A8_UNORM;
     VkRenderPass pass = VK_NULL_HANDLE;
     VkFramebuffer framebuffer = VK_NULL_HANDLE;
 
@@ -77,7 +82,7 @@ struct VulkanOffscreen::Impl {
 };
 
 VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
-                                 bool present)
+                                 bool present, std::uintptr_t native_window)
     : impl_(new Impl), width_(width), height_(height) {
     Impl &v = *impl_;
     auto fail = [this](const char *what) {
@@ -85,34 +90,84 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
         ok_ = false;
     };
 
+    bool use_swapchain = present || native_window != 0;
+
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "PES6-Recomp GE";
-    app.apiVersion = VK_API_VERSION_1_1;
-    const char *present_extensions[] = {VK_KHR_SURFACE_EXTENSION_NAME,
-                                        "VK_EXT_headless_surface"};
+    app.apiVersion = VK_API_VERSION_1_0;
+    const char *android_extensions[] = {VK_KHR_SURFACE_EXTENSION_NAME,
+                                        "VK_KHR_android_surface"};
+    const char *headless_extensions[] = {VK_KHR_SURFACE_EXTENSION_NAME,
+                                         "VK_EXT_headless_surface"};
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;
-    if (present) {
+    if (use_swapchain) {
         std::uint32_t ext_count = 0;
         vkEnumerateInstanceExtensionProperties(nullptr, &ext_count, nullptr);
         std::vector<VkExtensionProperties> exts(ext_count);
         vkEnumerateInstanceExtensionProperties(nullptr, &ext_count, exts.data());
-        std::size_t found = 0;
-        for (const auto &ext : exts) {
-            for (const char *wanted : present_extensions) {
-                if (std::strcmp(ext.extensionName, wanted) == 0) ++found;
+        auto disponible = [&exts](const char *name) {
+            for (const auto &ext : exts) {
+                if (std::strcmp(ext.extensionName, name) == 0) return true;
             }
-        }
-        if (found == 2u) {
+            return false;
+        };
+        if (native_window != 0) {
+            if (!disponible(VK_KHR_SURFACE_EXTENSION_NAME) ||
+                !disponible("VK_KHR_android_surface")) {
+                fail("VK_KHR_android_surface no disponible");
+                return;
+            }
             ici.enabledExtensionCount = 2;
-            ici.ppEnabledExtensionNames = present_extensions;
+            ici.ppEnabledExtensionNames = android_extensions;
+        } else if (disponible(VK_KHR_SURFACE_EXTENSION_NAME) &&
+                   disponible("VK_EXT_headless_surface")) {
+            ici.enabledExtensionCount = 2;
+            ici.ppEnabledExtensionNames = headless_extensions;
         } else {
-            present = false;  // sin swapchain headless: queda offscreen
+            use_swapchain = false;  // sin swapchain headless: queda offscreen
         }
     }
     if (vkCreateInstance(&ici, nullptr, &v.instance) != VK_SUCCESS) {
         fail("vkCreateInstance");
         return;
+    }
+
+    // Superficie de presentacion (ventana Android o headless).
+    if (use_swapchain) {
+        if (native_window != 0) {
+#if defined(__ANDROID__) && defined(VK_USE_PLATFORM_ANDROID_KHR)
+            auto create_surface = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(
+                vkGetInstanceProcAddr(v.instance, "vkCreateAndroidSurfaceKHR"));
+            if (create_surface == nullptr) {
+                fail("vkCreateAndroidSurfaceKHR no disponible");
+                return;
+            }
+            VkAndroidSurfaceCreateInfoKHR surface_info{
+                VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
+            surface_info.window = reinterpret_cast<ANativeWindow *>(native_window);
+            if (create_surface(v.instance, &surface_info, nullptr, &v.surface) != VK_SUCCESS) {
+                fail("vkCreateAndroidSurfaceKHR");
+                return;
+            }
+#else
+            fail("ventana nativa sin soporte Android");
+            return;
+#endif
+        } else {
+            auto create_surface = reinterpret_cast<PFN_vkCreateHeadlessSurfaceEXT>(
+                vkGetInstanceProcAddr(v.instance, "vkCreateHeadlessSurfaceEXT"));
+            if (create_surface == nullptr) {
+                fail("vkCreateHeadlessSurfaceEXT no disponible");
+                return;
+            }
+            VkHeadlessSurfaceCreateInfoEXT surface_info{
+                VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
+            if (create_surface(v.instance, &surface_info, nullptr, &v.surface) != VK_SUCCESS) {
+                fail("vkCreateHeadlessSurfaceEXT");
+                return;
+            }
+        }
     }
 
     std::uint32_t gpu_count = 0;
@@ -130,16 +185,32 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
     std::vector<VkQueueFamilyProperties> families(family_count);
     vkGetPhysicalDeviceQueueFamilyProperties(v.gpu, &family_count, families.data());
     bool found = false;
+    bool found_present = false;
+    std::uint32_t graphics_family = 0;
     for (std::uint32_t i = 0; i < family_count; ++i) {
-        if (families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+        if ((families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0) continue;
+        if (!found) graphics_family = i;
+        found = true;
+        if (v.surface == VK_NULL_HANDLE) {
             v.queue_family = i;
-            found = true;
+            break;
+        }
+        VkBool32 soporte = VK_FALSE;
+        vkGetPhysicalDeviceSurfaceSupportKHR(v.gpu, i, v.surface, &soporte);
+        if (soporte == VK_TRUE) {
+            v.queue_family = i;
+            found_present = true;
             break;
         }
     }
     if (!found) {
         fail("sin cola de graficos");
         return;
+    }
+    if (!found_present && v.surface != VK_NULL_HANDLE) {
+        // Algunos drivers no marcan present en ninguna cola; se usa la de
+        // graficos y se deja que vkQueuePresentKHR decida.
+        v.queue_family = graphics_family;
     }
 
     const float priority = 1.0f;
@@ -151,7 +222,7 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
     VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &qci;
-    if (present) {
+    if (v.surface != VK_NULL_HANDLE) {
         dci.enabledExtensionCount = 1;
         dci.ppEnabledExtensionNames = device_extensions;
     }
@@ -177,10 +248,105 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
         return;
     }
 
-    // Imagen de color del framebuffer.
+    // Swapchain. Se crea antes de la imagen de color para que esta use el mismo
+    // formato que la superficie y el blit final no cambie de formato.
+    if (v.surface != VK_NULL_HANDLE) {
+        VkSurfaceCapabilitiesKHR caps{};
+        vkGetPhysicalDeviceSurfaceCapabilitiesKHR(v.gpu, v.surface, &caps);
+        std::uint32_t format_count = 0;
+        vkGetPhysicalDeviceSurfaceFormatsKHR(v.gpu, v.surface, &format_count, nullptr);
+        std::vector<VkSurfaceFormatKHR> formats(format_count);
+        vkGetPhysicalDeviceSurfaceFormatsKHR(v.gpu, v.surface, &format_count,
+                                             formats.data());
+        VkSurfaceFormatKHR chosen{VK_FORMAT_R8G8B8A8_UNORM,
+                                  VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
+        if (!formats.empty()) {
+            bool preferido = false;
+            for (const auto &format : formats) {
+                if (format.format == VK_FORMAT_R8G8B8A8_UNORM) {
+                    chosen = format;
+                    preferido = true;
+                    break;
+                }
+            }
+            if (!preferido) {
+                for (const auto &format : formats) {
+                    if (format.format == VK_FORMAT_B8G8R8A8_UNORM) {
+                        chosen = format;
+                        preferido = true;
+                        break;
+                    }
+                }
+            }
+            if (!preferido) chosen = formats.front();
+        }
+        v.swap_extent = caps.currentExtent.width == UINT32_MAX
+            ? VkExtent2D{width_, height_} : caps.currentExtent;
+        if (v.swap_extent.width == 0) v.swap_extent.width = width_;
+        if (v.swap_extent.height == 0) v.swap_extent.height = height_;
+        if (caps.minImageExtent.width != 0 &&
+            v.swap_extent.width < caps.minImageExtent.width)
+            v.swap_extent.width = caps.minImageExtent.width;
+        if (caps.minImageExtent.height != 0 &&
+            v.swap_extent.height < caps.minImageExtent.height)
+            v.swap_extent.height = caps.minImageExtent.height;
+        if (caps.maxImageExtent.width != 0 &&
+            v.swap_extent.width > caps.maxImageExtent.width)
+            v.swap_extent.width = caps.maxImageExtent.width;
+        if (caps.maxImageExtent.height != 0 &&
+            v.swap_extent.height > caps.maxImageExtent.height)
+            v.swap_extent.height = caps.maxImageExtent.height;
+
+        VkCompositeAlphaFlagBitsKHR composite = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+        if ((caps.supportedCompositeAlpha & composite) == 0) {
+            if ((caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) != 0)
+                composite = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+            else if ((caps.supportedCompositeAlpha &
+                      VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) != 0)
+                composite = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+            else if ((caps.supportedCompositeAlpha &
+                      VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR) != 0)
+                composite = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
+        }
+
+        VkSwapchainCreateInfoKHR sci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
+        sci.surface = v.surface;
+        sci.minImageCount = caps.minImageCount + 1;
+        if (caps.maxImageCount > 0 && sci.minImageCount > caps.maxImageCount)
+            sci.minImageCount = caps.maxImageCount;
+        sci.imageFormat = chosen.format;
+        sci.imageColorSpace = chosen.colorSpace;
+        sci.imageExtent = v.swap_extent;
+        sci.imageArrayLayers = 1;
+        sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+                         VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        sci.preTransform = caps.currentTransform;
+        sci.compositeAlpha = composite;
+        sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+        sci.clipped = VK_TRUE;
+        if (vkCreateSwapchainKHR(v.device, &sci, nullptr, &v.swapchain) != VK_SUCCESS) {
+            fail("vkCreateSwapchainKHR");
+            return;
+        }
+        std::uint32_t image_count = 0;
+        vkGetSwapchainImagesKHR(v.device, v.swapchain, &image_count, nullptr);
+        v.swap_images.resize(image_count);
+        vkGetSwapchainImagesKHR(v.device, v.swapchain, &image_count, v.swap_images.data());
+        VkSemaphoreCreateInfo sem{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+        vkCreateSemaphore(v.device, &sem, nullptr, &v.acquire_sem);
+        vkCreateSemaphore(v.device, &sem, nullptr, &v.render_sem);
+        VkFenceCreateInfo fence{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+        fence.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+        vkCreateFence(v.device, &fence, nullptr, &v.present_fence);
+        v.color_format = chosen.format;
+        v.has_swap = true;
+    }
+
+    // Imagen de color del framebuffer (mismo formato que la swapchain si hay).
     VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     image.imageType = VK_IMAGE_TYPE_2D;
-    image.format = VK_FORMAT_R8G8B8A8_UNORM;
+    image.format = v.color_format;
     image.extent = {width_, height_, 1};
     image.mipLevels = 1;
     image.arrayLayers = 1;
@@ -207,7 +373,7 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
     VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
     view.image = v.color;
     view.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    view.format = VK_FORMAT_R8G8B8A8_UNORM;
+    view.format = v.color_format;
     view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     if (vkCreateImageView(v.device, &view, nullptr, &v.color_view) != VK_SUCCESS) {
         fail("vkCreateImageView(color)");
@@ -216,7 +382,7 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
 
     // Render pass: limpia y deja la imagen lista para transfer.
     VkAttachmentDescription attachment{};
-    attachment.format = VK_FORMAT_R8G8B8A8_UNORM;
+    attachment.format = v.color_format;
     attachment.samples = VK_SAMPLE_COUNT_1_BIT;
     attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -423,63 +589,6 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
         vkMapMemory(v.device, v.readback_memory, 0, bytes, 0, &v.readback_ptr) != VK_SUCCESS) {
         fail("memoria de readback");
         return;
-    }
-
-    // Swapchain headless (presentacion real sin ventana).
-    if (present) {
-        auto create_surface = reinterpret_cast<PFN_vkCreateHeadlessSurfaceEXT>(
-            vkGetInstanceProcAddr(v.instance, "vkCreateHeadlessSurfaceEXT"));
-        if (create_surface == nullptr) {
-            fail("vkCreateHeadlessSurfaceEXT no disponible");
-            return;
-        }
-        VkHeadlessSurfaceCreateInfoEXT surface_info{
-            VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
-        if (create_surface(v.instance, &surface_info, nullptr, &v.surface) != VK_SUCCESS) {
-            fail("vkCreateHeadlessSurfaceEXT");
-            return;
-        }
-        VkSurfaceCapabilitiesKHR caps{};
-        vkGetPhysicalDeviceSurfaceCapabilitiesKHR(v.gpu, v.surface, &caps);
-        std::uint32_t format_count = 0;
-        vkGetPhysicalDeviceSurfaceFormatsKHR(v.gpu, v.surface, &format_count, nullptr);
-        std::vector<VkSurfaceFormatKHR> formats(format_count);
-        vkGetPhysicalDeviceSurfaceFormatsKHR(v.gpu, v.surface, &format_count, formats.data());
-        VkSurfaceFormatKHR chosen = formats.empty()
-            ? VkSurfaceFormatKHR{VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}
-            : formats.front();
-        v.swap_extent = caps.currentExtent.width == UINT32_MAX
-            ? VkExtent2D{width_, height_} : caps.currentExtent;
-        VkSwapchainCreateInfoKHR sci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
-        sci.surface = v.surface;
-        sci.minImageCount = caps.minImageCount + 1;
-        if (caps.maxImageCount > 0 && sci.minImageCount > caps.maxImageCount)
-            sci.minImageCount = caps.maxImageCount;
-        sci.imageFormat = chosen.format;
-        sci.imageColorSpace = chosen.colorSpace;
-        sci.imageExtent = v.swap_extent;
-        sci.imageArrayLayers = 1;
-        sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        sci.preTransform = caps.currentTransform;
-        sci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-        sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-        sci.clipped = VK_TRUE;
-        if (vkCreateSwapchainKHR(v.device, &sci, nullptr, &v.swapchain) != VK_SUCCESS) {
-            fail("vkCreateSwapchainKHR");
-            return;
-        }
-        std::uint32_t image_count = 0;
-        vkGetSwapchainImagesKHR(v.device, v.swapchain, &image_count, nullptr);
-        v.swap_images.resize(image_count);
-        vkGetSwapchainImagesKHR(v.device, v.swapchain, &image_count, v.swap_images.data());
-        VkSemaphoreCreateInfo sem{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-        vkCreateSemaphore(v.device, &sem, nullptr, &v.acquire_sem);
-        vkCreateSemaphore(v.device, &sem, nullptr, &v.render_sem);
-        VkFenceCreateInfo fence{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-        fence.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-        vkCreateFence(v.device, &fence, nullptr, &v.present_fence);
-        v.has_swap = true;
     }
 
     ok_ = true;

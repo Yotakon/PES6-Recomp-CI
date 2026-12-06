@@ -6,13 +6,14 @@ plugins {
 android {
     namespace = "com.yotakon.pes6recomp"
     compileSdk = 34
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.yotakon.pes6recomp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "0.5.4"
+        versionCode = 15
+        versionName = "0.6.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -21,6 +22,7 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags += listOf("-std=c++20", "-O2")
+                arguments += listOf("-DANDROID_STL=c++_static")
             }
         }
     }
@@ -28,6 +30,15 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
+            // SDL3 es una dependencia de pes6_play; no se compilan los
+            // ejecutables de PSPRecomp ni los tests de SDL.
+            targets.addAll(listOf("pes6recomp", "pes6_play"))
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 

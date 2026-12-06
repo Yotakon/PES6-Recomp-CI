@@ -1,0 +1,526 @@
+// Host de juego Android: ventana SDL3 + presentacion Vulkan + scheduler.
+//
+// SDLActivity llama a esta funcion en su hilo nativo (SDLThread). El bucle
+// alterna slices del scheduler cooperativo con el bombeo de eventos SDL, asi
+// que el touch y el gamepad siguen vivos sin hilos adicionales. El estado de
+// botones lo publica input.cpp para que lo lea el HLE de sceCtrl.
+//
+// La app solo arranca cuando PlayActivity ha copiado/extraid las assets y llama
+// a nativeStartGame(baseDir); hasta entonces se muestra el estado en Java.
+#include <SDL3/SDL.h>
+
+#include <jni.h>
+#include <unistd.h>
+
+#include <android/log.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <exception>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "audio_device.hpp"
+#include "ge/ge_present.hpp"
+#include "input.hpp"
+#include "psprecomp/allegrex_context.hpp"
+#include "psprecomp/elf32.hpp"
+#include "psprecomp/runtime.hpp"
+
+namespace psprecomp {
+void register_generated_functions(Runtime &runtime);
+void register_pes6_hle(Runtime &runtime);
+void register_pes6_resume(Runtime &runtime);
+void pes6_install_core_hle(Runtime &runtime);
+void pes6_install_audio_hle(Runtime &runtime);
+void pes6_install_ge(Runtime &runtime);
+void pes6_hook_overlay_mount(Runtime &runtime, AllegrexContext &ctx,
+                             std::uint32_t pc);
+void pes6_register_leaf_returns(Runtime &runtime);
+bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
+                              std::uint32_t *arglen, std::uint32_t *argp);
+std::uint64_t pes6_now_us();
+std::uint64_t pes6_time_scale();
+bool pes6_take_frame_pending();
+bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
+                     std::uint64_t *wake_us);
+bool pes6_take_woken(std::uint32_t *uid);
+std::size_t pes6_dropped_threads();
+}  // namespace psprecomp
+
+namespace {
+
+constexpr const char *kTag = "pes6play";
+constexpr std::uint32_t kScreenWidth = 512;
+constexpr std::uint32_t kScreenHeight = 272;
+
+// Mismo mapa que main.cpp (hle_core.cpp).
+constexpr std::uint32_t kMainSp = 0x09FFFFC0u;
+constexpr std::uint32_t kThreadSpTop = 0x09FF0000u;
+constexpr std::uint32_t kThreadSpStride = 0x20000u;
+constexpr std::uint32_t kThreadSpFloor = 0x09F00000u;
+constexpr std::uint32_t kK0 = 0x09FFF000u;
+constexpr std::uint32_t kK1 = 0x09FFF400u;
+
+std::mutex g_status_mu;
+std::string g_status = "Iniciando...";
+std::atomic<bool> g_game_requested{false};
+std::atomic<bool> g_stop{false};
+std::atomic<bool> g_paused{false};
+std::string g_base_dir;
+
+std::unique_ptr<pes6::ge::Presenter> g_presenter;
+bool g_recreate_presenter = false;
+std::uint32_t g_gamepad_mask = 0;
+bool g_audio_open = false;
+
+void set_status(const std::string &text) {
+    {
+        std::lock_guard<std::mutex> lock(g_status_mu);
+        g_status = text;
+    }
+    __android_log_print(ANDROID_LOG_INFO, kTag, "%s", text.c_str());
+    std::fprintf(stderr, "[play] %s\n", text.c_str());
+}
+
+std::string status_copy() {
+    std::lock_guard<std::mutex> lock(g_status_mu);
+    return g_status;
+}
+
+void present_frame(psprecomp::Runtime &runtime) {
+    std::uint32_t address = 0, stride = 0, format = 0;
+    pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+    if (stride == 0 || !g_presenter) return;
+    const std::uint32_t canon = address & 0x1FFFFFFFu;
+    const std::uint8_t *base = nullptr;
+    std::size_t size = 0, offset = 0;
+    if (canon >= 0x08000000u && canon < 0x0A000000u) {
+        const auto &ram = runtime.memory().bytes();
+        base = ram.data();
+        size = ram.size();
+        offset = canon - 0x08000000u;
+    } else if (canon >= 0x04000000u && canon < 0x04400000u) {
+        const auto &vram = runtime.memory().vram_bytes();
+        base = vram.data();
+        size = vram.size();
+        offset = canon - 0x04000000u;
+    }
+    if (base == nullptr) return;
+    g_presenter->set_framebuffer(static_cast<std::uint32_t>(offset), stride, format);
+    if (!g_presenter->present(base, size)) {
+        // La superficie se pierde al pasar a segundo plano. Se recrea en la
+        // siguiente vuelta; si falla repetidamente, el bucle no se bloquea.
+        g_recreate_presenter = true;
+    }
+}
+
+bool init_presenter(SDL_Window *window) {
+    if (window == nullptr) return false;
+    SDL_PropertiesID props = SDL_GetWindowProperties(window);
+    void *native = SDL_GetPointerProperty(
+        props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr);
+    if (native == nullptr) {
+        set_status("Vulkan: sin ANativeWindow");
+        return false;
+    }
+    auto presenter = std::make_unique<pes6::ge::Presenter>();
+    if (!presenter->init(kScreenWidth, kScreenHeight,
+                         reinterpret_cast<std::uintptr_t>(native))) {
+        set_status("Vulkan: " + presenter->error());
+        return false;
+    }
+    g_presenter = std::move(presenter);
+    return true;
+}
+
+std::uint32_t psp_bit_for_gamepad(std::uint8_t button) {
+    switch (button) {
+    case SDL_GAMEPAD_BUTTON_SOUTH: return 0x4000u;          // cruz
+    case SDL_GAMEPAD_BUTTON_EAST: return 0x2000u;           // circulo
+    case SDL_GAMEPAD_BUTTON_WEST: return 0x8000u;           // cuadrado
+    case SDL_GAMEPAD_BUTTON_NORTH: return 0x1000u;          // triangulo
+    case SDL_GAMEPAD_BUTTON_BACK: return 0x0001u;           // select
+    case SDL_GAMEPAD_BUTTON_START: return 0x0008u;          // start
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return 0x0100u;  // L
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return 0x0200u; // R
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: return 0x0010u;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return 0x0020u;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return 0x0040u;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return 0x0080u;
+    default: return 0u;
+    }
+}
+
+void pump_events(SDL_Window *window) {
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        switch (event.type) {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            g_stop.store(true);
+            break;
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        case SDL_EVENT_WINDOW_RESTORED:
+            if (g_presenter) g_recreate_presenter = true;
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            g_paused.store(true);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            g_paused.store(false);
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+            const std::uint32_t bit = psp_bit_for_gamepad(event.gbutton.button);
+            if (bit != 0u) {
+                if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+                    g_gamepad_mask |= bit;
+                else
+                    g_gamepad_mask &= ~bit;
+                pes6_set_gamepad_buttons(g_gamepad_mask);
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+    if (g_recreate_presenter) {
+        g_recreate_presenter = false;
+        g_presenter.reset();
+        init_presenter(window);
+    }
+}
+
+struct HostThread {
+    std::uint32_t uid{};
+    std::uint32_t entry{};
+    psprecomp::AllegrexContext ctx{};
+    bool ready{false};
+    bool dead{false};
+    bool blocked{false};
+    bool is_delay{false};
+    std::uint32_t sema{};
+    std::uint64_t wake_us{};
+};
+
+struct Game {
+    std::unique_ptr<psprecomp::Runtime> runtime;
+    std::vector<HostThread> threads;
+    std::size_t next = 0;
+    std::uint32_t gp = 0;
+    bool done = false;
+};
+
+std::unique_ptr<Game> g_game;
+int g_miss_count = 0;
+
+void pre_dispatch(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx,
+                  std::uint32_t pc, std::int32_t) {
+    psprecomp::pes6_hook_overlay_mount(runtime, ctx, pc);
+}
+
+bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
+               std::uint32_t pc) {
+    if (g_miss_count < 8) {
+        std::fprintf(stderr,
+                     "[miss] pc=0x%08X ra=0x%08X sp=0x%08X (no recompilado)\n",
+                     pc, ctx.gpr[31], ctx.gpr[29]);
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "PC sin recompilar: 0x%08X", pc);
+        set_status(buf);
+    }
+    ++g_miss_count;
+    return false;  // sin reanudacion: se para con un error visible
+}
+
+void add_thread(Game &game, std::uint32_t uid, std::uint32_t pc, std::uint32_t sp,
+                std::uint32_t a0, std::uint32_t a1) {
+    HostThread thread;
+    thread.uid = uid;
+    thread.entry = pc;
+    thread.ready = true;
+    thread.ctx.pc = pc;
+    thread.ctx.gpr[28] = game.gp;
+    thread.ctx.gpr[29] = sp;
+    thread.ctx.gpr[4] = a0;
+    thread.ctx.gpr[5] = a1;
+    thread.ctx.gpr[26] = kK0;
+    thread.ctx.gpr[27] = kK1;
+    game.threads.push_back(thread);
+}
+
+void start_game() {
+    std::string base_dir;
+    {
+        std::lock_guard<std::mutex> lock(g_status_mu);
+        base_dir = g_base_dir;
+    }
+    if (!base_dir.empty()) {
+        if (chdir(base_dir.c_str()) != 0) {
+            set_status("No se pudo entrar en " + base_dir);
+            return;
+        }
+    }
+#if !PES6_ANDROID_HAS_GAME
+    set_status(
+        "Este APK no incluye el corpus AOT. Compila el workflow android con "
+        "corpus_tag (release `corpus`) para generar un APK jugable.");
+    return;
+#else
+    try {
+        auto game = std::make_unique<Game>();
+        game->runtime = std::make_unique<psprecomp::Runtime>();
+        auto elf = psprecomp::Elf32Image::from_file("assets/pes6_EBOOT.ELF");
+        const auto relocs = elf.load_and_relocate(game->runtime->memory());
+        const auto module = elf.find_module_info(game->runtime->memory());
+        std::size_t imports = 0;
+        if (module) {
+            imports = elf.scan_imports(game->runtime->memory(), *module).size();
+        }
+        game->gp = module ? module->gp : 0u;
+
+        psprecomp::register_generated_functions(*game->runtime);
+        psprecomp::register_pes6_hle(*game->runtime);
+        psprecomp::register_pes6_resume(*game->runtime);
+        psprecomp::pes6_install_core_hle(*game->runtime);
+        psprecomp::pes6_install_audio_hle(*game->runtime);
+        psprecomp::pes6_install_ge(*game->runtime);
+        psprecomp::pes6_register_leaf_returns(*game->runtime);
+        psprecomp::pes6_install_input(*game->runtime);
+
+        psprecomp::set_runtime_pre_dispatch_hook(pre_dispatch);
+        psprecomp::set_runtime_miss_hook(miss_hook);
+
+        g_miss_count = 0;
+        add_thread(*game, 1u, elf.runtime_entry(), kMainSp, 0u, 0u);
+        g_audio_open = psprecomp::pes6_audio_open_device();
+        g_game = std::move(game);
+        char message[160];
+        std::snprintf(message, sizeof(message),
+                      "Ejecutando (entry 0x%08X, %zu funciones, %zu imports, %u relocs, audio %s)",
+                      elf.runtime_entry(), g_game->runtime->function_count(), imports,
+                      relocs.total, g_audio_open ? "AAudio" : "silencio");
+        set_status(message);
+    } catch (const std::exception &e) {
+        if (g_audio_open) {
+            psprecomp::pes6_audio_close_device();
+            g_audio_open = false;
+        }
+        g_game.reset();
+        set_status(std::string("Error al arrancar: ") + e.what());
+    }
+#endif
+}
+
+void stop_game() {
+    if (g_audio_open) {
+        psprecomp::pes6_audio_close_device();
+        g_audio_open = false;
+    }
+    g_game.reset();
+}
+
+void run_slice(Game &game, std::uint64_t max_dispatches) {
+    auto &runtime = *game.runtime;
+    auto &threads = game.threads;
+
+    if (psprecomp::pes6_take_frame_pending()) present_frame(runtime);
+
+    // Reap de hilos muertos (mismo criterio que main.cpp).
+    if (std::count_if(threads.begin(), threads.end(),
+                      [](const HostThread &t) { return t.dead; }) > 4) {
+        threads.erase(std::remove_if(threads.begin(), threads.end(),
+                                     [](const HostThread &t) { return t.dead; }),
+                      threads.end());
+        game.next = 0;
+    }
+    std::uint32_t te = 0, tl = 0, tp = 0, tuid = 0;
+    auto alive = static_cast<std::size_t>(std::count_if(
+        threads.begin(), threads.end(), [](const HostThread &t) { return !t.dead; }));
+    while (alive < 8 &&
+           psprecomp::pes6_take_pending_thread(&tuid, &te, &tl, &tp)) {
+        const std::uint32_t sp =
+            kThreadSpTop - kThreadSpStride * static_cast<std::uint32_t>(threads.size());
+        if (sp <= kThreadSpFloor) break;
+        add_thread(game, tuid, te, sp, tl, tp);
+        ++alive;
+    }
+
+    std::uint32_t woken = 0;
+    while (psprecomp::pes6_take_woken(&woken)) {
+        for (auto &thread : threads) {
+            if (thread.uid == woken) thread.blocked = false;
+        }
+    }
+    const std::uint64_t now = psprecomp::pes6_now_us();
+    for (auto &thread : threads) {
+        if (thread.blocked && thread.is_delay && now >= thread.wake_us)
+            thread.blocked = false;
+    }
+
+    int chosen = -1;
+    for (std::size_t i = 0; i < threads.size(); ++i) {
+        const std::size_t index = (game.next + i) % threads.size();
+        if (threads[index].ready && !threads[index].dead && !threads[index].blocked) {
+            chosen = static_cast<int>(index);
+            break;
+        }
+    }
+    if (chosen < 0) {
+        std::uint64_t next_wake = UINT64_MAX;
+        for (const auto &thread : threads) {
+            if (thread.blocked && thread.is_delay && thread.wake_us < next_wake)
+                next_wake = thread.wake_us;
+        }
+        if (next_wake != UINT64_MAX) {
+            const std::uint64_t current = psprecomp::pes6_now_us();
+            if (next_wake > current) {
+                const auto wait_us = (next_wake - current) /
+                                     psprecomp::pes6_time_scale();
+                std::this_thread::sleep_for(std::chrono::microseconds(
+                    std::min<std::uint64_t>(wait_us, 16000u)));
+            }
+        } else {
+            set_status("Scheduler: sin hilos listos");
+            game.done = true;
+        }
+        return;
+    }
+    game.next = static_cast<std::size_t>(chosen) + 1;
+    auto &thread = threads[static_cast<std::size_t>(chosen)];
+
+    static const std::uint64_t slice = [] {
+        const char *env = std::getenv("PES6_SLICE_DISPATCH");
+        const auto value = env != nullptr ? std::strtoull(env, nullptr, 0) : 0ull;
+        return value != 0ull ? value : 8000ull;
+    }();
+    const std::uint64_t chunk = std::min(slice, max_dispatches);
+
+    runtime.context() = thread.ctx;
+    psprecomp::set_runtime_thread_identity(static_cast<std::int32_t>(thread.uid),
+                                           "android");
+    runtime.run(thread.ctx.pc, chunk);
+    thread.ctx = runtime.context();
+
+    std::uint32_t buid = 0, bsema = 0;
+    bool bdelay = false;
+    std::uint64_t bwake = 0;
+    if (psprecomp::pes6_take_block(&buid, &bsema, &bdelay, &bwake)) {
+        thread.blocked = true;
+        thread.is_delay = bdelay;
+        thread.sema = bsema;
+        thread.wake_us = bdelay ? bwake : 0;
+    } else if (thread.ctx.pc == 0) {
+        thread.dead = true;
+        if (thread.uid == 1u) {
+            set_status("El hilo principal termino");
+            game.done = true;
+        }
+    } else if (runtime.stop_reason() != "yield" &&
+               runtime.stop_reason().rfind("Dispatch limit", 0) != 0) {
+        set_status("Parada: " + runtime.stop_reason());
+        game.done = true;
+    }
+}
+
+}  // namespace
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_yotakon_pes6recomp_PlayActivity_nativeStartGame(JNIEnv *env, jobject,
+                                                         jstring base_dir) {
+    if (base_dir == nullptr) return;
+    const char *text = env->GetStringUTFChars(base_dir, nullptr);
+    if (text == nullptr) return;
+    {
+        std::lock_guard<std::mutex> lock(g_status_mu);
+        g_base_dir = text;
+    }
+    env->ReleaseStringUTFChars(base_dir, text);
+    g_game_requested.store(true);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_yotakon_pes6recomp_PlayActivity_nativeSetButtons(JNIEnv *, jobject,
+                                                          jint mask) {
+    pes6_set_buttons(static_cast<std::uint32_t>(mask));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_yotakon_pes6recomp_PlayActivity_nativeStop(JNIEnv *, jobject) {
+    g_stop.store(true);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_yotakon_pes6recomp_PlayActivity_nativeHasGame(JNIEnv *, jobject) {
+    return PES6_ANDROID_HAS_GAME ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_yotakon_pes6recomp_PlayActivity_nativeStatus(JNIEnv *env, jobject) {
+    return env->NewStringUTF(status_copy().c_str());
+}
+
+extern "C" int SDL_main(int, char **) {
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "0");
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD)) {
+        set_status(std::string("SDL_Init: ") + SDL_GetError());
+        return 1;
+    }
+    SDL_Window *window = SDL_CreateWindow(
+        "PES6 Recomp", static_cast<int>(kScreenWidth),
+        static_cast<int>(kScreenHeight), SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE);
+    if (window == nullptr) {
+        set_status(std::string("SDL_CreateWindow: ") + SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
+    init_presenter(window);
+    set_status("Esperando datos del juego");
+
+    while (!g_stop.load()) {
+        pump_events(window);
+        if (g_game_requested.exchange(false)) {
+            if (g_game) {
+                stop_game();
+                g_gamepad_mask = 0;
+                pes6_set_gamepad_buttons(0);
+                pes6_set_buttons(0);
+            }
+            start_game();
+        }
+        if (g_game) {
+            if (g_game->done) {
+                stop_game();
+                continue;
+            }
+            if (!g_paused.load()) {
+                run_slice(*g_game, 8000u);
+            } else {
+                SDL_Delay(16);
+            }
+        } else {
+            SDL_Delay(16);
+        }
+    }
+
+    stop_game();
+    g_presenter.reset();
+    pes6_set_buttons(0);
+    pes6_set_gamepad_buttons(0);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}

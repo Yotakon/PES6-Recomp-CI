@@ -4,12 +4,21 @@ on:
   push:
     paths:
       - "android/**"
+      - "src/ge/ge_vulkan.*"
+      - "src/ge/ge_present.*"
+      - "profiles/pes6/host/play.cpp"
+      - "profiles/pes6/host/input.*"
       - "third_party/PSPRecomp/**"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
   workflow_dispatch:
+    inputs:
+      corpus_tag:
+        description: "Release con generated.zip para un APK jugable (vacio = solo host/shell)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -17,6 +26,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      CORPUS_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.corpus_tag || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +42,35 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
+      # NDK r27c: lo usan SDL3 y el corpus AOT. La app fija ndkVersion.
+      - uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Dependencias (cmake, ninja, glslang)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build python3 glslang-tools
+
+      # Solo en workflow_dispatch con corpus_tag: APK jugable. Descarga el
+      # corpus (codigo derivado del juego) del release privado, nunca del repo.
+      - name: Corpus AOT del release
+        if: env.CORPUS_TAG != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ env.CORPUS_TAG }}
+        run: |
+          set -euo pipefail
+          mkdir -p corpus profiles/pes6/generated
+          gh release download "$TAG" --pattern generated.zip --dir corpus \
+             -R "$GITHUB_REPOSITORY" --clobber
+          unzip -q -o corpus/generated.zip -d profiles/pes6/generated
+          test -f profiles/pes6/generated/generated_registry.cpp
+          units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_unit_*.cpp' | wc -l)
+          echo "unidades AOT: $units"
+          test "$units" -ge 200
 
       - name: Keystore de firma (secreto unico ANDROID_KEY)
         env:
@@ -55,16 +96,21 @@ jobs:
       - name: Compilar APK
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
+          # El corpus AOT (233 unidades) puede agotar 7 GB con demasiados
+          # procesos; -j2 igual que build-corpus.
+          CMAKE_BUILD_PARALLEL_LEVEL: ${{ env.CORPUS_TAG != '' && '2' || '4' }}
         run: |
           if [ -f android/keystore/pes6recomp.jks ]; then
-            gradle -p android assembleRelease --no-daemon
+            gradle -p android assembleRelease --no-daemon \
+              --max-workers=${{ env.CORPUS_TAG != '' && '2' || '4' }}
           else
-            gradle -p android assembleDebug --no-daemon
+            gradle -p android assembleDebug --no-daemon \
+              --max-workers=${{ env.CORPUS_TAG != '' && '2' || '4' }}
           fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pes6-recomp-builder
+          name: pes6-apk-${{ env.CORPUS_TAG != '' && 'juego' || 'host' }}
           path: |
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/apk/debug/*.apk
