@@ -167,9 +167,12 @@ menú. Sin AOT de overlays el binario se detiene en la primera llamada.
 - `jal` dentro de funciones: 124.228; 14.110 van al texto de otro overlay y
   20 son sospechosos. El EBOOT tiene 834 destinos fuera de `.text`/stubs
   (454 desde el AOT actual); 387 coinciden con una funcion descubierta.
-- Falta el **AOT por modulo** y el **dispatch `(overlay_id, pc)`**; el loader
-  actual solo monta segmentos del ELF. La direccion sola no sirve porque los
-  overlays comparten ventanas.
+- **AOT de los 23 modulos de codigo generado** en
+  `profiles/pes6/overlays/generated/` (ignorado por git): 27 unidades para
+  `game.ovl` con semillas reducidas (610.639 instrucciones) y el resto con el
+  mapa heuristico. El HLE registra el modulo al leer la cabecera `MWo3` en
+  `sceIoRead`/`sceIoReadAsync` (variantes async implementadas); falta el
+  dispatch `(overlay_id, pc)` para ventanas compartidas y compilar el corpus.
 - El `psp_0_text.afs` local (673.185.792 B) sigue sin identificar (no es un AFS
   estandar), pero ya no bloquea: los overlays estan en `over.afs`.
 

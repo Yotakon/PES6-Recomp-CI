@@ -40,6 +40,12 @@ else
     EXTRA=()
 fi
 
+# SEMILLAS=main: solo load + destinos del EBOOT (mucho mas rapido en game.ovl;
+# cobertura menor). Sin variable: todas las funciones heuristicas.
+if [ "${SEMILLAS:-}" = "main" ]; then
+    EXTRA+=(--semillas-main)
+fi
+
 $INT nice -n 19 python3 tools/extraer_overlays.py \
     --afs "$AFS" -o "$SALIDA" \
     --generar-aot "$OUT" --psp-recomp "$BIN" --span "$SPAN" \

@@ -55,9 +55,18 @@ ignorados.
 # un módulo (recomendado; game.ovl tarda varios minutos solo en analizar)
 profiles/pes6/overlays/scripts/generar_aot.sh bootset.ovl
 
+# game.ovl: semillas reducidas (load + destinos del EBOOT) -> ~5 min
+SEMILLAS=main profiles/pes6/overlays/scripts/generar_aot.sh game.ovl
+
 # todos los módulos con código (largo)
 profiles/pes6/overlays/scripts/generar_aot.sh
 ```
+
+Estado local: **23/23 módulos de código generados**. `game.ovl` se generó con
+`SEMILLAS=main` (9.418 semillas, 610.639 instrucciones, 27 unidades); el mapa
+heurístico completo son 12.011 funciones/772.830 instrucciones, pero exige
+mucho más tiempo. `psp_recomp` omite `local_pc`/`entry_id` en unidades sin tabla
+de entradas; `_renombrar_unidad` los declara al post-procesar.
 
 `generar_aot.sh` llama a `psp_recomp <elf> --auto <dir> <load> 0x20000
 <seeds.txt>` usando como semillas el mapa heurístico del overlay. Después:
@@ -91,9 +100,10 @@ otro overlay también está registrado.
 
 ## Pendiente
 
-- Compilar y ejecutar el corpus completo de los 23 módulos de código; `game.ovl`
-  es el más caro (3,45 MB de texto) y hay que generarlo aparte.
+- Compilar y enlazar el corpus completo de los 23 módulos; la generación está
+  hecha, pero son ~186 MB de C++ y en el teléfono conviene hacerlo por módulos.
 - Verificar en ejecución real que el primer `sceIoRead` de `over.afs` cae en la
-  cabecera `MWo3` y que el registro coincide con el módulo montado.
-- Cobertura de funciones: 91,6 % heurística; los huecos son datos/tablas y
-  prólogos sin referencia estática.
+  cabecera `MWo3` y que el registro coincide con el módulo montado: el hook y
+  el registro ya se probaron con un `sceIoRead`/`sceIoReadAsync` sintético.
+- Cobertura de funciones: 91,6 % heurística; `game.ovl` quedó en 610.639
+  instrucciones con semillas reducidas (79 % del mapa heurístico).

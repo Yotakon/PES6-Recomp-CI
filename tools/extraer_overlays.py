@@ -464,6 +464,32 @@ def _slug(nombre):
     return nombre.replace(".ovl", "").replace("-", "_")
 
 
+def _reparar_entry(texto):
+    """Declara local_pc/entry_id si el generador los usa sin declararlos.
+
+    En unidades sin tabla de entradas, psp_recomp emite `LOCAL_DISPATCH` y
+    `local_pc = jump_target` pero omite las declaraciones (bug del generador).
+    """
+    import re
+    if "(void)direct_entry_id;" not in texto:
+        return texto
+    m = re.search(r"void\s+\w+_entry\s*\([^)]*\)\s*\{", texto)
+    if m is None:
+        return texto
+    ini = m.end()
+    ld = texto.find("LOCAL_DISPATCH:", ini)
+    if ld < 0:
+        return texto
+    if "std::uint32_t local_pc" in texto[ini:ld]:
+        return texto
+    return re.sub(
+        r"^([ \t]*)\(void\)direct_entry_id;[ \t]*\n",
+        r"\1(void)direct_entry_id;\n"
+        r"\1std::uint32_t local_pc = ctx.pc;\n"
+        r"\1std::uint32_t entry_id = direct_entry_id;\n",
+        texto, count=1, flags=re.M)
+
+
 def _renombrar_unidad(directorio, slug):
     """Renombra simbolos de una unidad --auto para que no choquen entre overlays.
 
@@ -481,6 +507,7 @@ def _renombrar_unidad(directorio, slug):
             glob.glob(os.path.join(directorio, "*.hpp")):
         with open(ruta) as fh:
             texto = fh.read()
+        texto = _reparar_entry(texto)
         for patron, reemplazo in patrones:
             texto = patron.sub(reemplazo, texto)
         # El registro denso asume una unica base/span; con overlays se desactiva
