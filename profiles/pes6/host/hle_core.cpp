@@ -33,6 +33,7 @@ std::uint32_t g_heap_next = kHeapStart;           // crece hacia arriba
 std::map<std::uint32_t, std::uint32_t> g_blocks;  // uid -> direccion
 std::uint32_t g_next_uid = 0x1000u;
 std::map<int, FILE *> g_files;
+std::map<int, std::int64_t> g_async_res;
 
 // El cargador del juego abre over.afs, hace seek al modulo y lee su cabecera
 // MWo3 en RAM. Aprovechamos ese read para registrar el AOT del overlay antes de
@@ -105,6 +106,58 @@ std::string translate(const std::string &path) {
 }
 
 void ret0(AllegrexContext &ctx, std::uint32_t value = 0u) { ctx.gpr[2] = value; }
+
+// ---- helpers de ficheros (sincronos y asincronos comparten camino) ----
+int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
+    const std::string path = rt.memory().read_c_string(path_ptr, 512);
+    const std::string host = translate(path);
+    const char *mode = (flags & 3) == 1 ? "rb" : (flags & 3) == 2 ? "wb" : "rb+";
+    FILE *f = std::fopen(host.c_str(), mode);
+    if (f == nullptr) {
+        std::fprintf(stderr, "[hle] open FAIL '%s' -> %s (flags %d)\n",
+                     path.c_str(), host.c_str(), flags);
+        return -1;
+    }
+    const int fd = g_next_fd++;
+    g_files[fd] = f;
+    std::fprintf(stderr, "[hle] open '%s' fd=%d\n", path.c_str(), fd);
+    return fd;
+}
+
+std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
+                          std::uint32_t len) {
+    const auto it = g_files.find(fd);
+    if (it == g_files.end()) return -1;
+    auto *dst = rt.memory().raw_pointer(dst_addr, len);
+    if (dst == nullptr) return -1;
+    const std::size_t got = std::fread(dst, 1, len, it->second);
+    if (got) registrar_overlay_desde_lectura(rt, dst, got);
+    return static_cast<std::int64_t>(got);
+}
+
+std::int64_t buscar_archivo(int fd, std::int32_t off, int whence) {
+    const auto it = g_files.find(fd);
+    if (it == g_files.end()) return -1;
+    std::fseek(it->second, off, whence);
+    return static_cast<std::int64_t>(std::ftell(it->second));
+}
+
+std::int64_t cerrar_archivo(int fd) {
+    const auto it = g_files.find(fd);
+    if (it != g_files.end()) {
+        std::fclose(it->second);
+        g_files.erase(it);
+    }
+    return 0;
+}
+
+void completar_async(Runtime &rt, std::uint32_t res_ptr, std::int64_t value) {
+    if (res_ptr == 0u) return;
+    rt.memory().store32(res_ptr, static_cast<std::uint32_t>(value));
+    rt.memory().store32(res_ptr + 4u,
+                        static_cast<std::uint32_t>(
+                            static_cast<std::uint64_t>(value) >> 32u));
+}
 
 }  // namespace
 
@@ -357,33 +410,16 @@ void pes6_install_core_hle(Runtime &rt) {
 
     // ---- ficheros ----------------------------------------------------------
     rt.register_hle("IoFileMgrForUser", 0x109F50BCu, [](Runtime &rt, AllegrexContext &c) {
-        const std::string path = rt.memory().read_c_string(c.gpr[4], 512);
-        const std::string host = translate(path);
-        const int flags = static_cast<int>(c.gpr[5]);
-        const char *mode = (flags & 3) == 1 ? "rb" : (flags & 3) == 2 ? "wb" : "rb+";
-        FILE *f = std::fopen(host.c_str(), mode);
-        if (!f) {
-            std::fprintf(stderr, "[hle] open FAIL '%s' -> %s (flags %d)\n", path.c_str(), host.c_str(), flags);
-            ret0(c, static_cast<std::uint32_t>(-1));
-            return;
-        }
-        const int fd = g_next_fd++;
-        g_files[fd] = f;
-        std::fprintf(stderr, "[hle] open '%s' fd=%d\n", path.c_str(), fd);
+        const int fd = abrir_archivo(rt, c.gpr[4], static_cast<int>(c.gpr[5]));
         ret0(c, static_cast<std::uint32_t>(fd));
     });
     rt.register_hle("IoFileMgrForUser", 0x810C4BC3u, [](Runtime &, AllegrexContext &c) {
-        const auto it = g_files.find(static_cast<int>(c.gpr[4]));
-        if (it != g_files.end()) { std::fclose(it->second); g_files.erase(it); }
-        ret0(c);
+        ret0(c, static_cast<std::uint32_t>(
+                     cerrar_archivo(static_cast<int>(c.gpr[4]))));
     });
     rt.register_hle("IoFileMgrForUser", 0x6A638D83u, [](Runtime &rt, AllegrexContext &c) {
-        const auto it = g_files.find(static_cast<int>(c.gpr[4]));
-        if (it == g_files.end()) { ret0(c, static_cast<std::uint32_t>(-1)); return; }
-        const std::uint32_t len = c.gpr[6];
-        auto *dst = rt.memory().raw_pointer(c.gpr[5], len);
-        const std::size_t got = dst ? std::fread(dst, 1, len, it->second) : 0;
-        if (got) registrar_overlay_desde_lectura(rt, dst, got);
+        const std::int64_t got = leer_archivo(
+            rt, static_cast<int>(c.gpr[4]), c.gpr[5], c.gpr[6]);
         ret0(c, static_cast<std::uint32_t>(got));
     });
     rt.register_hle("IoFileMgrForUser", 0x42EC03ACu, [](Runtime &rt, AllegrexContext &c) {
@@ -395,13 +431,48 @@ void pes6_install_core_hle(Runtime &rt) {
         ret0(c, static_cast<std::uint32_t>(put));
     });
     rt.register_hle("IoFileMgrForUser", 0x27EB27B8u, [](Runtime &, AllegrexContext &c) {
-        const auto it = g_files.find(static_cast<int>(c.gpr[4]));
-        if (it == g_files.end()) { ret0(c, static_cast<std::uint32_t>(-1)); return; }
-        const std::int32_t off = static_cast<std::int32_t>(c.gpr[5]);
         const int whence = c.gpr[6] == 0 ? SEEK_SET : c.gpr[6] == 1 ? SEEK_CUR : SEEK_END;
-        std::fseek(it->second, off, whence);
-        ret0(c, static_cast<std::uint32_t>(std::ftell(it->second)));
+        ret0(c, static_cast<std::uint32_t>(buscar_archivo(
+                     static_cast<int>(c.gpr[4]),
+                     static_cast<std::int32_t>(c.gpr[5]), whence)));
     });
+
+    // Variantes asincronas: el juego las importa y puede usarlas para cargar
+    // over.afs. Se completan de forma sincrona y el resultado queda para
+    // WaitAsync/PollAsync. El registro AOT se dispara en leer_archivo(), igual
+    // que en sceIoRead.
+    rt.register_hle("IoFileMgrForUser", 0x89AA9906u, [](Runtime &rt, AllegrexContext &c) {
+        const int fd = abrir_archivo(rt, c.gpr[4], static_cast<int>(c.gpr[5]));
+        g_async_res[fd] = fd < 0 ? -1 : 0;
+        ret0(c, static_cast<std::uint32_t>(fd));
+    });
+    rt.register_hle("IoFileMgrForUser", 0xA0B5A7C2u, [](Runtime &rt, AllegrexContext &c) {
+        const int fd = static_cast<int>(c.gpr[4]);
+        g_async_res[fd] = leer_archivo(rt, fd, c.gpr[5], c.gpr[6]);
+        ret0(c);
+    });
+    rt.register_hle("IoFileMgrForUser", 0x71B19E77u, [](Runtime &, AllegrexContext &c) {
+        const int fd = static_cast<int>(c.gpr[4]);
+        const int whence = c.gpr[6] == 0 ? SEEK_SET : c.gpr[6] == 1 ? SEEK_CUR : SEEK_END;
+        g_async_res[fd] = buscar_archivo(fd, static_cast<std::int32_t>(c.gpr[5]),
+                                         whence);
+        ret0(c);
+    });
+    rt.register_hle("IoFileMgrForUser", 0xFF5940B6u, [](Runtime &, AllegrexContext &c) {
+        const int fd = static_cast<int>(c.gpr[4]);
+        g_async_res[fd] = 0;
+        cerrar_archivo(fd);
+        ret0(c);
+    });
+    for (std::uint32_t nid : {0xE23EEC33u, 0x35DBD746u, 0x3251EA56u}) {
+        rt.register_hle("IoFileMgrForUser", nid, [nid](Runtime &rt, AllegrexContext &c) {
+            const int fd = static_cast<int>(c.gpr[4]);
+            const auto it = g_async_res.find(fd);
+            completar_async(rt, c.gpr[5], it != g_async_res.end() ? it->second : -1);
+            // PollAsync devuelve 1 si ya termino; WaitAsync devuelve 0.
+            ret0(c, nid == 0x3251EA56u ? 1u : 0u);
+        });
+    }
     rt.register_hle("IoFileMgrForUser", 0xACE946E8u, [](Runtime &rt, AllegrexContext &c) {
         rt.memory().zero(c.gpr[5], 104);  // SceIoStat
         ret0(c);
