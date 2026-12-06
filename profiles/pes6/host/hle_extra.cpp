@@ -339,6 +339,8 @@ struct MpegState {
     std::uint32_t frame = 0u;
 };
 MpegState g_mpeg;
+std::uint32_t g_mpeg_packets = 0u;
+std::uint32_t g_mpeg_used = 0u;
 
 constexpr std::uint32_t kMpegMagic = 0x50455336u;  // "PES6"
 constexpr std::uint32_t kFrameHeight = 272u;
@@ -423,6 +425,8 @@ void install_mpeg(Runtime &rt) {
                             rt.memory().store32(rb + 20u, callback);
                             rt.memory().store32(rb + 24u, param);
                         }
+                        g_mpeg_packets = packets;
+                        g_mpeg_used = 0u;
                         c.gpr[2] = kOk;
                     });
     rt.register_hle("sceMpeg", 0x13407F13u,  // RingbufferDestruct
@@ -430,11 +434,18 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0xB5F6DC87u,  // RingbufferAvailableSize
                     [](Runtime &rt, AllegrexContext &c) {
                         const std::uint32_t rb = c.gpr[4];
-                        c.gpr[2] = (rb != 0u) ? rt.memory().load32(rb) : 0u;
+                        const std::uint32_t packets =
+                            (rb != 0u) ? rt.memory().load32(rb) : g_mpeg_packets;
+                        c.gpr[2] = packets > g_mpeg_used ? packets - g_mpeg_used : 0u;
                     });
     rt.register_hle("sceMpeg", 0xB240A59Eu,  // RingbufferPut
                     [](Runtime &, AllegrexContext &c) {
-                        c.gpr[2] = std::max(0u, static_cast<std::uint32_t>(c.gpr[5]));
+                        const std::uint32_t want = c.gpr[5];
+                        const std::uint32_t free_packets =
+                            g_mpeg_packets > g_mpeg_used ? g_mpeg_packets - g_mpeg_used : 0u;
+                        const std::uint32_t put = std::min(want, free_packets);
+                        g_mpeg_used += put;
+                        c.gpr[2] = put;
                     });
 
     // Streams y AU
@@ -479,6 +490,7 @@ void install_mpeg(Runtime &rt) {
                             c.gpr[2] = kMpegEndOfStream;
                             return;
                         }
+                        if (g_mpeg_used > 0u) --g_mpeg_used;
                         if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 24u)) {
                             rt.memory().zero(c.gpr[6], 24u);
                             rt.memory().store32(c.gpr[6] + 4u, g_mpeg.frame * 3003u);
