@@ -59,9 +59,15 @@ endif()
 if(ANDROID AND ANDROID_PLATFORM)
     # Build NDK: la toolchain fija API 29 y el sysroot trae libaaudio.
     set(PES6_HAVE_AAUDIO ON)
+elseif(ANDROID AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+    # Termux aarch64: su clang apunta a API 24 por defecto. Solo este fichero
+    # necesita API 26+ para AAudio; el resto del binario sigue como estaba.
+    set(PES6_HAVE_AAUDIO ON)
+    set_source_files_properties(
+        "${PES6_PROFILE_DIR}/host/audio_device.cpp"
+        PROPERTIES COMPILE_OPTIONS "--target=aarch64-linux-android29")
 else()
-    # Termux u otro host Android sin toolchain NDK: solo si el compilador
-    # apunta a API 26+ (p.ej. --target=aarch64-linux-android29).
+    # Otro host Android sin toolchain NDK: solo si el compilador apunta a API 26+.
     include(CheckCXXSourceCompiles)
     set(CMAKE_REQUIRED_LIBRARIES aaudio)
     check_cxx_source_compiles("
@@ -77,6 +83,10 @@ endif()
 set(PES6_AUDIO_LIBS "")
 if(PES6_HAVE_AAUDIO)
     list(APPEND PES6_AUDIO_LIBS aaudio)
+    # Definicion solo para audio_device: no recompilar el corpus AOT.
+    set_source_files_properties(
+        "${PES6_PROFILE_DIR}/host/audio_device.cpp"
+        PROPERTIES COMPILE_DEFINITIONS "PES6_HAVE_AAUDIO=1")
 endif()
 
 # El corpus --auto (generated_units.hpp) no necesita resume_stubs.cpp: emite
@@ -107,9 +117,6 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(pes6_native PRIVATE psprecomp_core ${PES6_AUDIO_LIBS}
         ${PES6_GE_LIBS})
-    if(PES6_HAVE_AAUDIO)
-        target_compile_definitions(pes6_native PRIVATE PES6_HAVE_AAUDIO=1)
-    endif()
     if(PES6_GE_DEPS)
         add_dependencies(pes6_native ${PES6_GE_DEPS})
     endif()
@@ -148,9 +155,6 @@ target_include_directories(pes6_native PRIVATE
 
 target_link_libraries(pes6_native PRIVATE psprecomp_core ${CMAKE_DL_LIBS}
     ${PES6_AUDIO_LIBS} ${PES6_GE_LIBS})
-if(PES6_HAVE_AAUDIO)
-    target_compile_definitions(pes6_native PRIVATE PES6_HAVE_AAUDIO=1)
-endif()
 if(PES6_GE_DEPS)
     add_dependencies(pes6_native ${PES6_GE_DEPS})
 endif()

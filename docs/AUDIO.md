@@ -91,8 +91,10 @@ salida antes de ejecutar el juego:
 - Si AAudio no abre el stream, el HLE sigue funcionando sin salida (o con el
   volcado) en vez de abortar.
 
-En builds sin AAudio (Linux normal o Termux con API < 26) `audio_device.cpp`
-compila a un stub; la deteccion la hace CMake con `PES6_HAVE_AAUDIO`.
+En el build NDK (API 29) y en Termux aarch64 (solo `audio_device.cpp` se
+compila con `--target=aarch64-linux-android29`) AAudio queda activo. En otros
+hosts sin API 26 `audio_device.cpp` compila a un stub; la deteccion la hace
+CMake con `PES6_HAVE_AAUDIO`.
 
 ## Verificacion
 
