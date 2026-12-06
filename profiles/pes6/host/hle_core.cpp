@@ -611,12 +611,20 @@ void pes6_install_core_hle(Runtime &rt) {
         // sceKernelCreateSema(name, attr, initCount, maxCount)
         const std::uint32_t uid = g_next_sema++;
         g_semas[uid].count = c.gpr[6];
+        if (std::getenv("PES6_SYNC_LOG")) {
+            std::fprintf(stderr, "[sync] create sema=%u count=%u hilo=%d\n", uid,
+                         c.gpr[6], runtime_thread_uid());
+        }
         ret0(c, uid);
     });
     rt.register_hle("ThreadManForUser", 0x55C20A00u, [](Runtime &, AllegrexContext &c) { ret0(c, g_next_uid++); });
     rt.register_hle("ThreadManForUser", 0x4E3A1105u, [](Runtime &rt, AllegrexContext &c) {
         const std::uint32_t id = c.gpr[4];
         auto &sema = g_semas[id];
+        if (std::getenv("PES6_SYNC_LOG")) {
+            std::fprintf(stderr, "[sync] wait sema=%u count=%u hilo=%d\n", id,
+                         sema.count, runtime_thread_uid());
+        }
         if (sema.count > 0u) {
             --sema.count;
             ret0(c);
@@ -632,6 +640,10 @@ void pes6_install_core_hle(Runtime &rt) {
     rt.register_hle("ThreadManForUser", 0x3F53E640u, [](Runtime &, AllegrexContext &c) {
         const std::uint32_t id = c.gpr[4];
         auto &sema = g_semas[id];
+        if (std::getenv("PES6_SYNC_LOG")) {
+            std::fprintf(stderr, "[sync] signal sema=%u waiters=%zu hilo=%d\n", id,
+                         sema.waiters.size(), runtime_thread_uid());
+        }
         if (!sema.waiters.empty()) {
             g_woken.push_back(sema.waiters.front());
             sema.waiters.pop_front();

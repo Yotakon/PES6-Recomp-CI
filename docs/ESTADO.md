@@ -289,3 +289,21 @@ cmake -S . -B build/all -G Ninja -DCMAKE_BUILD_TYPE=Release
 ninja -C build/all -j2 pes6_native
 build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
 ```
+
+
+## HLE completo y bloqueo actual (2026-12-06)
+
+- HLE de plataforma practicamente cerrado: **~188 handlers** (ThreadMan completo,
+  ModuleMgr con registro de overlays, savedata SFO/iconos/FILES, red como stubs
+  definitivos, GE 11 NID, audio SAS/ATRAC, `sceUtility`/`sceMpeg`).
+- Scheduler cooperativo con semaforos, delays y **vblank a 60 Hz**; el bucle
+  duerme hasta el proximo vencimiento si todos esperan.
+- Fallos de E/S corregidos: `sceIoOpenAsync` devuelve el **fd** como resultado
+  (antes 0) y `umd0:` entrega la longitud pedida (antes 0 bytes, bucle infinito).
+- Assets necesarios: `0_sound.afs`, `0_text.afs`, `e_text.afs`, `pes6.pmf` y
+  `over.afs` (extraidos con `tools/extraer_iso.py` / `tools/preparar_assets.sh`).
+- **Bloqueo actual:** tras abrir `over.afs`, el hilo principal retorna (`pc=0`) y
+  los tres `kt thread` quedan esperando los semaforos 12291-12293. El registro de
+  fallos delata llamadas a codigo no traducido (`0x088C4330`, `0x088C2000`,
+  `0x088D9490`), asi que el siguiente paso es sembrar esos destinos, regenerar y
+  reejecutar hasta llegar a `sceDisplaySetFrameBuf` (primer frame).
