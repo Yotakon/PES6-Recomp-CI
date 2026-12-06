@@ -1,0 +1,55 @@
+// Backend Vulkan offscreen del GE (fase G1).
+//
+// En Termux no hay swapchain (no hay ventana): se renderiza a una imagen, se
+// copia a un buffer y se devuelve en RGBA para volcarla a fichero. La swapchain
+// se anadira en el APK sobre la misma clase sin cambiar el pipeline.
+//
+// Uso previsto:
+//   VulkanOffscreen vk(512, 272);
+//   TextureId t = vk.upload_rgba(pixels, w, h);
+//   vk.draw_textured(t);            // quad a pantalla completa
+//   vk.read_pixels(out);            // RGBA del framebuffer
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace pes6::ge {
+
+class VulkanOffscreen {
+public:
+    VulkanOffscreen(std::uint32_t width, std::uint32_t height);
+    ~VulkanOffscreen();
+    VulkanOffscreen(const VulkanOffscreen &) = delete;
+    VulkanOffscreen &operator=(const VulkanOffscreen &) = delete;
+
+    [[nodiscard]] bool valid() const { return ok_; }
+    [[nodiscard]] const std::string &error() const { return error_; }
+    [[nodiscard]] std::uint32_t width() const { return width_; }
+    [[nodiscard]] std::uint32_t height() const { return height_; }
+
+    // Sube una textura RGBA8 (filas de arriba abajo) y la deja como unica
+    // textura seleccionable.
+    bool upload_rgba(const std::uint8_t *pixels, std::uint32_t w, std::uint32_t h);
+
+    // Dibuja un quad a pantalla completa con la textura enlazada.
+    bool draw_textured();
+
+    // Limpia el framebuffer a `rgba` (0xRRGGBBAA) y lo presenta.
+    bool clear(std::uint32_t rgba);
+
+    // Lee el framebuffer actual a `out` (width*height*4 bytes, RGBA8).
+    bool read_pixels(std::vector<std::uint8_t> &out);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+    std::uint32_t width_ = 0;
+    std::uint32_t height_ = 0;
+    bool ok_ = false;
+    std::string error_;
+};
+
+}  // namespace pes6::ge

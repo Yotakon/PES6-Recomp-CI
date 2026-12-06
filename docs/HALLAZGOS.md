@@ -520,3 +520,29 @@ Herramientas nuevas:
   `0x15` coinciden; `0x08` cambia de destino (`0x9D797C` vs `0x9D7988`), lo que
   confirma que es el salto; `0x48`/`0x49` llevan flotantes de 24 bits
   (`0x3F8000` = 1.0f). Detalle y tabla de opcodes en `docs/GE_OPCODES.md`.
+
+## GE: esqueleto Vulkan offscreen validado (2026-12-05)
+
+Se anade `src/ge/ge_vulkan.*` (instancia, dispositivo, cola, imagen de color,
+render pass, pipeline con shaders SPIR-V embebidos, sampler, subida de textura,
+copia de vuelta y lectura) y `tools/ge_vk_smoke.cpp`. En Termux no hay swapchain
+sin ventana, asi que el backend trabaja **offscreen** y devuelve RGBA; la
+swapchain se anadira en el APK sobre la misma clase.
+
+Validacion de ida y vuelta (`tools/vk_roundtrip.py`): PNG -> textura -> quad a
+pantalla completa -> framebuffer -> PNG, comparado con `diff_frames.py`:
+
+| Tamano | Resultado |
+| --- | --- |
+| 480x272 (pantalla de idioma del oraculo) | **0 pixeles distintos** |
+| 512x272 (framebuffer con margen) | **0 pixeles distintos** |
+
+Requisitos de entorno: paquete `vulkan-headers` (solo estaba el loader) y
+`glslangValidator` para compilar los shaders; CMake embebe el SPIR-V con
+`tools/spirv_embed.py`.
+
+`tools/ge_freq.py` mide la frecuencia de opcodes por lista. Con las 5 listas
+capturadas (560 comandos) el reparto es plano —`cmd_00` 5,9 %, `cmd_01` 2,5 %,
+`cmd_10` 1,4 %— porque son listas de **estado**, no de dibujo: el orden por
+frecuencia (clear, rects, texturas) habra que sacarlo de las listas de frame
+que aparezcan cuando el juego dibuje con los overlays ya compilados.

@@ -28,6 +28,52 @@ add_executable(ge_decode_test tools/ge_decode_test.cpp src/ge/ge_decode.cpp)
 target_include_directories(ge_decode_test PRIVATE src)
 add_test(NAME ge_decode_test COMMAND ge_decode_test)
 
+# GE fase G1: backend Vulkan offscreen (validacion de ida y vuelta)
+set(GE_VULKAN_HINTS)
+if(DEFINED ENV{PREFIX})
+    list(APPEND GE_VULKAN_HINTS "$ENV{PREFIX}/include" "$ENV{PREFIX}/lib")
+endif()
+find_path(GE_VULKAN_INCLUDE vulkan/vulkan.h HINTS ${GE_VULKAN_HINTS})
+find_library(GE_VULKAN_LIBRARY vulkan HINTS ${GE_VULKAN_HINTS})
+# Termux a veces no resuelve find_path con el prefijo del sistema.
+if(NOT GE_VULKAN_INCLUDE AND DEFINED ENV{PREFIX}
+   AND EXISTS "$ENV{PREFIX}/include/vulkan/vulkan.h")
+    set(GE_VULKAN_INCLUDE "$ENV{PREFIX}/include")
+endif()
+if(NOT GE_VULKAN_LIBRARY AND DEFINED ENV{PREFIX}
+   AND EXISTS "$ENV{PREFIX}/lib/libvulkan.so")
+    set(GE_VULKAN_LIBRARY "$ENV{PREFIX}/lib/libvulkan.so")
+endif()
+find_program(GLSLANG_VALIDATOR glslangValidator)
+if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
+    set(GE_SHADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+    file(MAKE_DIRECTORY "${GE_SHADER_DIR}")
+    set(GE_SHADERS)
+    foreach(shader quad.vert quad.frag)
+        get_filename_component(shader_name "${shader}" NAME)
+        set(spv "${GE_SHADER_DIR}/${shader_name}.spv")
+        add_custom_command(OUTPUT "${spv}"
+            COMMAND ${GLSLANG_VALIDATOR} -V
+                    "${CMAKE_CURRENT_SOURCE_DIR}/src/ge/shaders/${shader}"
+                    -o "${spv}"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/ge/shaders/${shader}"
+            COMMENT "glslang ${shader}")
+        list(APPEND GE_SHADERS "${spv}")
+    endforeach()
+    add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp"
+        COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tools/spirv_embed.py"
+                "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp"
+                kQuadVert=${GE_SHADER_DIR}/quad.vert.spv
+                kQuadFrag=${GE_SHADER_DIR}/quad.frag.spv
+        DEPENDS ${GE_SHADERS} "${CMAKE_CURRENT_SOURCE_DIR}/tools/spirv_embed.py"
+        COMMENT "embebiendo SPIR-V")
+    add_executable(ge_vk_smoke tools/ge_vk_smoke.cpp src/ge/ge_vulkan.cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
+    target_include_directories(ge_vk_smoke PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}"
+        "${GE_VULKAN_INCLUDE}")
+    target_link_libraries(ge_vk_smoke PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
+endif()
+
 # Perfil nativo sobre PSPRecomp (MIT, fijado en third_party/PSPRecomp)
 option(PES6_BUILD_PROFILE "Compilar el perfil pes6 sobre PSPRecomp" ON)
 if(PES6_BUILD_PROFILE)

@@ -1,0 +1,575 @@
+#include "ge/ge_vulkan.hpp"
+
+#include <vulkan/vulkan.h>
+
+#include "ge_shaders.hpp"
+
+#include <cstring>
+#include <stdexcept>
+
+namespace pes6::ge {
+namespace {
+
+void check(VkResult result, const char *what, std::string &error) {
+    if (result == VK_SUCCESS) return;
+    error = std::string(what) + " (VkResult " + std::to_string(static_cast<int>(result)) + ")";
+}
+
+std::uint32_t find_memory(VkPhysicalDevice gpu, std::uint32_t type_bits,
+                          VkMemoryPropertyFlags wanted) {
+    VkPhysicalDeviceMemoryProperties props{};
+    vkGetPhysicalDeviceMemoryProperties(gpu, &props);
+    for (std::uint32_t i = 0; i < props.memoryTypeCount; ++i) {
+        if ((type_bits & (1u << i)) != 0u &&
+            (props.memoryTypes[i].propertyFlags & wanted) == wanted) {
+            return i;
+        }
+    }
+    return UINT32_MAX;
+}
+
+}  // namespace
+
+struct VulkanOffscreen::Impl {
+    VkInstance instance = VK_NULL_HANDLE;
+    VkPhysicalDevice gpu = VK_NULL_HANDLE;
+    std::uint32_t queue_family = 0;
+    VkDevice device = VK_NULL_HANDLE;
+    VkQueue queue = VK_NULL_HANDLE;
+    VkCommandPool pool = VK_NULL_HANDLE;
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+
+    VkImage color = VK_NULL_HANDLE;
+    VkDeviceMemory color_memory = VK_NULL_HANDLE;
+    VkImageView color_view = VK_NULL_HANDLE;
+    VkRenderPass pass = VK_NULL_HANDLE;
+    VkFramebuffer framebuffer = VK_NULL_HANDLE;
+
+    VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
+    VkDescriptorPool desc_pool = VK_NULL_HANDLE;
+    VkDescriptorSet set = VK_NULL_HANDLE;
+    VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
+    VkPipeline pipeline = VK_NULL_HANDLE;
+    VkShaderModule vert = VK_NULL_HANDLE;
+    VkShaderModule frag = VK_NULL_HANDLE;
+
+    VkImage texture = VK_NULL_HANDLE;
+    VkDeviceMemory texture_memory = VK_NULL_HANDLE;
+    VkImageView texture_view = VK_NULL_HANDLE;
+    VkSampler sampler = VK_NULL_HANDLE;
+
+    VkBuffer readback = VK_NULL_HANDLE;
+    VkDeviceMemory readback_memory = VK_NULL_HANDLE;
+    void *readback_ptr = nullptr;
+};
+
+VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height)
+    : impl_(new Impl), width_(width), height_(height) {
+    Impl &v = *impl_;
+    auto fail = [this](const char *what) {
+        error_ = what;
+        ok_ = false;
+    };
+
+    VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+    app.pApplicationName = "PES6-Recomp GE";
+    app.apiVersion = VK_API_VERSION_1_1;
+    VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+    ici.pApplicationInfo = &app;
+    if (vkCreateInstance(&ici, nullptr, &v.instance) != VK_SUCCESS) {
+        fail("vkCreateInstance");
+        return;
+    }
+
+    std::uint32_t gpu_count = 0;
+    vkEnumeratePhysicalDevices(v.instance, &gpu_count, nullptr);
+    if (gpu_count == 0) {
+        fail("sin dispositivos Vulkan");
+        return;
+    }
+    std::vector<VkPhysicalDevice> gpus(gpu_count);
+    vkEnumeratePhysicalDevices(v.instance, &gpu_count, gpus.data());
+    v.gpu = gpus.front();
+
+    std::uint32_t family_count = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(v.gpu, &family_count, nullptr);
+    std::vector<VkQueueFamilyProperties> families(family_count);
+    vkGetPhysicalDeviceQueueFamilyProperties(v.gpu, &family_count, families.data());
+    bool found = false;
+    for (std::uint32_t i = 0; i < family_count; ++i) {
+        if (families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+            v.queue_family = i;
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        fail("sin cola de graficos");
+        return;
+    }
+
+    const float priority = 1.0f;
+    VkDeviceQueueCreateInfo qci{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+    qci.queueFamilyIndex = v.queue_family;
+    qci.queueCount = 1;
+    qci.pQueuePriorities = &priority;
+    VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+    dci.queueCreateInfoCount = 1;
+    dci.pQueueCreateInfos = &qci;
+    if (vkCreateDevice(v.gpu, &dci, nullptr, &v.device) != VK_SUCCESS) {
+        fail("vkCreateDevice");
+        return;
+    }
+    vkGetDeviceQueue(v.device, v.queue_family, 0, &v.queue);
+
+    VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    pci.queueFamilyIndex = v.queue_family;
+    if (vkCreateCommandPool(v.device, &pci, nullptr, &v.pool) != VK_SUCCESS) {
+        fail("vkCreateCommandPool");
+        return;
+    }
+    VkCommandBufferAllocateInfo cba{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    cba.commandPool = v.pool;
+    cba.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    cba.commandBufferCount = 1;
+    if (vkAllocateCommandBuffers(v.device, &cba, &v.cmd) != VK_SUCCESS) {
+        fail("vkAllocateCommandBuffers");
+        return;
+    }
+
+    // Imagen de color del framebuffer.
+    VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    image.imageType = VK_IMAGE_TYPE_2D;
+    image.format = VK_FORMAT_R8G8B8A8_UNORM;
+    image.extent = {width_, height_, 1};
+    image.mipLevels = 1;
+    image.arrayLayers = 1;
+    image.samples = VK_SAMPLE_COUNT_1_BIT;
+    image.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    image.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (vkCreateImage(v.device, &image, nullptr, &v.color) != VK_SUCCESS) {
+        fail("vkCreateImage(color)");
+        return;
+    }
+    VkMemoryRequirements req{};
+    vkGetImageMemoryRequirements(v.device, v.color, &req);
+    VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    alloc.allocationSize = req.size;
+    alloc.memoryTypeIndex = find_memory(v.gpu, req.memoryTypeBits,
+                                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (alloc.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(v.device, &alloc, nullptr, &v.color_memory) != VK_SUCCESS ||
+        vkBindImageMemory(v.device, v.color, v.color_memory, 0) != VK_SUCCESS) {
+        fail("memoria de color");
+        return;
+    }
+    VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    view.image = v.color;
+    view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    view.format = VK_FORMAT_R8G8B8A8_UNORM;
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    if (vkCreateImageView(v.device, &view, nullptr, &v.color_view) != VK_SUCCESS) {
+        fail("vkCreateImageView(color)");
+        return;
+    }
+
+    // Render pass: limpia y deja la imagen lista para transfer.
+    VkAttachmentDescription attachment{};
+    attachment.format = VK_FORMAT_R8G8B8A8_UNORM;
+    attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    attachment.finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    VkAttachmentReference ref{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &ref;
+    VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
+    rp.attachmentCount = 1;
+    rp.pAttachments = &attachment;
+    rp.subpassCount = 1;
+    rp.pSubpasses = &subpass;
+    if (vkCreateRenderPass(v.device, &rp, nullptr, &v.pass) != VK_SUCCESS) {
+        fail("vkCreateRenderPass");
+        return;
+    }
+    VkFramebufferCreateInfo fci{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+    fci.renderPass = v.pass;
+    fci.attachmentCount = 1;
+    fci.pAttachments = &v.color_view;
+    fci.width = width_;
+    fci.height = height_;
+    fci.layers = 1;
+    if (vkCreateFramebuffer(v.device, &fci, nullptr, &v.framebuffer) != VK_SUCCESS) {
+        fail("vkCreateFramebuffer");
+        return;
+    }
+
+    // Descriptor + pipeline.
+    VkDescriptorSetLayoutBinding binding{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                                         1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    VkDescriptorSetLayoutCreateInfo dsl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    dsl.bindingCount = 1;
+    dsl.pBindings = &binding;
+    if (vkCreateDescriptorSetLayout(v.device, &dsl, nullptr, &v.set_layout) != VK_SUCCESS) {
+        fail("vkCreateDescriptorSetLayout");
+        return;
+    }
+    VkDescriptorPoolSize pool_size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1};
+    VkDescriptorPoolCreateInfo dpc{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+    dpc.maxSets = 1;
+    dpc.poolSizeCount = 1;
+    dpc.pPoolSizes = &pool_size;
+    if (vkCreateDescriptorPool(v.device, &dpc, nullptr, &v.desc_pool) != VK_SUCCESS) {
+        fail("vkCreateDescriptorPool");
+        return;
+    }
+    VkDescriptorSetAllocateInfo dsa{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+    dsa.descriptorPool = v.desc_pool;
+    dsa.descriptorSetCount = 1;
+    dsa.pSetLayouts = &v.set_layout;
+    if (vkAllocateDescriptorSets(v.device, &dsa, &v.set) != VK_SUCCESS) {
+        fail("vkAllocateDescriptorSets");
+        return;
+    }
+
+    VkPipelineLayoutCreateInfo plc{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    plc.setLayoutCount = 1;
+    plc.pSetLayouts = &v.set_layout;
+    if (vkCreatePipelineLayout(v.device, &plc, nullptr, &v.pipeline_layout) != VK_SUCCESS) {
+        fail("vkCreatePipelineLayout");
+        return;
+    }
+
+    auto make_module = [&](const std::uint32_t *code, std::size_t words,
+                           VkShaderModule &out) {
+        VkShaderModuleCreateInfo sci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+        sci.codeSize = words * sizeof(std::uint32_t);
+        sci.pCode = code;
+        return vkCreateShaderModule(v.device, &sci, nullptr, &out) == VK_SUCCESS;
+    };
+    if (!make_module(shaders::kQuadVertSpv, shaders::kQuadVertSpvWords, v.vert) ||
+        !make_module(shaders::kQuadFragSpv, shaders::kQuadFragSpvWords, v.frag)) {
+        fail("vkCreateShaderModule");
+        return;
+    }
+    VkPipelineShaderStageCreateInfo stages[2]{};
+    stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    stages[0].module = v.vert;
+    stages[0].pName = "main";
+    stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    stages[1].module = v.frag;
+    stages[1].pName = "main";
+
+    VkPipelineVertexInputStateCreateInfo vi{
+        VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+    VkPipelineInputAssemblyStateCreateInfo ia{
+        VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    VkViewport viewport{0.0f, 0.0f, static_cast<float>(width_),
+                        static_cast<float>(height_), 0.0f, 1.0f};
+    VkRect2D scissor{{0, 0}, {width_, height_}};
+    VkPipelineViewportStateCreateInfo vp{
+        VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+    vp.viewportCount = 1;
+    vp.pViewports = &viewport;
+    vp.scissorCount = 1;
+    vp.pScissors = &scissor;
+    VkPipelineRasterizationStateCreateInfo raster{
+        VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+    raster.polygonMode = VK_POLYGON_MODE_FILL;
+    raster.cullMode = VK_CULL_MODE_NONE;
+    raster.lineWidth = 1.0f;
+    VkPipelineMultisampleStateCreateInfo ms{
+        VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    VkPipelineColorBlendAttachmentState blend{};
+    blend.colorWriteMask = 0xF;
+    VkPipelineColorBlendStateCreateInfo cb{
+        VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+    cb.attachmentCount = 1;
+    cb.pAttachments = &blend;
+    VkGraphicsPipelineCreateInfo gp{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+    gp.stageCount = 2;
+    gp.pStages = stages;
+    gp.pVertexInputState = &vi;
+    gp.pInputAssemblyState = &ia;
+    gp.pViewportState = &vp;
+    gp.pRasterizationState = &raster;
+    gp.pMultisampleState = &ms;
+    gp.pColorBlendState = &cb;
+    gp.layout = v.pipeline_layout;
+    gp.renderPass = v.pass;
+    if (vkCreateGraphicsPipelines(v.device, VK_NULL_HANDLE, 1, &gp, nullptr,
+                                  &v.pipeline) != VK_SUCCESS) {
+        fail("vkCreateGraphicsPipelines");
+        return;
+    }
+
+    VkSamplerCreateInfo sci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    sci.magFilter = VK_FILTER_NEAREST;
+    sci.minFilter = VK_FILTER_NEAREST;
+    sci.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sci.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    if (vkCreateSampler(v.device, &sci, nullptr, &v.sampler) != VK_SUCCESS) {
+        fail("vkCreateSampler");
+        return;
+    }
+
+    const VkDeviceSize bytes = static_cast<VkDeviceSize>(width_) * height_ * 4u;
+    VkBufferCreateInfo bci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bci.size = bytes;
+    bci.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    if (vkCreateBuffer(v.device, &bci, nullptr, &v.readback) != VK_SUCCESS) {
+        fail("vkCreateBuffer(readback)");
+        return;
+    }
+    vkGetBufferMemoryRequirements(v.device, v.readback, &req);
+    alloc.allocationSize = req.size;
+    alloc.memoryTypeIndex = find_memory(v.gpu, req.memoryTypeBits,
+                                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (alloc.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(v.device, &alloc, nullptr, &v.readback_memory) != VK_SUCCESS ||
+        vkBindBufferMemory(v.device, v.readback, v.readback_memory, 0) != VK_SUCCESS ||
+        vkMapMemory(v.device, v.readback_memory, 0, bytes, 0, &v.readback_ptr) != VK_SUCCESS) {
+        fail("memoria de readback");
+        return;
+    }
+
+    ok_ = true;
+}
+
+VulkanOffscreen::~VulkanOffscreen() {
+    Impl &v = *impl_;
+    if (v.device != VK_NULL_HANDLE) vkDeviceWaitIdle(v.device);
+    if (v.device != VK_NULL_HANDLE) {
+        if (v.readback_ptr) vkUnmapMemory(v.device, v.readback_memory);
+        if (v.readback) vkDestroyBuffer(v.device, v.readback, nullptr);
+        if (v.readback_memory) vkFreeMemory(v.device, v.readback_memory, nullptr);
+        if (v.sampler) vkDestroySampler(v.device, v.sampler, nullptr);
+        if (v.texture_view) vkDestroyImageView(v.device, v.texture_view, nullptr);
+        if (v.texture) vkDestroyImage(v.device, v.texture, nullptr);
+        if (v.texture_memory) vkFreeMemory(v.device, v.texture_memory, nullptr);
+        if (v.pipeline) vkDestroyPipeline(v.device, v.pipeline, nullptr);
+        if (v.pipeline_layout) vkDestroyPipelineLayout(v.device, v.pipeline_layout, nullptr);
+        if (v.vert) vkDestroyShaderModule(v.device, v.vert, nullptr);
+        if (v.frag) vkDestroyShaderModule(v.device, v.frag, nullptr);
+        if (v.desc_pool) vkDestroyDescriptorPool(v.device, v.desc_pool, nullptr);
+        if (v.set_layout) vkDestroyDescriptorSetLayout(v.device, v.set_layout, nullptr);
+        if (v.framebuffer) vkDestroyFramebuffer(v.device, v.framebuffer, nullptr);
+        if (v.pass) vkDestroyRenderPass(v.device, v.pass, nullptr);
+        if (v.color_view) vkDestroyImageView(v.device, v.color_view, nullptr);
+        if (v.color) vkDestroyImage(v.device, v.color, nullptr);
+        if (v.color_memory) vkFreeMemory(v.device, v.color_memory, nullptr);
+        if (v.pool) vkDestroyCommandPool(v.device, v.pool, nullptr);
+        vkDestroyDevice(v.device, nullptr);
+    }
+    if (v.instance) vkDestroyInstance(v.instance, nullptr);
+}
+
+bool VulkanOffscreen::upload_rgba(const std::uint8_t *pixels, std::uint32_t w,
+                                  std::uint32_t h) {
+    Impl &v = *impl_;
+    if (pixels == nullptr || w == 0 || h == 0) return false;
+    const VkDeviceSize bytes = static_cast<VkDeviceSize>(w) * h * 4u;
+
+    VkBuffer staging = VK_NULL_HANDLE;
+    VkDeviceMemory staging_memory = VK_NULL_HANDLE;
+    VkBufferCreateInfo bci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bci.size = bytes;
+    bci.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    if (vkCreateBuffer(v.device, &bci, nullptr, &staging) != VK_SUCCESS) return false;
+    VkMemoryRequirements req{};
+    vkGetBufferMemoryRequirements(v.device, staging, &req);
+    VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    alloc.allocationSize = req.size;
+    alloc.memoryTypeIndex = find_memory(v.gpu, req.memoryTypeBits,
+                                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (alloc.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(v.device, &alloc, nullptr, &staging_memory) != VK_SUCCESS ||
+        vkBindBufferMemory(v.device, staging, staging_memory, 0) != VK_SUCCESS) {
+        return false;
+    }
+    void *dst = nullptr;
+    vkMapMemory(v.device, staging_memory, 0, bytes, 0, &dst);
+    std::memcpy(dst, pixels, static_cast<std::size_t>(bytes));
+    vkUnmapMemory(v.device, staging_memory);
+
+    if (v.texture != VK_NULL_HANDLE) {
+        vkDestroyImageView(v.device, v.texture_view, nullptr);
+        vkDestroyImage(v.device, v.texture, nullptr);
+        vkFreeMemory(v.device, v.texture_memory, nullptr);
+        v.texture_view = VK_NULL_HANDLE;
+        v.texture = VK_NULL_HANDLE;
+        v.texture_memory = VK_NULL_HANDLE;
+    }
+    VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    image.imageType = VK_IMAGE_TYPE_2D;
+    image.format = VK_FORMAT_R8G8B8A8_UNORM;
+    image.extent = {w, h, 1};
+    image.mipLevels = 1;
+    image.arrayLayers = 1;
+    image.samples = VK_SAMPLE_COUNT_1_BIT;
+    image.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    image.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (vkCreateImage(v.device, &image, nullptr, &v.texture) != VK_SUCCESS) return false;
+    vkGetImageMemoryRequirements(v.device, v.texture, &req);
+    alloc.allocationSize = req.size;
+    alloc.memoryTypeIndex = find_memory(v.gpu, req.memoryTypeBits,
+                                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (alloc.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(v.device, &alloc, nullptr, &v.texture_memory) != VK_SUCCESS ||
+        vkBindImageMemory(v.device, v.texture, v.texture_memory, 0) != VK_SUCCESS) {
+        return false;
+    }
+
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    vkBeginCommandBuffer(v.cmd, &bi);
+    VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = v.texture;
+    barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
+                         1, &barrier);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {w, h, 1};
+    vkCmdCopyBufferToImage(v.cmd, staging, v.texture,
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
+                         nullptr, 1, &barrier);
+    vkEndCommandBuffer(v.cmd);
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &v.cmd;
+    vkQueueSubmit(v.queue, 1, &submit, VK_NULL_HANDLE);
+    vkQueueWaitIdle(v.queue);
+
+    VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    view.image = v.texture;
+    view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    view.format = VK_FORMAT_R8G8B8A8_UNORM;
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCreateImageView(v.device, &view, nullptr, &v.texture_view);
+
+    VkDescriptorImageInfo image_info{v.sampler, v.texture_view,
+                                     VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    write.dstSet = v.set;
+    write.dstBinding = 0;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    write.pImageInfo = &image_info;
+    vkUpdateDescriptorSets(v.device, 1, &write, 0, nullptr);
+
+    vkDestroyBuffer(v.device, staging, nullptr);
+    vkFreeMemory(v.device, staging_memory, nullptr);
+    return true;
+}
+
+namespace {
+
+VkClearColorValue to_clear(std::uint32_t rgba) {
+    VkClearColorValue value{};
+    value.float32[0] = ((rgba >> 24) & 0xFFu) / 255.0f;
+    value.float32[1] = ((rgba >> 16) & 0xFFu) / 255.0f;
+    value.float32[2] = ((rgba >> 8) & 0xFFu) / 255.0f;
+    value.float32[3] = (rgba & 0xFFu) / 255.0f;
+    return value;
+}
+
+}  // namespace
+
+bool VulkanOffscreen::clear(std::uint32_t rgba) {
+    Impl &v = *impl_;
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    if (vkBeginCommandBuffer(v.cmd, &bi) != VK_SUCCESS) return false;
+    VkClearValue clear_value{};
+    clear_value.color = to_clear(rgba);
+    VkRenderPassBeginInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    rp.renderPass = v.pass;
+    rp.framebuffer = v.framebuffer;
+    rp.renderArea.extent = {width_, height_};
+    rp.clearValueCount = 1;
+    rp.pClearValues = &clear_value;
+    vkCmdBeginRenderPass(v.cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdEndRenderPass(v.cmd);
+    vkEndCommandBuffer(v.cmd);
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &v.cmd;
+    return vkQueueSubmit(v.queue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
+           vkQueueWaitIdle(v.queue) == VK_SUCCESS;
+}
+
+bool VulkanOffscreen::draw_textured() {
+    Impl &v = *impl_;
+    if (v.texture_view == VK_NULL_HANDLE) return false;
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    if (vkBeginCommandBuffer(v.cmd, &bi) != VK_SUCCESS) return false;
+    VkClearValue clear_value{};
+    clear_value.color = to_clear(0x000000FFu);
+    VkRenderPassBeginInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    rp.renderPass = v.pass;
+    rp.framebuffer = v.framebuffer;
+    rp.renderArea.extent = {width_, height_};
+    rp.clearValueCount = 1;
+    rp.pClearValues = &clear_value;
+    vkCmdBeginRenderPass(v.cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBindPipeline(v.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline);
+    vkCmdBindDescriptorSets(v.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline_layout,
+                            0, 1, &v.set, 0, nullptr);
+    vkCmdDraw(v.cmd, 3, 1, 0, 0);
+    vkCmdEndRenderPass(v.cmd);
+    vkEndCommandBuffer(v.cmd);
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &v.cmd;
+    return vkQueueSubmit(v.queue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
+           vkQueueWaitIdle(v.queue) == VK_SUCCESS;
+}
+
+bool VulkanOffscreen::read_pixels(std::vector<std::uint8_t> &out) {
+    Impl &v = *impl_;
+    const VkDeviceSize bytes = static_cast<VkDeviceSize>(width_) * height_ * 4u;
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    if (vkBeginCommandBuffer(v.cmd, &bi) != VK_SUCCESS) return false;
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {width_, height_, 1};
+    vkCmdCopyImageToBuffer(v.cmd, v.color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           v.readback, 1, &copy);
+    if (vkEndCommandBuffer(v.cmd) != VK_SUCCESS) return false;
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &v.cmd;
+    if (vkQueueSubmit(v.queue, 1, &submit, VK_NULL_HANDLE) != VK_SUCCESS) return false;
+    if (vkQueueWaitIdle(v.queue) != VK_SUCCESS) return false;
+    out.resize(static_cast<std::size_t>(bytes));
+    std::memcpy(out.data(), v.readback_ptr, static_cast<std::size_t>(bytes));
+    return true;
+}
+
+}  // namespace pes6::ge
