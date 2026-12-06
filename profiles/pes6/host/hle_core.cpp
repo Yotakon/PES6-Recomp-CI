@@ -730,7 +730,8 @@ void pes6_install_core_hle(Runtime &rt) {
     // que en sceIoRead.
     rt.register_hle("IoFileMgrForUser", 0x89AA9906u, [](Runtime &rt, AllegrexContext &c) {
         const int fd = abrir_archivo(rt, c.gpr[4], static_cast<int>(c.gpr[5]));
-        g_async_res[fd] = fd < 0 ? -1 : 0;
+        // sceIoOpenAsync completa con el descriptor como resultado.
+        g_async_res[fd] = fd;
         ret0(c, static_cast<std::uint32_t>(fd));
     });
     rt.register_hle("IoFileMgrForUser", 0xA0B5A7C2u, [](Runtime &rt, AllegrexContext &c) {

@@ -344,6 +344,11 @@ int main(int argc, char **argv) {
         }
         std::printf("scheduler: %llu despachos, %zu hilos\n",
                     static_cast<unsigned long long>(ejecutados), hilos.size());
+        for (const auto &t : hilos) {
+            std::printf("  hilo %u pc=0x%08X ra=0x%08X %s%s\n", t.uid, t.ctx.pc,
+                        t.ctx.gpr[31], t.dead ? "muerto" : "vivo",
+                        t.blocked ? " bloqueado" : "");
+        }
         const auto dropped = psprecomp::pes6_dropped_threads();
         if (dropped) std::printf("hilos descartados por cola llena: %zu\n", dropped);
         psprecomp::report_counted_pcs();  // PSPRECOMP_COUNT_PC=0x...,... al salir
