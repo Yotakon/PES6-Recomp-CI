@@ -75,6 +75,25 @@ ffplay -f s16le -ar 44100 -ac 2 pes6.pcm
 
 `PES6_AUDIO_LOG=N` imprime las primeras N llamadas de inicializacion.
 
+### Dispositivo real (Android/AAudio)
+
+El binario Android (NDK, API 29) enlaza `aaudio` y `main.cpp` abre un stream de
+salida antes de ejecutar el juego:
+
+- PCM s16 estereo a 44.100 Hz; si el dispositivo solo ofrece otra frecuencia
+  (48 kHz), el sink remuestrea con interpolacion lineal y mantiene el estado
+  entre bloques.
+- `AAudioStream_write` bloqueante: cuando la cola del dispositivo esta llena,
+  la llamada espera y marca el ritmo real del juego. No hay hilo de audio
+  adicional.
+- `PES6_AUDIO_DEVICE=0` desactiva el dispositivo. Si `PES6_AUDIO_DUMP` esta
+  definido, el volcado tiene prioridad sobre el dispositivo.
+- Si AAudio no abre el stream, el HLE sigue funcionando sin salida (o con el
+  volcado) en vez de abortar.
+
+En builds sin AAudio (Linux normal o Termux con API < 26) `audio_device.cpp`
+compila a un stub; la deteccion la hace CMake con `PES6_HAVE_AAUDIO`.
+
 ## Verificacion
 
 Se probo con un harness fuera del repo que registra el HLE en un `Runtime`
@@ -83,9 +102,14 @@ vacio: `SasInit` -> `SetVoice` con un bloque VAG sintetico -> `SetSimpleADSR` ->
 nulo, y `sceAudioChReserve` + `OutputBlocking` entrega exactamente 256 frames al
 sink. El fuente compila sin avisos con `-Wall -Wextra`.
 
+La ruta AAudio se probo en el dispositivo con un tono de 440 Hz: el stream abre
+a 44.100 Hz, escribe los bloques y cierra sin errores. Falta confirmarlo con el
+juego real y medir underruns/latencia.
+
 ## Pendiente
 
-1. Sink real en el host Android (SDL3/AAudio) con cola y bloqueo.
+1. Ejecutar el juego con `PES6_AUDIO_LOG=20` y confirmar el primer frame audible;
+   medir latencia/underruns y ajustar la capacidad del stream si hace falta.
 2. Decoder ATRAC3+ (stereo, loop y streaming) y su integracion con
    `sceAtracDecodeData`.
 3. Reverb/wet de SAS y ruido con frecuencia real.

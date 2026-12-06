@@ -12,7 +12,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 2. AOT del ELF principal | En curso | 4.421 funciones; 233 candidatos verificados; faltan 870 solo-prólogo; AOT de los 23 overlays generado (sin compilar) |
 | 3. Runtime/HLE | En curso | 229 stubs + 31 core + ModuleMgr, sceUtility y sceMpeg reales |
 | 4. GE | En curso | Decodificador y backend Vulkan offscreen; falta presentación |
-| 5. Audio | En curso | sceAudio + sceSasCore con PCM real; ATRAC3+ silencioso (sin decoder) |
+| 5. Audio | En curso | sceAudio + sceSasCore con PCM real y salida AAudio; ATRAC3+ silencioso |
 | 6. Video | En curso | sceMpeg HLE nulo (ciclo de vida y frames negros; sin H.264) |
 | 7. Host Android | Sin empezar | Solo bootstrap de consola |
 
@@ -242,8 +242,9 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
 5. **GE**: display lists a Vulkan/GLES; texturas, blending y formatos de vértice.
 6. **Audio/vídeo/input**: HLE de audio base en `profiles/pes6/host/hle_audio.cpp`
    (sceAudio + sceSasCore reales, ATRAC3+ en silencio, sink opcional y volcado
-   PCM; ver [AUDIO.md](AUDIO.md)). sceMpeg ya tiene ciclo de vida y frames
-   negros; falta el decoder H.264, ATRAC3+ y los mandos/touch.
+   PCM; ver [AUDIO.md](AUDIO.md)) y salida AAudio del dispositivo en
+   `audio_device.cpp`. sceMpeg ya tiene ciclo de vida y frames negros; falta el
+   decoder H.264, ATRAC3+ y los mandos/touch.
 7. **Host Android**: SDL3, APK de debug y lectura de la ISO del usuario.
 
 ## Reproducir
