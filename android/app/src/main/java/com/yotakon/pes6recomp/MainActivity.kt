@@ -32,8 +32,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var logView: TextView
     private lateinit var progress: LinearProgressIndicator
     private lateinit var pickElf: MaterialButton
-    private lateinit var pickAfs: MaterialButton
-    private lateinit var afsLabel: TextView
     private lateinit var generate: MaterialButton
     private lateinit var upload: MaterialButton
     private lateinit var saveZip: MaterialButton
@@ -52,8 +50,6 @@ class MainActivity : AppCompatActivity() {
     /** Evita que el watcher borre el token guardado al inicializar los campos. */
     private var cargandoCampos = true
     private val elfFile by lazy { File(filesDir, "pes6_EBOOT.ELF") }
-    private val afsFile by lazy { File(filesDir, "pes6_over.afs") }
-    private val overlaysDir by lazy { File(filesDir, "overlays") }
     private val generatedDir by lazy { File(filesDir, "generated") }
     private val seedsFile by lazy { File(filesDir, "pes6_semillas_auto.csv") }
 
@@ -80,8 +76,6 @@ class MainActivity : AppCompatActivity() {
         logView = findViewById(R.id.log)
         progress = findViewById(R.id.progress)
         pickElf = findViewById(R.id.pickElf)
-        pickAfs = findViewById(R.id.pickAfs)
-        afsLabel = findViewById(R.id.afsLabel)
         generate = findViewById(R.id.generate)
         upload = findViewById(R.id.upload)
         saveZip = findViewById(R.id.saveZip)
@@ -178,14 +172,10 @@ class MainActivity : AppCompatActivity() {
             generate.isEnabled = true
             generated = generatedDir.isDirectory && generatedDir.listFiles()?.isNotEmpty() == true
         }
-        if (afsFile.isFile) {
-            afsLabel.text = "Overlays: ${afsFile.name} (${afsFile.length() / 1024 / 1024} MB)"
-        }
         upload.isEnabled = generated
         logView.text = CorpusZip.appDescription()
 
         pickElf.setOnClickListener { chooseElf() }
-        pickAfs.setOnClickListener { chooseAfs() }
         generate.setOnClickListener { generateCorpus() }
         upload.setOnClickListener { uploadCorpus() }
         saveZip.setOnClickListener { guardarZip() }
@@ -220,11 +210,6 @@ class MainActivity : AppCompatActivity() {
         startActivityForResult(intent, REQUEST_ELF)
     }
 
-    private fun chooseAfs() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-        }
         startActivityForResult(intent, REQUEST_AFS)
     }
 
@@ -232,27 +217,19 @@ class MainActivity : AppCompatActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != Activity.RESULT_OK) return
-        val target = when (requestCode) {
-            REQUEST_ELF -> elfFile
-            REQUEST_AFS -> afsFile
-            else -> return
-        }
+        if (requestCode != REQUEST_ELF) return
+        val target = elfFile
         val uri = data?.data ?: return
-        val etiqueta = if (requestCode == REQUEST_ELF) "ELF" else "Overlays"
-        runTask("Copiando $etiqueta...") {
+        runTask("Copiando ELF...") {
             contentResolver.openInputStream(uri).use { input ->
                 requireNotNull(input) { "no se pudo abrir el documento" }
                 CorpusZip.copyToFile(this, input, target)
             }
             val name = displayName(uri)
-            message("$etiqueta copiado: ${name ?: uri.lastPathSegment} -> ${target.length()} B")
+            message("ELF copiado: ${name ?: uri.lastPathSegment} -> ${target.length()} B")
             runOnUiThread {
-                if (requestCode == REQUEST_ELF) {
-                    elfLabel.text = "ELF: ${elfFile.name} (${elfFile.length() / 1024 / 1024} MB)"
-                    generate.isEnabled = true
-                } else {
-                    afsLabel.text = "Overlays: ${afsFile.name} (${afsFile.length() / 1024 / 1024} MB)"
-                }
+                elfLabel.text = "ELF: ${elfFile.name} (${elfFile.length() / 1024 / 1024} MB)"
+                generate.isEnabled = true
             }
         }
     }
@@ -383,15 +360,6 @@ class MainActivity : AppCompatActivity() {
             val size = CorpusZip.directorySize(generatedDir) / 1024 / 1024
             message("Corpus: $files ficheros, $size MB, $seconds s")
             generated = files > 0
-
-            if (generated && afsFile.isFile) {
-                message("Generando AOT de overlays (${afsFile.length() / 1024 / 1024} MB)...")
-                overlaysDir.deleteRecursively()
-                overlaysDir.mkdirs()
-                val ok = OverlayBuilder.generate(afsFile, overlaysDir, 0x20000) { message(it) }
-                val modulos = overlaysDir.listFiles()?.count { it.isDirectory } ?: 0
-                message(if (ok) "overlays: $modulos modulos con AOT" else "overlays: sin AOT")
-            }
             runOnUiThread {
                 upload.isEnabled = generated
                 saveZip.isEnabled = generated
@@ -463,25 +431,6 @@ class MainActivity : AppCompatActivity() {
             client.uploadAsset(release.id, zip, "generated.zip")
             message("asset subido: generated.zip")
 
-            if (afsFile.isFile) {
-                val ovlZip = File(cacheDir, "overlays.zip")
-            if (overlaysDir.isDirectory && (overlaysDir.listFiles()?.isNotEmpty() == true)) {
-                val bytesOvl = CorpusZip.zipDirectory(overlaysDir, ovlZip)
-                message("overlays.zip: ${bytesOvl / 1024 / 1024} MB")
-                client.deleteAsset(release.id, "overlays.zip")
-                client.uploadAsset(release.id, ovlZip, "overlays.zip")
-                message("asset subido: overlays.zip")
-            } else {
-                message("AVISO: sin overlays en el telefono; CI los generara desde over.afs")
-            }
-
-            client.deleteAsset(release.id, "pes6_over.afs")
-                client.uploadAsset(release.id, afsFile, "pes6_over.afs", "application/octet-stream")
-                message("asset subido: pes6_over.afs")
-            } else {
-                message("AVISO: falta pes6_over.afs; build-corpus fallara en overlays")
-            }
-
             client.dispatchWorkflow("build-corpus.yml", ref, mapOf("tag" to tag))
             message("workflow build-corpus.yml lanzado; sigo su estado...")
             var ultimo = ""
@@ -530,7 +479,6 @@ class MainActivity : AppCompatActivity() {
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         pickElf.isEnabled = !busy
-        pickAfs.isEnabled = !busy
         generate.isEnabled = !busy && elfFile.isFile
         upload.isEnabled = !busy && generated
     }

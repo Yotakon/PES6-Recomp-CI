@@ -51,22 +51,15 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=""
           ninja -C build/fw -j2 psp_recomp
 
-      - name: Overlays (overlays.zip de la app o generacion desde over.afs)
+      - name: Overlays (over.afs -> AOT por modulo)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          mkdir -p profiles/pes6/overlays/generated
-          if gh release download "$TAG" --pattern overlays.zip --dir corpus -R "$GITHUB_REPOSITORY" --clobber 2>/dev/null; then
-            echo "overlays.zip de la app"
-            unzip -q corpus/overlays.zip -d profiles/pes6/overlays/generated
-          else
-            echo "sin overlays.zip: generando desde over.afs"
-            gh release download "$TAG" --pattern pes6_over.afs --dir corpus -R "$GITHUB_REPOSITORY" --clobber
-            mkdir -p assets
-            cp corpus/pes6_over.afs assets/pes6_over.afs
-            PSP_RECOMP=build/fw/psp_recomp bash profiles/pes6/overlays/scripts/generar_aot.sh
-          fi
+          gh release download "$TAG" --pattern pes6_over.afs --dir corpus -R "$GITHUB_REPOSITORY" --clobber
+          mkdir -p assets
+          cp corpus/pes6_over.afs assets/pes6_over.afs
+          PSP_RECOMP=build/fw/psp_recomp bash profiles/pes6/overlays/scripts/generar_aot.sh
           ls profiles/pes6/overlays/generated | head -n 20 || true
 
       - name: Configurar (Android arm64)

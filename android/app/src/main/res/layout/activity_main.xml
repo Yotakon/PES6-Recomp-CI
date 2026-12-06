@@ -103,22 +103,7 @@
                             android:layout_height="wrap_content"
                             android:text="Elegir EBOOT.ELF descifrado" />
 
-                        <TextView
-                            android:id="@+id/afsLabel"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:text="Overlays: (sin elegir pes6_over.afs)"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/pickAfs"
-                            style="?attr/materialButtonOutlinedStyle"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Elegir pes6_over.afs" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
