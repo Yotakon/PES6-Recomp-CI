@@ -19,11 +19,13 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
         "${PES6_PROFILE_DIR}/host/bootstrap_stubs.cpp"
         "${PES6_PROFILE_DIR}/host/hle_core.cpp"
+        "${PES6_OVL_DIR}/host/overlay_aot_stub.cpp"
         "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
         "${PES6_PROFILE_DIR}/host/ge_hle.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp")
     target_include_directories(pes6_native PRIVATE "${PES6_PROFILE_DIR}/host"
+        "${PES6_OVL_DIR}/host"
         "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(pes6_native PRIVATE psprecomp_core)
     return()
