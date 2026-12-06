@@ -103,8 +103,8 @@ otro overlay también está registrado.
 
 - Compilar y enlazar el corpus completo de los 23 módulos; la generación está
   hecha, pero son ~186 MB de C++ y en el teléfono conviene hacerlo por módulos.
-- Verificar en ejecución real que el primer `sceIoRead` de `over.afs` cae en la
-  cabecera `MWo3` y que el registro coincide con el módulo montado: el hook y
-  el registro ya se probaron con un `sceIoRead`/`sceIoReadAsync` sintético.
+- Verificar en ejecución real del juego que el primer `sceIoRead` de `over.afs`
+  cae en la cabecera `MWo3`: el hook ya se probó con el `over.afs` real
+  (`0x8000` → `bootset`, sync y async) y con el registro generado.
 - Cobertura de funciones: 91,6 % heurística; `game.ovl` quedó en 610.639
   instrucciones con semillas reducidas (79 % del mapa heurístico).
