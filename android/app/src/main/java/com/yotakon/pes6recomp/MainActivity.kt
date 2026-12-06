@@ -289,6 +289,15 @@ class MainActivity : AppCompatActivity() {
                 message("semillas del repo no disponibles (${e.message}); uso las empaquetadas")
             }
         }
+        // Cache persistente: si ya se descargaron del repo, no se vuelve al
+        // asset empaquetado (que puede ser mas viejo) aunque falle el token.
+        if (seedsFile.isFile) {
+            val cached = seedsFile.readLines().count { it.isNotBlank() }
+            if (cached > 0 && cached >= assetCount) {
+                message("semillas en cache: $cached direcciones")
+                return seedsFile
+            }
+        }
         return try {
             assets.open("pes6_semillas_auto.csv").use { input ->
                 seedsFile.outputStream().use { input.copyTo(it) }
