@@ -241,9 +241,11 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
    unicas instrucciones no soportadas que quedaban en `.text`.
 4. **Memoria**: el juego reserva 21 MB de los 32 MB; el .bss del host y los
    buffers de GE/audio no pueden crecer sin cuidado.
-5. **Legal/reproducibilidad**: el corpus generado está ignorado por git, así que
-   CI no lo compila y nadie detecta roturas como las dos anteriores. Opciones:
-   corpus en repo privado, o CI con el ELF del usuario y un test sintético.
+5. **Legal/reproducibilidad**: el corpus generado está ignorado por git, pero CI
+   lo regenera en cada build desde el ELF de la release privada `corpus` y las
+   semillas versionadas, así que las roturas del generador se detectan en CI. El
+   `generated.zip` de la app queda como respaldo (`source=release`). Detalle en
+   [PROCESO.md](PROCESO.md).
 6. **Pin de pspdecrypt**: `descifrar_eboot.sh` clona `HEAD`; el SHA del ELF solo
    se reproduce si se fija el commit de la herramienta.
 
@@ -317,4 +319,8 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
   `b`/`beql` incondicionales sin fallthrough, alineacion de destinos y el
   reseteo de `yield_requested_` entre `run()`. Numeros en
   [RENDIMIENTO.md](RENDIMIENTO.md#mediciones-del-generador-2026-12-06).
+- **Corpus/CI:** el corpus principal se genera en CI (`build-corpus.yml`,
+  `source=elf`) desde `pes6_EBOOT.ELF` (release privada `corpus`) y
+  `pes6_semillas_auto.csv` con `psp_recomp --auto`; la app Android queda como
+  opcion local. Flujo y validacion en [PROCESO.md](PROCESO.md).
 - Criterios de aceptacion en [HITOS.md](HITOS.md) y metodologia de perfilado en [RENDIMIENTO.md](RENDIMIENTO.md).
