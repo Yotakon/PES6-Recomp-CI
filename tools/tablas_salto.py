@@ -394,6 +394,8 @@ def main():
                         help="CSV de destinos de tabla dentro de funciones ya conocidas")
     parser.add_argument("--check", action="store_true",
                         help="no escribe CSV; solo resume")
+    parser.add_argument("--volcar-tabla", action="append", default=[],
+                        help="vuelca las entradas de una tabla de salto (base, hex; repetible)")
     parser.add_argument("--max-size", type=int, default=0x2000,
                         help="tamano maximo de una funcion candidata en bytes")
     args = parser.parse_args()
@@ -406,6 +408,26 @@ def main():
     prologues = find_prologues(image, lo, hi, intervals)
     wanted = set(prologues)
     print(f"prologos de hueco: {len(prologues)}")
+
+    if args.volcar_tabla:
+        for texto in args.volcar_tabla:
+            base = int(texto, 0)
+            print(f"tabla 0x{base:08X}:")
+            for i in range(64):
+                value = image.word(base + 4 * i)
+                if value == 0:
+                    continue
+                if image.is_code(value, lo, hi):
+                    print(f"  {i:2d}  0x{value:08X}  codigo")
+                else:
+                    candidatos = [c for c in (base + value, base + 4 * i + value,
+                                              0x08804000 + value, 0x08900000 + value,
+                                              0x08920000 + value)
+                                  if image.is_code(c, lo, hi)]
+                    destino = f" candidatos={','.join(f'0x{c:08X}' for c in candidatos)}" if candidatos else ""
+                    print(f"  {i:2d}  0x{value:08X}  otro{destino}")
+        if args.check:
+            return 0
 
     table_targets = {}
     tables = []

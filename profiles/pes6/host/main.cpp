@@ -6,6 +6,7 @@
 //                (PES6_TRACE=N traza despachos)
 //   --probar entra en un bloque AOT suelto con un stack sintetico (humo para
 //   destinos de tabla de salto).
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -32,8 +33,9 @@ void pes6_install_core_hle(Runtime &runtime);
 void pes6_install_audio_hle(Runtime &runtime);
 void pes6_install_ge(Runtime &runtime);
 void pes6_register_leaf_returns(Runtime &runtime);
-bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen,
-                              std::uint32_t *argp);
+bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
+                              std::uint32_t *arglen, std::uint32_t *argp);
+std::uint64_t pes6_now_us();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
@@ -278,22 +280,26 @@ int main(int argc, char **argv) {
         };
         nuevo_hilo(1u, entry, kMainSp, 0u, 0u);
 
-        const auto ahora_us = [] {
-            using namespace std::chrono;
-            static const auto t0 = steady_clock::now();
-            return static_cast<std::uint64_t>(
-                duration_cast<microseconds>(steady_clock::now() - t0).count());
-        };
-
         std::uint64_t ejecutados = 0;
         std::size_t siguiente = 0;
         while (ejecutados < dispatches && !hilos.empty()) {
-            std::uint32_t te = 0, tl = 0, tp = 0;
-            while (hilos.size() < 8 && psprecomp::pes6_take_pending_thread(&te, &tl, &tp)) {
+            // Reap de hilos muertos: antes se quedaban en el vector y el tope de
+            // 8 acababa bloqueando la creacion de hilos nuevos del juego.
+            if (std::count_if(hilos.begin(), hilos.end(),
+                              [](const HostThread &h) { return h.dead; }) > 4) {
+                hilos.erase(std::remove_if(hilos.begin(), hilos.end(),
+                                           [](const HostThread &h) { return h.dead; }),
+                            hilos.end());
+                siguiente = 0;
+            }
+            std::uint32_t te = 0, tl = 0, tp = 0, tuid = 0;
+            const auto vivos = static_cast<std::size_t>(std::count_if(
+                hilos.begin(), hilos.end(), [](const HostThread &h) { return !h.dead; }));
+            while (vivos < 8 && psprecomp::pes6_take_pending_thread(&tuid, &te, &tl, &tp)) {
                 const std::uint32_t sp = kThreadSpTop -
                     kThreadSpStride * static_cast<std::uint32_t>(hilos.size());
                 if (sp <= kThreadSpFloor) break;
-                nuevo_hilo(0x1000u + static_cast<std::uint32_t>(hilos.size()), te, sp, tl, tp);
+                nuevo_hilo(tuid, te, sp, tl, tp);
             }
 
             std::uint32_t woken = 0;
@@ -302,7 +308,7 @@ int main(int argc, char **argv) {
                     if (t.uid == woken) t.blocked = false;
                 }
             }
-            const std::uint64_t now = ahora_us();
+            const std::uint64_t now = psprecomp::pes6_now_us();
             for (auto &t : hilos) {
                 if (t.blocked && t.is_delay && now >= t.wake_us) t.blocked = false;
             }
@@ -323,7 +329,7 @@ int main(int argc, char **argv) {
                     if (t.blocked && t.is_delay && t.wake_us < proximo) proximo = t.wake_us;
                 }
                 if (proximo != UINT64_MAX) {
-                    const std::uint64_t ahora = ahora_us();
+                    const std::uint64_t ahora = psprecomp::pes6_now_us();
                     if (proximo > ahora) {
                         std::this_thread::sleep_for(
                             std::chrono::microseconds(proximo - ahora));

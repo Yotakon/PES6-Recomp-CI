@@ -131,7 +131,7 @@ std::uint32_t g_next_alarm = 0x4400u;
 // Cola de hilos arrancados: el boot crea y arranca varios seguidos, asi que una
 // sola ranura perdia todos menos el ultimo.
 constexpr std::size_t kPendingMax = 16;
-struct PendingThread { std::uint32_t entry = 0, arglen = 0, argp = 0; };
+struct PendingThread { std::uint32_t uid = 0, entry = 0, arglen = 0, argp = 0; };
 PendingThread g_pending[kPendingMax];
 std::size_t g_pending_head = 0, g_pending_tail = 0;
 std::size_t g_pending_dropped = 0;
@@ -284,15 +284,21 @@ void pes6_wake_sema(std::uint32_t sema, std::uint32_t uid) {
     if (it != g_semas.end() && !it->second.waiters.empty()) it->second.waiters.pop_front();
 }
 
-bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen, std::uint32_t *argp) {
+bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
+                              std::uint32_t *arglen, std::uint32_t *argp) {
     if (g_pending_head == g_pending_tail) return false;
     const PendingThread &slot = g_pending[g_pending_head % kPendingMax];
     ++g_pending_head;
+    *uid = slot.uid;
     *entry = slot.entry;
     *arglen = slot.arglen;
     *argp = slot.argp;
     return true;
 }
+
+// Reloj unico del host: lo usan tanto el HLE como el scheduler (antes cada uno
+// tenia su t0 y los vencimientos se comparaban con escalas distintas).
+std::uint64_t pes6_now_us() { return now_us(); }
 
 std::size_t pes6_dropped_threads() { return g_pending_dropped; }
 
@@ -471,8 +477,11 @@ void install_thread_extras(Runtime &rt) {
         c.gpr[2] = 0u;
     });
     rt.register_hle("ThreadManForUser", 0x6D212BACu, [](Runtime &rt, AllegrexContext &c) {
-        auto &sema = g_semas[c.gpr[4]];
-        if (sema.count > 0u) { --sema.count; c.gpr[2] = 0u; return; }
+        const auto it = g_semas.find(c.gpr[4]);
+        if (it == g_semas.end()) { c.gpr[2] = 0x800201A8u; return; }
+        auto &sema = it->second;
+        const std::uint32_t need = c.gpr[5] == 0u ? 1u : c.gpr[5];
+        if (sema.count >= need) { sema.count -= need; c.gpr[2] = 0u; return; }
         sema.waiters.push_back(static_cast<std::uint32_t>(runtime_thread_uid()));
         g_block = {true, false, c.gpr[4], 0u,
                    static_cast<std::uint32_t>(runtime_thread_uid())};
@@ -597,7 +606,7 @@ void pes6_install_core_hle(Runtime &rt) {
                 ++g_pending_dropped;
                 std::fprintf(stderr, "[hle] cola de hilos llena (16): se descarta uid=%u\n", uid);
             } else {
-                g_pending[g_pending_tail % kPendingMax] = {it->second.entry, c.gpr[5], c.gpr[6]};
+                g_pending[g_pending_tail % kPendingMax] = {uid, it->second.entry, c.gpr[5], c.gpr[6]};
                 ++g_pending_tail;
             }
             std::fprintf(stderr, "[hle] start thread uid=%u entry=0x%08X\n", uid, it->second.entry);
@@ -626,12 +635,13 @@ void pes6_install_core_hle(Runtime &rt) {
             return;
         }
         auto &sema = g_semas[id];
+        const std::uint32_t need = c.gpr[5] == 0u ? 1u : c.gpr[5];
         if (std::getenv("PES6_SYNC_LOG")) {
-            std::fprintf(stderr, "[sync] wait sema=%u count=%u hilo=%d\n", id,
-                         sema.count, runtime_thread_uid());
+            std::fprintf(stderr, "[sync] wait sema=%u count=%u need=%u hilo=%d\n", id,
+                         sema.count, need, runtime_thread_uid());
         }
-        if (sema.count > 0u) {
-            --sema.count;
+        if (sema.count >= need) {
+            sema.count -= need;
             ret0(c);
             return;
         }
