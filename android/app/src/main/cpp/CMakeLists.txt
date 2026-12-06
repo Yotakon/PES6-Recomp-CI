@@ -162,22 +162,22 @@ set(PES6_PLAY_SOURCES
     "${PES6_SHADER_HPP}"
 )
 
-add_library(pes6_play SHARED ${PES6_PLAY_SOURCES})
-add_dependencies(pes6_play pes6_android_shaders)
-target_include_directories(pes6_play PRIVATE
+add_library(pes6play SHARED ${PES6_PLAY_SOURCES})
+add_dependencies(pes6play pes6_android_shaders)
+target_include_directories(pes6play PRIVATE
     "${PES6_ROOT}/src"
     "${PES6_PROFILE_DIR}/host"
     "${PES6_GENERATED_DIR}"
     "${PES6_OVL_DIR}/generated"
     "${PES6_OVL_DIR}/host"
     "${CMAKE_CURRENT_BINARY_DIR}")
-target_compile_definitions(pes6_play PRIVATE
+target_compile_definitions(pes6play PRIVATE
     PES6_HAVE_VULKAN=1
     PES6_HAVE_AAUDIO=1
     PES6_ANDROID_HAS_GAME=${PES6_ANDROID_HAS_GAME}
     VK_USE_PLATFORM_ANDROID_KHR=1)
-target_compile_options(pes6_play PRIVATE -fexceptions -Wno-unused-parameter)
-target_link_libraries(pes6_play PRIVATE
+target_compile_options(pes6play PRIVATE -fexceptions -Wno-unused-parameter)
+target_link_libraries(pes6play PRIVATE
     psprecomp_android
     SDL3::SDL3-shared
     android
