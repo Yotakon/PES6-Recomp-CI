@@ -27,6 +27,7 @@ bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen,
                               std::uint32_t *argp);
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
+bool pes6_take_woken(std::uint32_t *uid);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
 
@@ -195,6 +196,12 @@ int main(int argc, char **argv) {
                 nuevo_hilo(0x1000u + static_cast<std::uint32_t>(hilos.size()), te, sp, tl, tp);
             }
 
+            std::uint32_t woken = 0;
+            while (psprecomp::pes6_take_woken(&woken)) {
+                for (auto &t : hilos) {
+                    if (t.uid == woken) t.blocked = false;
+                }
+            }
             const std::uint64_t now = ahora_us();
             for (auto &t : hilos) {
                 if (t.blocked && t.is_delay && now >= t.wake_us) t.blocked = false;

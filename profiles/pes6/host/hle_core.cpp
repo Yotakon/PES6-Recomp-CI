@@ -74,6 +74,14 @@ struct BlockInfo {
     std::uint64_t wake_us = 0;
     std::uint32_t uid = 0;
 } g_block;
+std::deque<std::uint32_t> g_woken;
+
+bool pes6_take_woken(std::uint32_t *uid) {
+    if (g_woken.empty()) return false;
+    *uid = g_woken.front();
+    g_woken.pop_front();
+    return true;
+}
 int g_next_fd = 3;
 std::uint32_t g_buttons = 0;
 struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
@@ -363,7 +371,11 @@ void pes6_install_core_hle(Runtime &rt) {
             return;
         }
         sema.waiters.push_back(static_cast<std::uint32_t>(runtime_thread_uid()));
-        g_block = {true, false, id, 0u, static_cast<std::uint32_t>(runtime_thread_uid())};
+        // a2 = timeout (us); 0 = infinito.
+        const std::uint32_t timeout = c.gpr[6];
+        g_block = {true, timeout != 0u, id,
+                   timeout != 0u ? now_us() + timeout : 0u,
+                   static_cast<std::uint32_t>(runtime_thread_uid())};
         rt.request_yield();
         ret0(c);
     });
@@ -371,6 +383,7 @@ void pes6_install_core_hle(Runtime &rt) {
         const std::uint32_t id = c.gpr[4];
         auto &sema = g_semas[id];
         if (!sema.waiters.empty()) {
+            g_woken.push_back(sema.waiters.front());
             sema.waiters.pop_front();
         } else {
             ++sema.count;
