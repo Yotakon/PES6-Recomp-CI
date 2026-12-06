@@ -13,6 +13,7 @@
 #include <chrono>
 #include <map>
 #include <vector>
+#include <thread>
 
 #include "psprecomp/allegrex_context.hpp"
 #include "psprecomp/elf32.hpp"
@@ -242,6 +243,20 @@ int main(int argc, char **argv) {
                 }
             }
             if (elegido < 0) {
+                // Todos bloqueados: si alguno espera por tiempo, dormir hasta
+                // el primer vencimiento en vez de abandonar.
+                std::uint64_t proximo = UINT64_MAX;
+                for (const auto &t : hilos) {
+                    if (t.blocked && t.is_delay && t.wake_us < proximo) proximo = t.wake_us;
+                }
+                if (proximo != UINT64_MAX) {
+                    const std::uint64_t ahora = ahora_us();
+                    if (proximo > ahora) {
+                        std::this_thread::sleep_for(
+                            std::chrono::microseconds(proximo - ahora));
+                    }
+                    continue;
+                }
                 std::printf("sin hilos listos (todos bloqueados)\n");
                 for (const auto &t : hilos) {
                     std::printf("  hilo %u %s%s sema=%u wake=%llu\n", t.uid,
