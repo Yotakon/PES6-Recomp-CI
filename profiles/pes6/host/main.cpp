@@ -32,6 +32,8 @@ void register_pes6_resume(Runtime &runtime);
 void pes6_install_core_hle(Runtime &runtime);
 void pes6_install_audio_hle(Runtime &runtime);
 void pes6_install_ge(Runtime &runtime);
+void pes6_hook_overlay_mount(Runtime &runtime, AllegrexContext &ctx,
+                             std::uint32_t pc);
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
@@ -117,6 +119,7 @@ std::uint64_t g_trace_left = 0;
 void init_hook(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
                std::uint32_t pc, std::int32_t) {
     g_last_pc = pc;
+    pes6_hook_overlay_mount(rt, ctx, pc);
 #ifdef PES6_HAVE_VULKAN
     if (g_present_runtime != nullptr) {
         ++g_present_next;
@@ -243,6 +246,13 @@ int main(int argc, char **argv) {
             g_trace_left = std::strtoull(trace, nullptr, 0);
         }
         psprecomp::set_runtime_pre_dispatch_hook(init_hook);
+        if (std::getenv("PES6_OVL_MOUNT_HOOK") != nullptr) {
+            psprecomp::set_runtime_pre_chained_call_hook(
+                [](psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
+                   std::uint32_t target, std::uint32_t) {
+                    psprecomp::pes6_hook_overlay_mount(rt, ctx, target);
+                });
+        }
 
         // La salida de audio se abre solo cuando se va a ejecutar el juego
         // (no en --probar ni en la consulta de informacion). Si falla, el HLE

@@ -340,6 +340,38 @@ void completar_async(Runtime &rt, std::uint32_t res_ptr, std::int64_t value) {
 
 }  // namespace
 
+bool pes6_procesar_cabecera_ram(Runtime &rt, std::uint32_t addr) {
+    auto *hdr = rt.memory().raw_pointer(addr, 0x80u);
+    if (hdr == nullptr) return false;
+    return procesar_cabecera_overlay(rt, hdr);
+}
+
+// Puntos de montaje del gestor propio del juego:
+//   0x08879D74: a1 (gpr[5]) = buffer con la imagen MWo3.
+//   0x0887A17C: a0 (gpr[4]) = base del area ya copiada.
+//   0x0887A040: descriptor; [a0+0x44] = puntero a la imagen.
+void pes6_hook_overlay_mount(Runtime &rt, AllegrexContext &ctx,
+                             std::uint32_t pc) {
+    switch (pc) {
+    case 0x08879D74u:
+        (void)pes6_procesar_cabecera_ram(rt, ctx.gpr[5]);
+        break;
+    case 0x0887A17Cu:
+        (void)pes6_procesar_cabecera_ram(rt, ctx.gpr[4]);
+        break;
+    case 0x0887A040u: {
+        const std::uint32_t desc = ctx.gpr[4];
+        if (desc != 0u) {
+            const std::uint32_t img = rt.memory().load32(desc + 0x44u);
+            (void)pes6_procesar_cabecera_ram(rt, img);
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
 bool pes6_take_woken(std::uint32_t *uid) {
     if (g_woken.empty()) return false;
     *uid = g_woken.front();
