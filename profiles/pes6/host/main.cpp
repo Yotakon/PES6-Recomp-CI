@@ -7,7 +7,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <chrono>
 #include <map>
+#include <vector>
 
 #include "psprecomp/allegrex_context.hpp"
 #include "psprecomp/elf32.hpp"
@@ -23,6 +25,8 @@ void pes6_install_ge(Runtime &runtime);
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen,
                               std::uint32_t *argp);
+bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
+                     std::uint64_t *wake_us);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
 
@@ -144,30 +148,99 @@ int main(int argc, char **argv) {
         if (std::getenv("PES6_NO_SKIP") != nullptr) g_skip_misses = false;
         psprecomp::set_runtime_miss_hook(miss_hook);
 
-        const auto run_one = [&](std::uint32_t pc, std::uint32_t sp,
-                                 std::uint32_t a0, std::uint32_t a1,
-                                 const char *tag) {
-            g_init = {true, sp, a0, a1};
-            runtime.run(pc, dispatches);
-            std::printf("[%s] pc=0x%08X parada: %s\n", tag, pc,
-                        runtime.stop_reason().c_str());
+        struct HostThread {
+            std::uint32_t uid{};
+            std::uint32_t entry{};
+            psprecomp::AllegrexContext ctx{};
+            bool ready{false};
+            bool dead{false};
+            bool blocked{false};
+            bool is_delay{false};
+            std::uint32_t sema{};
+            std::uint64_t wake_us{};
+        };
+        std::vector<HostThread> hilos;
+        const auto nuevo_hilo = [&](std::uint32_t uid, std::uint32_t pc, std::uint32_t sp,
+                                    std::uint32_t a0, std::uint32_t a1) {
+            HostThread t;
+            t.uid = uid;
+            t.entry = pc;
+            t.ready = true;
+            t.ctx.pc = pc;
+            t.ctx.gpr[28] = g_gp;
+            t.ctx.gpr[29] = sp;
+            t.ctx.gpr[4] = a0;
+            t.ctx.gpr[5] = a1;
+            t.ctx.gpr[26] = 0x09FFF000u;
+            t.ctx.gpr[27] = 0x09FFF800u;
+            hilos.push_back(t);
+        };
+        nuevo_hilo(1u, entry, kMainSp, 0u, 0u);
+
+        const auto ahora_us = [] {
+            using namespace std::chrono;
+            static const auto t0 = steady_clock::now();
+            return static_cast<std::uint64_t>(
+                duration_cast<microseconds>(steady_clock::now() - t0).count());
         };
 
-        run_one(entry, kMainSp, 0u, 0u, "main");
+        std::uint64_t ejecutados = 0;
+        std::size_t siguiente = 0;
+        while (ejecutados < dispatches && !hilos.empty()) {
+            std::uint32_t te = 0, tl = 0, tp = 0;
+            while (hilos.size() < 8 && psprecomp::pes6_take_pending_thread(&te, &tl, &tp)) {
+                const std::uint32_t sp = kThreadSpTop -
+                    kThreadSpStride * static_cast<std::uint32_t>(hilos.size());
+                if (sp <= kThreadSpFloor) break;
+                nuevo_hilo(0x1000u + static_cast<std::uint32_t>(hilos.size()), te, sp, tl, tp);
+            }
 
-        std::uint32_t te = 0, tl = 0, tp = 0;
-        int threads = 0;
-        while (threads < kThreadRuns && psprecomp::pes6_take_pending_thread(&te, &tl, &tp)) {
-            const std::uint32_t sp = kThreadSpTop - kThreadSpStride * static_cast<std::uint32_t>(threads);
-            if (sp <= kThreadSpFloor) {
-                std::printf("sin stack para el hilo entry=0x%08X\n", te);
+            const std::uint64_t now = ahora_us();
+            for (auto &t : hilos) {
+                if (t.blocked && t.is_delay && now >= t.wake_us) t.blocked = false;
+            }
+
+            int elegido = -1;
+            for (std::size_t i = 0; i < hilos.size(); ++i) {
+                const std::size_t idx = (siguiente + i) % hilos.size();
+                if (hilos[idx].ready && !hilos[idx].dead && !hilos[idx].blocked) {
+                    elegido = static_cast<int>(idx);
+                    break;
+                }
+            }
+            if (elegido < 0) {
+                std::printf("sin hilos listos (todos bloqueados)\n");
                 break;
             }
-            std::printf("hilo pendiente entry=0x%08X arglen=%u argp=0x%08X sp=0x%08X\n",
-                        te, tl, tp, sp);
-            run_one(te, sp, tl, tp, "thread");
-            ++threads;
+            siguiente = static_cast<std::size_t>(elegido) + 1;
+            auto &t = hilos[static_cast<std::size_t>(elegido)];
+
+            runtime.context() = t.ctx;
+            psprecomp::set_runtime_thread_identity(static_cast<std::int32_t>(t.uid), "host");
+            const std::uint64_t trozo = std::min<std::uint64_t>(50000u, dispatches - ejecutados);
+            runtime.run(t.ctx.pc, trozo);
+            t.ctx = runtime.context();
+            ejecutados += trozo;
+
+            std::uint32_t buid = 0, bsema = 0;
+            bool bdelay = false;
+            std::uint64_t bwake = 0;
+            if (psprecomp::pes6_take_block(&buid, &bsema, &bdelay, &bwake)) {
+                t.blocked = true;
+                t.is_delay = bdelay;
+                t.sema = bsema;
+                t.wake_us = bdelay ? bwake : 0;
+            } else if (t.ctx.pc == 0) {
+                t.dead = true;
+            } else if (runtime.stop_reason() != "yield" &&
+                       runtime.stop_reason().rfind("Dispatch limit", 0) != 0) {
+                std::printf("[hilo %u] parada: %s (pc=0x%08X)\n", t.uid,
+                            runtime.stop_reason().c_str(), t.ctx.pc);
+                break;
+            }
         }
+        std::printf("scheduler: %llu despachos, %zu hilos\n",
+                    static_cast<unsigned long long>(ejecutados), hilos.size());
         const auto dropped = psprecomp::pes6_dropped_threads();
         if (dropped) std::printf("hilos descartados por cola llena: %zu\n", dropped);
     } catch (const std::exception &e) {

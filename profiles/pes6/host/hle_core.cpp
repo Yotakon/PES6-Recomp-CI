@@ -4,11 +4,13 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <map>
 #include <string>
 #include <vector>
 
 #include "psprecomp/runtime.hpp"
+#include "overlay_aot.hpp"
 
 namespace psprecomp {
 namespace {
@@ -31,6 +33,46 @@ std::uint32_t g_heap_next = kHeapStart;           // crece hacia arriba
 std::map<std::uint32_t, std::uint32_t> g_blocks;  // uid -> direccion
 std::uint32_t g_next_uid = 0x1000u;
 std::map<int, FILE *> g_files;
+
+// El cargador del juego abre over.afs, hace seek al modulo y lee su cabecera
+// MWo3 en RAM. Aprovechamos ese read para registrar el AOT del overlay antes de
+// que el juego lo copie a su direccion de carga. Registrar por direccion es
+// suficiente: las funciones se resuelven por PC, no por contenido del buffer.
+void registrar_overlay_desde_lectura(Runtime &rt, const std::uint8_t *dst,
+                                     std::size_t got) {
+    if (dst == nullptr || got < 0x80u) return;
+    if (std::memcmp(dst, "MWo3", 4) != 0) return;
+    std::uint32_t load = 0, text = 0, data = 0;
+    std::memcpy(&load, dst + 0x08, 4);
+    std::memcpy(&text, dst + 0x0C, 4);
+    std::memcpy(&data, dst + 0x10, 4);
+    if (load < 0x08800000u || load >= 0x0A000000u) return;
+    if (text == 0u || text > 8u * 1024u * 1024u || data > 8u * 1024u * 1024u) return;
+    char nombre[0x41];
+    std::memcpy(nombre, dst + 0x20, 0x40);
+    nombre[0x40] = '\0';
+    const std::size_t n = std::strlen(nombre);
+    if (n < 4u || std::strcmp(nombre + n - 4u, ".ovl") != 0) return;
+    nombre[n - 4u] = '\0';
+    const bool ok = registrar_overlay_aot(rt, nombre);
+    std::fprintf(stderr, "[ovl] %s %s load=0x%08X text=0x%X data=0x%X\n",
+                 ok ? "AOT" : "sin AOT", nombre, load, text, data);
+}
+
+// ---- semaforos y esperas (scheduler cooperativo del host) ----
+struct SemaState {
+    std::uint32_t count = 0;
+    std::deque<std::uint32_t> waiters;
+};
+std::map<std::uint32_t, SemaState> g_semas;
+std::uint32_t g_next_sema = 0x3000u;
+struct BlockInfo {
+    bool active = false;
+    bool delay = false;
+    std::uint32_t sema = 0;
+    std::uint64_t wake_us = 0;
+    std::uint32_t uid = 0;
+} g_block;
 int g_next_fd = 3;
 std::uint32_t g_buttons = 0;
 struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
@@ -95,6 +137,24 @@ void pes6_register_leaf_returns(Runtime &rt) {
         }
     }
     std::fprintf(stderr, "[hle] %zu hojas jr $ra registradas\n", n);
+}
+
+// El scheduler pregunta por que se detuvo el hilo actual.
+bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
+                     std::uint64_t *wake_us) {
+    if (!g_block.active) return false;
+    *uid = g_block.uid;
+    *sema = g_block.sema;
+    *is_delay = g_block.delay;
+    *wake_us = g_block.wake_us;
+    g_block.active = false;
+    return true;
+}
+
+void pes6_wake_sema(std::uint32_t sema, std::uint32_t uid) {
+    (void)uid;
+    auto it = g_semas.find(sema);
+    if (it != g_semas.end() && !it->second.waiters.empty()) it->second.waiters.pop_front();
 }
 
 bool pes6_take_pending_thread(std::uint32_t *entry, std::uint32_t *arglen, std::uint32_t *argp) {
@@ -235,10 +295,44 @@ void pes6_install_core_hle(Runtime &rt) {
     for (std::uint32_t nid : {0x278C0DF5u, 0xCEADEB47u, 0x68DA9E36u}) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) { ret0(c); });
     }
-    rt.register_hle("ThreadManForUser", 0xD6DA4BA1u, [](Runtime &, AllegrexContext &c) { ret0(c, g_next_uid++); });
+    rt.register_hle("ThreadManForUser", 0xD6DA4BA1u, [](Runtime &, AllegrexContext &c) {
+        const std::uint32_t uid = g_next_sema++;
+        g_semas[uid].count = c.gpr[5];
+        ret0(c, uid);
+    });
     rt.register_hle("ThreadManForUser", 0x55C20A00u, [](Runtime &, AllegrexContext &c) { ret0(c, g_next_uid++); });
-    for (std::uint32_t nid : {0x3F53E640u, 0x4E3A1105u, 0x1FB15A32u, 0x402FCF22u}) {
-        rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) { ret0(c); });
+    rt.register_hle("ThreadManForUser", 0x4E3A1105u, [](Runtime &rt, AllegrexContext &c) {
+        const std::uint32_t id = c.gpr[4];
+        auto &sema = g_semas[id];
+        if (sema.count > 0u) {
+            --sema.count;
+            ret0(c);
+            return;
+        }
+        sema.waiters.push_back(static_cast<std::uint32_t>(runtime_thread_uid()));
+        g_block = {true, false, id, 0u, static_cast<std::uint32_t>(runtime_thread_uid())};
+        rt.request_yield();
+        ret0(c);
+    });
+    rt.register_hle("ThreadManForUser", 0x3F53E640u, [](Runtime &, AllegrexContext &c) {
+        const std::uint32_t id = c.gpr[4];
+        auto &sema = g_semas[id];
+        if (!sema.waiters.empty()) {
+            sema.waiters.pop_front();
+        } else {
+            ++sema.count;
+        }
+        ret0(c);
+    });
+    rt.register_hle("ThreadManForUser", 0x1FB15A32u, [](Runtime &, AllegrexContext &c) { ret0(c); });
+    rt.register_hle("ThreadManForUser", 0x402FCF22u, [](Runtime &, AllegrexContext &c) { ret0(c); });
+    for (std::uint32_t nid : {0xCEADEB47u, 0x68DA9E36u}) {
+        rt.register_hle("ThreadManForUser", nid, [](Runtime &rt, AllegrexContext &c) {
+            const std::uint64_t us = c.gpr[4];
+            g_block = {true, true, 0u, now_us() + us, static_cast<std::uint32_t>(runtime_thread_uid())};
+            rt.request_yield();
+            ret0(c);
+        });
     }
 
     // ---- mando -------------------------------------------------------------
@@ -289,6 +383,7 @@ void pes6_install_core_hle(Runtime &rt) {
         const std::uint32_t len = c.gpr[6];
         auto *dst = rt.memory().raw_pointer(c.gpr[5], len);
         const std::size_t got = dst ? std::fread(dst, 1, len, it->second) : 0;
+        if (got) registrar_overlay_desde_lectura(rt, dst, got);
         ret0(c, static_cast<std::uint32_t>(got));
     });
     rt.register_hle("IoFileMgrForUser", 0x42EC03ACu, [](Runtime &rt, AllegrexContext &c) {
