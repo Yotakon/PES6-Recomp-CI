@@ -302,9 +302,14 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
   (antes 0) y `umd0:` entrega la longitud pedida (antes 0 bytes, bucle infinito).
 - Assets necesarios: `0_sound.afs`, `0_text.afs`, `e_text.afs`, `pes6.pmf` y
   `over.afs` (extraidos con `tools/extraer_iso.py` / `tools/preparar_assets.sh`).
-- **Bloqueo actual:** tras abrir `over.afs`, el hilo principal retorna (`pc=0`) y
-  los tres `kt thread` quedan esperando los semaforos 12291-12293. El registro de
-  fallos delata llamadas a codigo no traducido (`0x088C4330`, `0x088C2000`,
-  `0x088D9490`), asi que el siguiente paso es sembrar esos destinos, regenerar y
-  reejecutar hasta llegar a `sceDisplaySetFrameBuf` (primer frame).
+- **Bloqueo actual:** el arranque crea ya los hilos reales del juego (`user_main`
+  4096, `kt thread` 4098-4100, `At3 Sound Thread` 4103), abre AAudio y llega al
+  despachador `sub_088BE840`; cada PC sin traducir se anade al CSV de semillas y
+  se regenera. Aun no se llama a `sceDisplaySetFrameBuf` (primer frame).
+- **Generador:** la "regresion" de 130 s a >9 min era el `taskset -c 0-3`; en los
+  nucleos grandes el corpus completo tarda 27 s tras quitar el `replace` O(n^2)
+  de `lower_constant_gpr_writes` (salida identica). El fork corrige ademas
+  `b`/`beql` incondicionales sin fallthrough, alineacion de destinos y el
+  reseteo de `yield_requested_` entre `run()`. Numeros en
+  [RENDIMIENTO.md](RENDIMIENTO.md#mediciones-del-generador-2026-12-06).
 - Criterios de aceptacion en [HITOS.md](HITOS.md) y metodologia de perfilado en [RENDIMIENTO.md](RENDIMIENTO.md).
