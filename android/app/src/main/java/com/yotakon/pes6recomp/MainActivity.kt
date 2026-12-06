@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private var cargandoCampos = true
     private val elfFile by lazy { File(filesDir, "pes6_EBOOT.ELF") }
     private val afsFile by lazy { File(filesDir, "pes6_over.afs") }
+    private val overlaysDir by lazy { File(filesDir, "overlays") }
     private val generatedDir by lazy { File(filesDir, "generated") }
     private val seedsFile by lazy { File(filesDir, "pes6_semillas_auto.csv") }
 
@@ -382,6 +383,15 @@ class MainActivity : AppCompatActivity() {
             val size = CorpusZip.directorySize(generatedDir) / 1024 / 1024
             message("Corpus: $files ficheros, $size MB, $seconds s")
             generated = files > 0
+
+            if (generated && afsFile.isFile) {
+                message("Generando AOT de overlays (${afsFile.length() / 1024 / 1024} MB)...")
+                overlaysDir.deleteRecursively()
+                overlaysDir.mkdirs()
+                val ok = OverlayBuilder.generate(afsFile, overlaysDir, 0x20000) { message(it) }
+                val modulos = overlaysDir.listFiles()?.count { it.isDirectory } ?: 0
+                message(if (ok) "overlays: $modulos modulos con AOT" else "overlays: sin AOT")
+            }
             runOnUiThread {
                 upload.isEnabled = generated
                 saveZip.isEnabled = generated
@@ -454,7 +464,18 @@ class MainActivity : AppCompatActivity() {
             message("asset subido: generated.zip")
 
             if (afsFile.isFile) {
-                client.deleteAsset(release.id, "pes6_over.afs")
+                val ovlZip = File(cacheDir, "overlays.zip")
+            if (overlaysDir.isDirectory && (overlaysDir.listFiles()?.isNotEmpty() == true)) {
+                val bytesOvl = CorpusZip.zipDirectory(overlaysDir, ovlZip)
+                message("overlays.zip: ${bytesOvl / 1024 / 1024} MB")
+                client.deleteAsset(release.id, "overlays.zip")
+                client.uploadAsset(release.id, ovlZip, "overlays.zip")
+                message("asset subido: overlays.zip")
+            } else {
+                message("AVISO: sin overlays en el telefono; CI los generara desde over.afs")
+            }
+
+            client.deleteAsset(release.id, "pes6_over.afs")
                 client.uploadAsset(release.id, afsFile, "pes6_over.afs", "application/octet-stream")
                 message("asset subido: pes6_over.afs")
             } else {
