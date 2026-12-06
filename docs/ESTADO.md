@@ -152,7 +152,8 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
   modos save/autosave/write, load/autoload/read y delete/erase. Estado
   `2 → 3 → shutdown → 4`. `sceUtilityGetSystemParam*` devuelve PAL/inglés
   (date=DDMMYYYY, language=English, O confirma). MsgDialog y OSK se completan
-  solos; LIST/SIZES/FILES quedan pendientes.
+  solos; LISTLOAD/LISTSAVE/LIST/LISTDELETE rellenan las listas desde el
+  directorio y SIZES/GETSIZE informan de espacio libre; FILES queda pendiente.
 - **sceMpeg (24 NID)**: `Init/Finish`, `QueryMemSize`, `Create/Delete`,
   ringbuffer (`QueryMemSize/Construct/Destruct/Put/AvailableSize`), streams,
   `InitAu/GetAvcAu/GetAtracAu`, y `AvcDecode*` con **frames negros YCbCr

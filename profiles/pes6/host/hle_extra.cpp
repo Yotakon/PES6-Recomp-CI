@@ -87,6 +87,15 @@ void savedata_fill_name_list(Runtime &rt, std::uint32_t list_ptr,
     }
 }
 
+void write_fixed(Runtime &rt, std::uint32_t address, const char *text,
+                 std::uint32_t size) {
+    for (std::uint32_t i = 0u; i < size; ++i) {
+        rt.memory().store8(address + i,
+                           static_cast<std::uint8_t>(text != nullptr && text[i] ? text[i] : 0));
+        if (text != nullptr && text[i] == 0) return;
+    }
+}
+
 enum class UtilState : std::uint32_t {
     None = 0,
     Init = 1,
@@ -178,6 +187,7 @@ void savedata_init_start(Runtime &rt, AllegrexContext &ctx) {
                              mode == 19u || mode == 20u || mode == 21u;
     const bool list_mode = mode == 4u || mode == 5u || mode == 6u ||
                            mode == 7u || mode == 11u || mode == 12u;
+    const bool size_mode = mode == 8u || mode == 22u;
 
     if (save_mode) {
         savedata_write(rt, file, data_buf, data_size ? data_size : data_buf_size);
@@ -213,8 +223,25 @@ void savedata_init_start(Runtime &rt, AllegrexContext &ctx) {
         }
         std::fprintf(stderr, "[hle] savedata list mode=%u game='%s': %zu\n",
                      mode, game.c_str(), names.size());
+    } else if (size_mode) {
+        const std::uint32_t info = rd32(rt, params + 1532u);
+        if (info != 0u && rt.memory().contains(info, 60u)) {
+            rt.memory().zero(info, 60u);
+            wr32(rt, info + 16u, 0x800u);   // sector size
+            wr32(rt, info + 20u, 0x8000u);  // free sectors (16 MiB)
+            wr32(rt, info + 24u, 0x8000u);  // free KB
+            write_fixed(rt, info + 28u, "32768", 8u);
+            const std::uint32_t needed = (data_size + 1023u) / 1024u;
+            wr32(rt, info + 36u, needed);
+            char text[16];
+            std::snprintf(text, sizeof text, "%u", needed);
+            write_fixed(rt, info + 40u, text, 8u);
+            wr32(rt, info + 48u, needed);
+            write_fixed(rt, info + 52u, text, 8u);
+        }
+        std::fprintf(stderr, "[hle] savedata sizes mode=%u\n", mode);
     } else {
-        // SIZES/FILES/GETSIZE: se aceptan sin datos por ahora.
+        // FILES y modos no usados: se aceptan sin datos.
         std::fprintf(stderr, "[hle] savedata: modo %u sin lista implementada\n", mode);
     }
 
