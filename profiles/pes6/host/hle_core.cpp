@@ -620,6 +620,11 @@ void pes6_install_core_hle(Runtime &rt) {
     rt.register_hle("ThreadManForUser", 0x55C20A00u, [](Runtime &, AllegrexContext &c) { ret0(c, g_next_uid++); });
     rt.register_hle("ThreadManForUser", 0x4E3A1105u, [](Runtime &rt, AllegrexContext &c) {
         const std::uint32_t id = c.gpr[4];
+        // Semaforo inexistente: devolver error en vez de bloquear para siempre.
+        if (g_semas.find(id) == g_semas.end()) {
+            ret0(c, 0x800201A8u);  // SCE_KERNEL_ERROR_UNKNOWN_SEMID
+            return;
+        }
         auto &sema = g_semas[id];
         if (std::getenv("PES6_SYNC_LOG")) {
             std::fprintf(stderr, "[sync] wait sema=%u count=%u hilo=%d\n", id,
@@ -639,6 +644,11 @@ void pes6_install_core_hle(Runtime &rt) {
     });
     rt.register_hle("ThreadManForUser", 0x3F53E640u, [](Runtime &, AllegrexContext &c) {
         const std::uint32_t id = c.gpr[4];
+        // Semaforo inexistente: devolver error en vez de bloquear para siempre.
+        if (g_semas.find(id) == g_semas.end()) {
+            ret0(c, 0x800201A8u);  // SCE_KERNEL_ERROR_UNKNOWN_SEMID
+            return;
+        }
         auto &sema = g_semas[id];
         if (std::getenv("PES6_SYNC_LOG")) {
             std::fprintf(stderr, "[sync] signal sema=%u waiters=%zu hilo=%d\n", id,
