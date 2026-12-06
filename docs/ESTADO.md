@@ -218,9 +218,11 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
 - **AOT de los 23 modulos de codigo generado** en
   `profiles/pes6/overlays/generated/` (ignorado por git): 27 unidades para
   `game.ovl` con semillas reducidas (610.639 instrucciones) y el resto con el
-  mapa heuristico. El HLE registra el modulo al leer la cabecera `MWo3` en
-  `sceIoRead`/`sceIoReadAsync` (variantes async implementadas); falta el
-  dispatch `(overlay_id, pc)` para ventanas compartidas y compilar el corpus.
+  mapa heuristico. El HLE construye el indice del TOC de `over.afs` (36 pares
+  `(bloque,n_bloques)` en unidades de 0x800) al abrir y registra el modulo
+  cuando una lectura solapa su cabecera; la lectura de 2048 B del arranque es
+  solo el TOC, y sin entrada el juego no pide ningun modulo. Falta el dispatch
+  `(overlay_id, pc)` para ventanas compartidas y compilar el corpus.
 - El `psp_0_text.afs` local (673.185.792 B) sigue sin identificar (no es un AFS
   estandar), pero ya no bloquea: los overlays estan en `over.afs`.
 

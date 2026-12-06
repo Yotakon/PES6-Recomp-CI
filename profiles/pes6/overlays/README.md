@@ -83,11 +83,15 @@ declara al post-procesar.
 3. Genera `generated/registro_overlays.cpp` con
    `bool registrar_overlay_aot(Runtime&, const char* nombre)`.
 
-El **HLE de ficheros** (`profiles/pes6/host/hle_core.cpp`) detecta la cabecera
-`MWo3` en `sceIoRead`/`sceIoReadAsync` y llama a `registrar_overlay_aot` antes
-de que el juego copie el módulo a su dirección. También están implementadas las
-variantes asíncronas (`sceIoOpenAsync`, `sceIoReadAsync`, `sceIoLseekAsync`,
-`sceIoWaitAsync`, `sceIoPollAsync`, `sceIoCloseAsync`), que el EBOOT importa.
+El **HLE de ficheros** (`profiles/pes6/host/hle_core.cpp`) construye el índice
+de `over.afs` al abrirlo: lee el TOC de 36 pares `(bloque, n_bloques)` y las 36
+cabeceras `MWo3` (`file_off = bloque * 0x800`). Cuando una lectura de
+`sceIoRead`/`sceIoReadAsync` solapa la cabecera de un módulo, llama a
+`registrar_overlay_aot` y a `pes6_note_overlay_module`; el log muestra
+`[ovl] indice 36 modulos` al abrir y `[ovl] AOT <nombre>` al montar. También
+están implementadas las variantes asíncronas (`sceIoOpenAsync`,
+`sceIoReadAsync`, `sceIoLseekAsync`, `sceIoWaitAsync`, `sceIoPollAsync`,
+`sceIoCloseAsync`), que el EBOOT importa.
 
 Sin `generated/`, CMake compila `host/overlay_aot_stub.cpp` y
 `registrar_overlay_aot` devuelve `false`; así el binario enlaza aunque todavía

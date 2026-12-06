@@ -150,9 +150,11 @@ plan están en [ESTADO.md](ESTADO.md).
 ## Overlays: `over.afs` y formato `MWo3` (2026-12-04)
 
 Los overlays no viajan en `0_text.afs`: la ISO PSP trae
-`PSP_GAME/USRDIR/over.afs` (9.666.560 B). El contenedor no es un AFS estándar;
-los primeros 0x8000 B son un árbol de bloques y a partir de ahí cada módulo va
-alineado a 0x8000 y empieza por `MWo3`:
+`PSP_GAME/USRDIR/over.afs` (9.666.560 B). El contenedor no es un AFS estándar:
+los primeros **0x120 B son 36 pares `(bloque, n_bloques)`** de 8 B en unidades
+de **0x800 B** (`file_off = bloque * 0x800`); 36·8 = 288 B, que el juego lee
+como un bloque de 2048 B. Ese bloque de índice no contiene `MWo3`. A partir de
+ahí cada módulo empieza por `MWo3` (el primero en `0x8000`):
 
 | offset | tam | campo |
 | --- | ---: | --- |
@@ -167,6 +169,13 @@ alineado a 0x8000 y empieza por `MWo3`:
 | 0x20 | 0x40 | nombre ASCII (`game.ovl`) |
 | 0x60 | 0x20 | ceros |
 | 0x80 | ... | `text[text_size]` y después `data[data_size]` |
+
+El juego abre `over.afs`, lee el bloque de índice de 2048 B y después lee cada
+módulo bajo demanda en `bloque * 0x800`. El HLE construye el índice al abrir
+(las 36 cabeceras) y llama a `registrar_overlay_aot` cuando una lectura solapa
+`[off, off+0x100)`; por eso el `[ovl]` sale al montar el módulo, no con la
+lectura de 2048 B. En la traza de arranque no hay ninguna lectura de módulo: el
+juego se queda en el bucle de presentación esperando entrada.
 
 En RAM el texto se copia en `load` y los datos en `load + text + 0x40`: el
 hueco de 0x40 B lo rellena el cargador y los `lui/addiu` de los propios
