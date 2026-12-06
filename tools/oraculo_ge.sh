@@ -42,5 +42,10 @@ for i in $(seq 1 30); do
     sleep 2
 done
 
-python3 "$DIR/tools/wsdbg_ppsspp.py" "$PORT" ge-ctx --watch "$SECS" 2>&1 | tee -a "$LOG"
+OUTDIR="$DIR/build/ge/oracle"
+python3 "$DIR/tools/wsdbg_ppsspp.py" "$PORT" ge-ctx 2>&1 | tee -a "$LOG"
+python3 "$DIR/tools/wsdbg_ppsspp.py" "$PORT" screenshot \
+    --out "$OUTDIR/frame.png" --raw "$OUTDIR/frame.bin" 2>&1 | tee -a "$LOG"
+python3 "$DIR/tools/wsdbg_ppsspp.py" "$PORT" ge-lists "$OUTDIR/lists" --follow \
+    2>&1 | tee -a "$LOG"
 echo "log: $LOG"

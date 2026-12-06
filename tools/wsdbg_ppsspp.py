@@ -17,6 +17,8 @@ Uso:
   wsdbg_ppsspp.py PORT search 0x08800000 0x02000000 4E4F525448 [--align 1]
   wsdbg_ppsspp.py PORT trace 0x08B49240 0x08B49600 --write --seconds 60
   wsdbg_ppsspp.py PORT ge-ctx [--watch 60]
+  wsdbg_ppsspp.py PORT screenshot --out FOTO.png [--raw FOTO.bin]
+  wsdbg_ppsspp.py PORT ge-lists DIR
 
 `ge-ctx` lee el contexto grafico de PES 6 en 0x08AA2E5C (base, +0x0C indice,
 +0x48 buffer actual, 4 entradas de 252 B en +0x4C con enlace en +0xF8) y, con
@@ -314,6 +316,143 @@ def cmd_ge_ctx(ws, args):
             show(snap)
 
 
+def pause_for_gpu(ws):
+    """El depurador solo entrega buffers de GPU con la CPU detenida."""
+    ws.send({"event": "cpu.stepInto", "ticket": 900})
+    end = time.time() + 8
+    while time.time() < end:
+        m = ws.recv(timeout=1)
+        if not m:
+            continue
+        if m.get("event") in ("cpu.stepping", "error"):
+            return m
+    return None
+
+
+def resume_cpu(ws):
+    ws.send({"event": "cpu.resume"})
+
+
+def decode_frame(raw, fmt, width, height):
+    """Devuelve RGBA8888 a partir del buffer del depurador.
+
+    PPSSPP entrega 2 bytes por pixel cuando el formato de origen es de 16 bits
+    (A1B5G5R5, A4B4G4R4, R5G6B5) y 4 cuando es de 32.
+    """
+    count = width * height
+    if count == 0:
+        return raw
+    bpp = len(raw) // count
+    if bpp == 4 and "8888" in (fmt or ""):
+        return raw
+    fmt16 = bpp == 2
+    out = bytearray(count * 4)
+    for i in range(count):
+        if fmt16:
+            v = struct.unpack_from("<H", raw, i * 2)[0]
+        else:
+            v = struct.unpack_from("<I", raw, i * 4)[0] & 0xFFFF
+        r = (v & 0x1F) * 255 // 31
+        g = ((v >> 5) & 0x1F) * 255 // 31
+        b = ((v >> 10) & 0x1F) * 255 // 31
+        out[i * 4:i * 4 + 4] = bytes((r, g, b, 255))
+    return bytes(out)
+
+
+def cmd_screenshot(ws, args):
+    pause_for_gpu(ws)
+    ws.send({"event": "gpu.buffer.renderColor", "type": "base64", "ticket": 901})
+    end = time.time() + 20
+    msg = None
+    while time.time() < end:
+        m = ws.recv(timeout=1)
+        if not m:
+            continue
+        if m.get("event") in ("gpu.buffer.renderColor", "error"):
+            msg = m
+            break
+    resume_cpu(ws)
+    if msg is None or msg.get("event") == "error":
+        raise SystemExit("sin buffer de GPU: %s" % (msg or {}).get("message"))
+    raw = base64.b64decode(msg.get("base64", ""))
+    width, height = msg.get("width", 0), msg.get("height", 0)
+    fmt = msg.get("format", "")
+    pixels = decode_frame(raw, fmt, width, height)
+    nonzero = sum(1 for b in pixels[::509] if b)
+    print("%dx%d %s bytes=%d no-cero~%d" % (width, height, fmt, len(raw), nonzero))
+    for path in (args.raw, args.out):
+        if path:
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    if args.raw:
+        open(args.raw, "wb").write(raw)
+        print("raw ->", args.raw)
+    if args.out:
+        try:
+            from PIL import Image
+            img = Image.frombytes("RGBA", (width, height), pixels)
+            if msg.get("flipped"):
+                img = img.transpose(Image.FLIP_TOP_BOTTOM)
+            img.save(args.out)
+            print("png ->", args.out)
+        except ImportError:
+            raise SystemExit("falta Pillow: pip install pillow (o usa --raw)")
+
+
+GE_LIST_ADDRS = (0x089AD3F8, 0x089D78C0)  # listas vistas en el boot de PES 6
+
+
+def ge_list_length(raw):
+    """Corta en el terminador 0x0C000000/0x0D000000."""
+    for i in range(0, len(raw) - 3, 4):
+        w = struct.unpack_from("<I", raw, i)[0]
+        if w in (0x0C000000, 0x0D000000):
+            return i + 4
+    return len(raw)
+
+
+def cmd_ge_lists(ws, args):
+    os.makedirs(args.dir, exist_ok=True)
+    snap = ge_snapshot(read_bytes(ws, GE_BASE, GE_SPAN))
+    print("ctx: flag=%u top=%d buffer=0x%08X" % (snap["flag"],
+          struct.unpack("<i", struct.pack("<I", snap["top"]))[0], snap["buffer"]))
+    addrs = list(GE_LIST_ADDRS)
+    if snap["buffer"]:
+        addrs.append(snap["buffer"])
+    for k, w0, w4, w8, link in snap["entries"]:
+        addrs.append(GE_BASE + 0x4C + k * GE_ENTRY_SIZE)
+    queue = [(a, 0) for a in addrs]
+    seen = set()
+    dumped = 0
+    while queue and dumped < (64 if args.follow else len(addrs)):
+        addr, depth = queue.pop(0)
+        if addr in seen or addr == 0 or addr < 0x08800000 or addr >= 0x0A000000:
+            continue
+        seen.add(addr)
+        raw_all = read_bytes(ws, addr, 0x1000)
+        raw = raw_all[:ge_list_length(raw_all)]
+        if len(raw) < 8:
+            continue
+        path = os.path.join(args.dir, "oracle_%08X.bin" % addr)
+        open(path, "wb").write(raw)
+        dumped += 1
+        words = [struct.unpack_from("<I", raw, i)[0] for i in range(0, len(raw), 4)]
+        nz = sum(1 for w in words if w)
+        print("  %s  %d palabras (%d no cero)  primeras: %s"
+              % (path, len(words), nz,
+                 " ".join("%08X" % w for w in words[:6])))
+        if args.follow and depth < 3:
+            # Solo saltos de la propia lista (comando 0x10-0x1F seguido de un
+            # puntero), no cualquier palabra que parezca direccion: los datos
+            # del juego estan llenos de punteros a cadenas y estructuras.
+            for i in range(len(words) - 1):
+                if not (0x10 <= (words[i] >> 24) <= 0x1F):
+                    continue
+                target = words[i + 1]
+                if 0x08800000 <= target < 0x0A000000 and (target & 3) == 0 \
+                        and target not in seen:
+                    queue.append((target, depth + 1))
+
+
 def wait_event(ws, name):
     end = time.time() + 10
     while time.time() < end:
@@ -354,6 +493,15 @@ def main():
     p.add_argument("--align", type=int, default=0)
     p.add_argument("--max", type=int, default=64)
 
+    p = sub.add_parser("screenshot", help="guardar el framebuffer del GE (pausa la CPU)")
+    p.add_argument("--out", help="PNG de salida")
+    p.add_argument("--raw", help="volcado crudo del buffer")
+
+    p = sub.add_parser("ge-lists", help="volcar las listas del GE a DIR")
+    p.add_argument("dir", help="directorio de salida")
+    p.add_argument("--follow", action="store_true",
+                   help="seguir punteros a RAM (sublistas CALL), hasta 64 ficheros")
+
     p = sub.add_parser("ge-ctx", help="volcar el contexto del GE de PES 6")
     p.add_argument("--watch", type=float, default=0,
                    help="segundos vigilando cambios (0 = una sola lectura)")
@@ -370,7 +518,8 @@ def main():
     try:
         {"info": cmd_info, "read": cmd_read, "read32": cmd_read32,
          "write": cmd_write, "search": cmd_search, "trace": cmd_trace,
-         "ge-ctx": cmd_ge_ctx}[args.cmd](ws, args)
+         "ge-ctx": cmd_ge_ctx, "screenshot": cmd_screenshot,
+         "ge-lists": cmd_ge_lists}[args.cmd](ws, args)
     finally:
         ws.close()
     return 0

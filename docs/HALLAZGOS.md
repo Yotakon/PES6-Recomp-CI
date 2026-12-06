@@ -422,3 +422,35 @@ general es que el codegen emita los destinos de tabla como bloques.
   tanto no se generan como bloque (**1.255** con el corpus actual).
 - `tools/wsdbg_ppsspp.py` + `tools/oraculo_ge.sh`: oraculo listo y probado
   contra PPSSPPHeadless b912959.
+
+## GE: oraculo profundo con imagen y listas reales (2026-12-05)
+
+`wsdbg_ppsspp.py` gana dos comandos y el oraculo ya produce evidencia visual:
+
+- `screenshot --out PNG [--raw BIN]`: el depurador solo entrega buffers con la
+  CPU detenida, asi que hace `cpu.stepInto`, pide `gpu.buffer.renderColor` con
+  `type=base64`, decodifica (2 B/pixel en `A1B5G5R5_UNORM_PACK16`, 480x272) y
+  reanuda con `cpu.resume`.
+- `ge-lists DIR [--follow]`: vuelca `0x089AD3F8`, `0x089D78C0`, los buffers del
+  contexto (`0x08AA2EA8 + k*0xFC`) y, con `--follow`, los destinos de los
+  comandos `0x10-0x1F` (no cualquier puntero: los datos del juego estan llenos
+  de punteros a cadenas).
+
+Resultado con la ISO del release `material-C`: PPSSPP llega a la **seleccion de
+idioma** (English/Francais/Deutsch/Italiano/Espanol) y el volcado lo confirma.
+Datos:
+
+- `0x089AD3F8`: 222 palabras, identicas a las nuestras (reset de estado con
+  todos los opcodes, parametros a cero).
+- `0x089D78C0`: 58 palabras en el juego real; empieza con `10080000 089D7988`
+  (comando `0x10` con destino) y alterna estados (`0x36`, `0x9C`, `0x42`,
+  `0x46`, `0xD6`, `0xE3`, `0x20`, `0x15`, `0xDE`, `0x1F`, `0xD3`, `0x12`,
+  `0x04`), terminando en `0x0F`/`0x0C`.
+- Sublista `0x089D7988`: 8 palabras (`D3000701 1280011C 10080000 019D78C8
+  04060010 D3000000 0F000000 0C000000`).
+- Los buffers del contexto llevan flotantes en coma fija binaria
+  (`0x440CC000` = 562.0), no listas de comandos.
+
+Pendiente de aclarar: en la sublista el destino del `0x10` es `0x019D78C8`,
+distinto de la direccion legible `0x089D78C8`; hay que ver si es una forma
+fisica/mascara del GE antes de implementar el decodificador.
