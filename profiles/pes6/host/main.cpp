@@ -65,20 +65,36 @@ pes6::ge::Presenter g_presenter;
 psprecomp::Runtime *g_present_runtime = nullptr;
 std::uint64_t g_present_next = 0;
 
-// Presenta el framebuffer del guest cada cierto numero de despachos. Solo hace
-// algo si el juego llamo a sceDisplaySetFrameBuf (stride != 0).
-void present_hook(std::uint64_t dispatch, std::uint32_t) {
-    if (g_present_runtime == nullptr || dispatch < g_present_next) return;
-    g_present_next = dispatch + 250000u;
+// Presenta el framebuffer del guest. Solo hace algo si el juego llamo a
+// sceDisplaySetFrameBuf (stride != 0). La direccion se canonicaliza y se elige
+// la region correcta (RAM 0x08.. o VRAM 0x04..).
+void present_once(psprecomp::Runtime &rt) {
     std::uint32_t address = 0, stride = 0, format = 0;
     pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
     if (stride == 0) return;
-    g_presenter.set_framebuffer(address, stride, format);
-    const auto &vram = g_present_runtime->memory().vram_bytes();
-    if (g_presenter.present(vram.data(), vram.size())) {
-        if (const char *out = std::getenv("PES6_FRAME_OUT")) {
-            g_presenter.save_ppm(out);
-        }
+    const std::uint32_t canon = address & 0x1FFFFFFFu;
+    const std::uint8_t *base = nullptr;
+    std::size_t size = 0, offset = 0;
+    if (canon >= 0x08000000u && canon < 0x0A000000u) {
+        const auto &ram = rt.memory().bytes();
+        base = ram.data();
+        size = ram.size();
+        offset = canon - 0x08000000u;
+    } else if (canon >= 0x04000000u && canon < 0x04400000u) {
+        const auto &vram = rt.memory().vram_bytes();
+        base = vram.data();
+        size = vram.size();
+        offset = canon - 0x04000000u;
+    }
+    if (base == nullptr) return;
+    g_presenter.set_framebuffer(static_cast<std::uint32_t>(offset), stride, format);
+    const bool ok = g_presenter.present(base, size);
+    if (std::getenv("PES6_PRESENT_STATS")) {
+        std::fprintf(stderr, "[present] addr=0x%08X canon=0x%08X stride=%u fmt=%u ok=%d\n",
+                     address, canon, stride, format, ok ? 1 : 0);
+    }
+    if (const char *out = std::getenv("PES6_FRAME_OUT")) {
+        g_presenter.save_ppm(out);
     }
 }
 #endif
@@ -90,9 +106,18 @@ std::FILE *g_misses = nullptr;
 bool g_skip_misses = true;
 std::uint64_t g_trace_left = 0;
 
-void init_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
+void init_hook(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
                std::uint32_t pc, std::int32_t) {
     g_last_pc = pc;
+#ifdef PES6_HAVE_VULKAN
+    if (g_present_runtime != nullptr) {
+        ++g_present_next;
+        if (g_present_next >= 250000u) {
+            g_present_next = 0;
+            present_once(rt);
+        }
+    }
+#endif
     if (g_trace_left) {
         --g_trace_left;
         std::fprintf(stderr, "[trace] pc=0x%08X ra=0x%08X sp=0x%08X\n", pc,
@@ -173,7 +198,6 @@ int main(int argc, char **argv) {
         if (std::getenv("PES6_PRESENT") != nullptr) {
             if (g_presenter.init(512, 272)) {
                 g_present_runtime = &runtime;
-                psprecomp::set_runtime_heartbeat_hook(present_hook, 250000u);
                 std::fprintf(stderr, "[ge] present 512x272 swapchain=%s\n",
                              g_presenter.has_swapchain() ? "si" : "no");
             } else {
