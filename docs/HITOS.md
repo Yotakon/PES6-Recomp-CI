@@ -185,6 +185,69 @@ hasta el siguiente evento. Los bits son los de `sceCtrl` (select 0x0001, start
 0x0008, arriba 0x0010, derecha 0x0020, abajo 0x0040, izquierda 0x0080, cruz
 0x4000, circulo 0x2000).
 
+### Guion de entrada: fichero y parser
+
+`profiles/pes6/host/input_script.{hpp,cpp}` implementa el parser del guion; el
+host solo tiene que engancharlo en el punto donde escribe `g_buttons`/`g_lx`/
+`g_ly` (el core sigue siendo el unico que conoce el despacho actual):
+
+```cpp
+// una vez, antes de despachar (PES6_INPUT_SCRIPT vacio o ausente -> false)
+if (pes6_input_load(getenv("PES6_INPUT_SCRIPT"))) { ... }
+
+// en cada despacho; sin guion deja buttons=0, lx=128, ly=128
+pes6_input_apply(dispatch, &g_buttons, &g_lx, &g_ly);
+
+// apoyo para el log: indice del evento activo (-1 = ninguno) y numero de eventos
+int idx = pes6_input_active_index();
+std::size_t total = pes6_input_event_count();
+```
+
+Reglas del fichero:
+
+- Una linea por evento: `<despacho> <botones> <lx> <ly>`. El prefijo literal
+  `dispatch` es opcional (`dispatch 12000000 0x4000 128 200` y
+  `12000000 0x4000 128 200` son equivalentes).
+- `#` abre comentario, de linea completa o al final.
+- `despacho` y `botones` aceptan hex (`0x...`) o decimal; `lx`/`ly` van en
+  0..255. `botones` se valida contra la mascara de 16 bits de `sceCtrl`.
+- No hay `hold`/`release`: el evento activo es el ultimo con despacho menor o
+  igual al actual y se mantiene hasta el siguiente. Si dos lineas comparten
+  despacho, gana la ultima del fichero.
+- Antes del primer evento el estado es de reposo (`0`, `128`, `128`). Los
+  eventos se ordenan por despacho al cargar, asi que el guion no tiene que
+  venir ordenado.
+- Un fichero vacio, con una linea invalida (campos de mas, `lx`/`ly` fuera de
+  rango) o ilegible no deja guion a medias: `pes6_input_load` devuelve `false`,
+  descarta todo e informa de la linea por `stderr`.
+
+Guion realista para el gate (11 eventos, idioma -> menu -> submenu -> vuelta):
+
+```text
+# PES6_INPUT_SCRIPT: START confirma idioma, navegacion con abajo/cruz,
+# circulo vuelve al menu principal. <despacho> <botones> <lx> <ly>
+12000000 0x0000 128 128   # reposo con la pantalla ya dibujada
+12100000 0x0008 128 128   # START: confirmar idioma
+12200000 0x0000 128 128   # soltar
+12300000 0x0040 128 200   # abajo: siguiente entrada
+12400000 0x0000 128 128
+12500000 0x0040 128 200   # abajo otra vez
+12600000 0x0000 128 128
+12700000 0x4000 128 128   # cruz: entrar al submenu
+12800000 0x0000 128 128
+12900000 0x2000 128 128   # circulo: volver
+13000000 0x0000 128 128
+```
+
+Test del parser, sin CMake (compila y ejecuta el propio repo):
+
+```sh
+g++ -std=c++20 -O1 -Wall -Wextra \
+  -o build/tmp/input_script_test \
+  profiles/pes6/host/input_script_test.cpp profiles/pes6/host/input_script.cpp
+./build/tmp/input_script_test   # imprime "input_script_test: OK"
+```
+
 ```sh
 mkdir -p build/evidencia/menu
 PES6_INPUT_SCRIPT=build/evidencia/menu/navegar.txt \
