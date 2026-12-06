@@ -52,6 +52,7 @@ struct OverlayIndexEntry {
     std::string name;
 };
 std::map<int, std::vector<OverlayIndexEntry>> g_overlay_index;
+std::map<std::uint32_t, std::string> g_aot_por_base;
 
 // Lee el TOC de over.afs (36 pares bloque,n_bloques de 8 B) y la cabecera MWo3
 // de cada modulo. En el fichero, offset = bloque * 0x800.
@@ -114,9 +115,16 @@ bool procesar_cabecera_overlay(Runtime &rt, const std::uint8_t *hdr) {
     if (n < 4u || std::strcmp(nombre + n - 4u, ".ovl") != 0) return false;
     nombre[n - 4u] = '\0';
     pes6_note_overlay_module(nombre, load, text, data);
-    const bool ok = registrar_overlay_aot(rt, nombre);
+    const auto prev = g_aot_por_base.find(load);
+    const bool ya = prev != g_aot_por_base.end() && prev->second == nombre;
+    bool ok = ya;
+    if (!ya) {
+        ok = registrar_overlay_aot(rt, nombre);
+        if (ok) g_aot_por_base[load] = nombre;
+    }
     std::fprintf(stderr, "[ovl] %s %s load=0x%08X text=0x%X data=0x%X\n",
-                 ok ? "AOT" : "sin AOT", nombre, load, text, data);
+                 ok ? (ya ? "AOT (ya)" : "AOT") : "sin AOT", nombre, load,
+                 text, data);
     return true;
 }
 
