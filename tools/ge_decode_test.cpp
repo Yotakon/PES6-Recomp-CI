@@ -41,8 +41,8 @@ int main(int argc, char **argv) {
     check(list.words_read == 5u && !list.truncated, "consume 5 palabras");
     check(list.commands[1].opcode == 0x36 && list.commands[1].imm == 0x10u,
           "opcode e inmediato separados");
-    check(pes6::ge::histogram_json(list).find("\"cmd_9C\":1") != std::string::npos,
-          "histograma con cmd_9C");
+    check(pes6::ge::histogram_json(list).find("\"addr28_hi\":1") != std::string::npos,
+          "histograma con addr28_hi");
 
     const std::uint32_t open[] = {0x00000001u, 0x36000010u};
     const auto truncated = pes6::ge::decode(

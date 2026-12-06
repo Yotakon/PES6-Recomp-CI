@@ -34,8 +34,16 @@ public:
     // textura seleccionable.
     bool upload_rgba(const std::uint8_t *pixels, std::uint32_t w, std::uint32_t h);
 
+    struct Rect {
+        float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;  // pixeles, origen arriba-izq
+        std::uint32_t rgba = 0xFFFFFFFFu;
+    };
+
     // Dibuja un quad a pantalla completa con la textura enlazada.
     bool draw_textured();
+
+    // Limpia a `clear_rgba` y dibuja rectangulos opacos (color solido).
+    bool draw_rects(const std::vector<Rect> &rects, std::uint32_t clear_rgba);
 
     // Limpia el framebuffer a `rgba` (0xRRGGBBAA) y lo presenta.
     bool clear(std::uint32_t rgba);

@@ -49,7 +49,7 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
     set(GE_SHADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
     file(MAKE_DIRECTORY "${GE_SHADER_DIR}")
     set(GE_SHADERS)
-    foreach(shader quad.vert quad.frag)
+    foreach(shader quad.vert quad.frag color.vert color.frag)
         get_filename_component(shader_name "${shader}" NAME)
         set(spv "${GE_SHADER_DIR}/${shader_name}.spv")
         add_custom_command(OUTPUT "${spv}"
@@ -65,6 +65,8 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
                 "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp"
                 kQuadVert=${GE_SHADER_DIR}/quad.vert.spv
                 kQuadFrag=${GE_SHADER_DIR}/quad.frag.spv
+                kColorVert=${GE_SHADER_DIR}/color.vert.spv
+                kColorFrag=${GE_SHADER_DIR}/color.frag.spv
         DEPENDS ${GE_SHADERS} "${CMAKE_CURRENT_SOURCE_DIR}/tools/spirv_embed.py"
         COMMENT "embebiendo SPIR-V")
     add_executable(ge_vk_smoke tools/ge_vk_smoke.cpp src/ge/ge_vulkan.cpp
@@ -72,7 +74,19 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
     target_include_directories(ge_vk_smoke PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}"
         "${GE_VULKAN_INCLUDE}")
     target_link_libraries(ge_vk_smoke PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
+
+    add_executable(ge_vk_rects tools/ge_vk_rects.cpp src/ge/ge_vulkan.cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
+    target_include_directories(ge_vk_rects PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}"
+        "${GE_VULKAN_INCLUDE}")
+    target_link_libraries(ge_vk_rects PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
+    add_test(NAME ge_vk_rects COMMAND ge_vk_rects)
 endif()
+
+# GE fase G1: formatos de pixel y CLUT
+add_executable(ge_formats_test tools/ge_formats_test.cpp src/ge/ge_formats.cpp)
+target_include_directories(ge_formats_test PRIVATE src)
+add_test(NAME ge_formats_test COMMAND ge_formats_test)
 
 # Perfil nativo sobre PSPRecomp (MIT, fijado en third_party/PSPRecomp)
 option(PES6_BUILD_PROFILE "Compilar el perfil pes6 sobre PSPRecomp" ON)

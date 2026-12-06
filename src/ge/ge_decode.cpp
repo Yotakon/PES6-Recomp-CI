@@ -61,10 +61,21 @@ std::string histogram_json(const DecodedList &list) {
 
 const char *opcode_name(std::uint8_t opcode) {
     switch (opcode) {
-        case 0x00: return "nop";
+        case 0x00: return "cmd_00";      // con inmediato: no es nop
+        case 0x08: return "call";        // salto a sublista (dir. 24 bits)
         case 0x0C: return "finish";
         case 0x0D: return "end";
         case 0x0F: return "ret";
+        case 0x9C: return "addr28_hi";   // nibble alto de una direccion
+        case 0x9D: return "addr28_lo";   // 24 bits bajos
+        case 0x9E: return "addr_lo24";   // direccion >> 8
+        case 0x9F: return "addr_hi_sz";  // nibble alto + tamano
+        case 0xD2: return "reg_d2";
+        case 0xD3: return "mode_d3";
+        case 0xE2: return "color0";
+        case 0xE3: return "color1";
+        case 0xE4: return "color2";
+        case 0xE5: return "color3";
         default: break;
     }
     static char names[256][8];

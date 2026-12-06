@@ -546,3 +546,22 @@ capturadas (560 comandos) el reparto es plano —`cmd_00` 5,9 %, `cmd_01` 2,5 %,
 `cmd_10` 1,4 %— porque son listas de **estado**, no de dibujo: el orden por
 frecuencia (clear, rects, texturas) habra que sacarlo de las listas de frame
 que aparezcan cuando el juego dibuje con los overlays ya compilados.
+
+## GE: formatos, rectangulos y semantica medida (2026-12-05)
+
+- `src/ge/ge_formats.*`: decodificacion 565/5551/4444/8888, texturas indexadas
+  CLUT4/CLUT8 y swizzle por bloques de 8x8 (cuatro baldosas 4x4). Tests
+  sinteticos en `ge_formats_test`: canales, alfa de 5551, biyeccion del swizzle
+  en 8x8, textura 565 alterna y CLUT4.
+- Backend Vulkan: segundo pipeline de **rectangulos opacos** con color por
+  vertice (`VulkanOffscreen::draw_rects`), validado por `ge_vk_rects` leyendo
+  pixeles (rojo/verde/azul y fondo exactos).
+- Semantica deducida del codigo generado (detalle en `docs/GE_OPCODES.md`):
+  `0xE2-0xE5` son colores RGBA4444 compuestos con cuatro campos de 4 bits;
+  `0x9C/0x9D` llevan una direccion de 28 bits en dos palabras; `0x9E/0x9F`
+  llevan direccion en unidades de 256 B y tamano (con `0x88000`/`0x200` da
+  `0x08800000`/512); `0xD2`/`0xD3` son registros de modo; `0x12` es la constante
+  `0x80011C`.
+- `ge_decode` nombra ya esos opcodes, asi que `PES6_GE_TRACE` imprime
+  `call`, `color0`, `addr_lo24`, etc.
+- `ctest`: 4/4 (lista, decodificador, formatos y rectangulos Vulkan).

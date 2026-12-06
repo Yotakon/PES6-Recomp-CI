@@ -50,6 +50,9 @@ struct VulkanOffscreen::Impl {
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;
+    VkPipeline pipeline_color = VK_NULL_HANDLE;
+    VkShaderModule vert_color = VK_NULL_HANDLE;
+    VkShaderModule frag_color = VK_NULL_HANDLE;
     VkShaderModule vert = VK_NULL_HANDLE;
     VkShaderModule frag = VK_NULL_HANDLE;
 
@@ -255,7 +258,9 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height)
         return vkCreateShaderModule(v.device, &sci, nullptr, &out) == VK_SUCCESS;
     };
     if (!make_module(shaders::kQuadVertSpv, shaders::kQuadVertSpvWords, v.vert) ||
-        !make_module(shaders::kQuadFragSpv, shaders::kQuadFragSpvWords, v.frag)) {
+        !make_module(shaders::kQuadFragSpv, shaders::kQuadFragSpvWords, v.frag) ||
+        !make_module(shaders::kColorVertSpv, shaders::kColorVertSpvWords, v.vert_color) ||
+        !make_module(shaders::kColorFragSpv, shaders::kColorFragSpvWords, v.frag_color)) {
         fail("vkCreateShaderModule");
         return;
     }
@@ -314,6 +319,44 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height)
         return;
     }
 
+    // Pipeline de rectangulos: posicion en NDC + color RGBA por vertice.
+    VkPipelineShaderStageCreateInfo color_stages[2]{};
+    color_stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    color_stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    color_stages[0].module = v.vert_color;
+    color_stages[0].pName = "main";
+    color_stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    color_stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    color_stages[1].module = v.frag_color;
+    color_stages[1].pName = "main";
+    VkVertexInputBindingDescription binding_desc{0, 6u * sizeof(float),
+                                                 VK_VERTEX_INPUT_RATE_VERTEX};
+    VkVertexInputAttributeDescription attributes[2]{};
+    attributes[0] = {0, 0, VK_FORMAT_R32G32_SFLOAT, 0};
+    attributes[1] = {1, 0, VK_FORMAT_R32G32B32A32_SFLOAT, 2u * sizeof(float)};
+    VkPipelineVertexInputStateCreateInfo cvi{
+        VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+    cvi.vertexBindingDescriptionCount = 1;
+    cvi.pVertexBindingDescriptions = &binding_desc;
+    cvi.vertexAttributeDescriptionCount = 2;
+    cvi.pVertexAttributeDescriptions = attributes;
+    VkGraphicsPipelineCreateInfo cgp{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+    cgp.stageCount = 2;
+    cgp.pStages = color_stages;
+    cgp.pVertexInputState = &cvi;
+    cgp.pInputAssemblyState = &ia;
+    cgp.pViewportState = &vp;
+    cgp.pRasterizationState = &raster;
+    cgp.pMultisampleState = &ms;
+    cgp.pColorBlendState = &cb;
+    cgp.layout = v.pipeline_layout;
+    cgp.renderPass = v.pass;
+    if (vkCreateGraphicsPipelines(v.device, VK_NULL_HANDLE, 1, &cgp, nullptr,
+                                  &v.pipeline_color) != VK_SUCCESS) {
+        fail("vkCreateGraphicsPipelines(color)");
+        return;
+    }
+
     VkSamplerCreateInfo sci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     sci.magFilter = VK_FILTER_NEAREST;
     sci.minFilter = VK_FILTER_NEAREST;
@@ -361,6 +404,9 @@ VulkanOffscreen::~VulkanOffscreen() {
         if (v.texture) vkDestroyImage(v.device, v.texture, nullptr);
         if (v.texture_memory) vkFreeMemory(v.device, v.texture_memory, nullptr);
         if (v.pipeline) vkDestroyPipeline(v.device, v.pipeline, nullptr);
+        if (v.pipeline_color) vkDestroyPipeline(v.device, v.pipeline_color, nullptr);
+        if (v.vert_color) vkDestroyShaderModule(v.device, v.vert_color, nullptr);
+        if (v.frag_color) vkDestroyShaderModule(v.device, v.frag_color, nullptr);
         if (v.pipeline_layout) vkDestroyPipelineLayout(v.device, v.pipeline_layout, nullptr);
         if (v.vert) vkDestroyShaderModule(v.device, v.vert, nullptr);
         if (v.frag) vkDestroyShaderModule(v.device, v.frag, nullptr);
@@ -549,6 +595,81 @@ bool VulkanOffscreen::draw_textured() {
     submit.pCommandBuffers = &v.cmd;
     return vkQueueSubmit(v.queue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
            vkQueueWaitIdle(v.queue) == VK_SUCCESS;
+}
+
+bool VulkanOffscreen::draw_rects(const std::vector<Rect> &rects,
+                                 std::uint32_t clear_rgba) {
+    Impl &v = *impl_;
+    if (rects.empty()) return clear(clear_rgba);
+    struct Vertex { float pos[2]; float color[4]; };
+    std::vector<Vertex> vertices;
+    vertices.reserve(rects.size() * 6u);
+    const float w = static_cast<float>(width_);
+    const float h = static_cast<float>(height_);
+    for (const auto &rect : rects) {
+        const float x0 = rect.x / w * 2.0f - 1.0f;
+        const float y0 = rect.y / h * 2.0f - 1.0f;
+        const float x1 = (rect.x + rect.w) / w * 2.0f - 1.0f;
+        const float y1 = (rect.y + rect.h) / h * 2.0f - 1.0f;
+        const float r = ((rect.rgba >> 24) & 0xFFu) / 255.0f;
+        const float g = ((rect.rgba >> 16) & 0xFFu) / 255.0f;
+        const float b = ((rect.rgba >> 8) & 0xFFu) / 255.0f;
+        const float a = (rect.rgba & 0xFFu) / 255.0f;
+        const Vertex quad[6] = {
+            {{x0, y0}, {r, g, b, a}}, {{x1, y0}, {r, g, b, a}},
+            {{x1, y1}, {r, g, b, a}}, {{x0, y0}, {r, g, b, a}},
+            {{x1, y1}, {r, g, b, a}}, {{x0, y1}, {r, g, b, a}}};
+        vertices.insert(vertices.end(), quad, quad + 6);
+    }
+    const VkDeviceSize bytes = vertices.size() * sizeof(Vertex);
+    VkBuffer buffer = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkBufferCreateInfo bci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bci.size = bytes;
+    bci.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    if (vkCreateBuffer(v.device, &bci, nullptr, &buffer) != VK_SUCCESS) return false;
+    VkMemoryRequirements req{};
+    vkGetBufferMemoryRequirements(v.device, buffer, &req);
+    VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    alloc.allocationSize = req.size;
+    alloc.memoryTypeIndex = find_memory(v.gpu, req.memoryTypeBits,
+                                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (alloc.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(v.device, &alloc, nullptr, &memory) != VK_SUCCESS ||
+        vkBindBufferMemory(v.device, buffer, memory, 0) != VK_SUCCESS) {
+        return false;
+    }
+    void *dst = nullptr;
+    vkMapMemory(v.device, memory, 0, bytes, 0, &dst);
+    std::memcpy(dst, vertices.data(), static_cast<std::size_t>(bytes));
+    vkUnmapMemory(v.device, memory);
+
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    if (vkBeginCommandBuffer(v.cmd, &bi) != VK_SUCCESS) return false;
+    VkClearValue clear_value{};
+    clear_value.color = to_clear(clear_rgba);
+    VkRenderPassBeginInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    rp.renderPass = v.pass;
+    rp.framebuffer = v.framebuffer;
+    rp.renderArea.extent = {width_, height_};
+    rp.clearValueCount = 1;
+    rp.pClearValues = &clear_value;
+    vkCmdBeginRenderPass(v.cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBindPipeline(v.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, v.pipeline_color);
+    const VkDeviceSize offset = 0;
+    vkCmdBindVertexBuffers(v.cmd, 0, 1, &buffer, &offset);
+    vkCmdDraw(v.cmd, static_cast<std::uint32_t>(vertices.size()), 1, 0, 0);
+    vkCmdEndRenderPass(v.cmd);
+    vkEndCommandBuffer(v.cmd);
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &v.cmd;
+    const bool ok = vkQueueSubmit(v.queue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
+                    vkQueueWaitIdle(v.queue) == VK_SUCCESS;
+    vkDestroyBuffer(v.device, buffer, nullptr);
+    vkFreeMemory(v.device, memory, nullptr);
+    return ok;
 }
 
 bool VulkanOffscreen::read_pixels(std::vector<std::uint8_t> &out) {
