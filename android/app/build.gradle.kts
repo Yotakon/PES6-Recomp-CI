@@ -30,9 +30,6 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            // SDL3 es una dependencia de pes6_play; no se compilan los
-            // ejecutables de PSPRecomp ni los tests de SDL.
-            targets.addAll(listOf("pes6recomp", "pes6_play"))
         }
     }
 
