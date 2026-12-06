@@ -508,3 +508,15 @@ Herramientas nuevas:
   inmediato, cuenta por opcode y exige consumir exactamente la lista.
 - `tools/diff_frames.py`: compara el frame del port con el del oraculo
   (tolerancia, fraccion maxima y PNG de diferencias).
+
+## GE: traza por lista y diff con el oraculo (2026-12-05)
+
+- `PES6_GE_TRACE=N` en `ge_hle` decodifica cada lista encolada e imprime los N
+  primeros comandos con nombre e inmediato, mas el histograma JSON.
+- `tools/ge_diff_lists.py A.bin B.bin` compara dos volcados por opcode: los que
+  solo estan en un lado, los comunes con valor igual (constantes del juego) y
+  los comunes con valor distinto (estado que cambia con la pantalla).
+- Primera comparacion (boot nuestro vs menu del oraculo): `0x0F`, `0x12` y
+  `0x15` coinciden; `0x08` cambia de destino (`0x9D797C` vs `0x9D7988`), lo que
+  confirma que es el salto; `0x48`/`0x49` llevan flotantes de 24 bits
+  (`0x3F8000` = 1.0f). Detalle y tabla de opcodes en `docs/GE_OPCODES.md`.

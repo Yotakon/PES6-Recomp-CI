@@ -17,6 +17,7 @@
 #include <map>
 #include <string>
 
+#include "ge/ge_decode.hpp"
 #include "ge/ge_list.hpp"
 #include "psprecomp/runtime.hpp"
 
@@ -152,6 +153,21 @@ void capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
     }
     std::fprintf(stderr, "[ge] %s id=%u list=0x%08X stall=0x%08X %s\n", tag, id,
                  list, stall, stats.json(static_cast<std::uint32_t>(got)).c_str());
+    if (const char *trace = std::getenv("PES6_GE_TRACE")) {
+        const long limit = std::strtol(trace, nullptr, 0);
+        if (limit > 0) {
+            const auto decoded = pes6::ge::decode(data, got);
+            std::fprintf(stderr, "[ge] traza: %s\n",
+                         pes6::ge::histogram_json(decoded).c_str());
+            const std::size_t show = std::min<std::size_t>(
+                static_cast<std::size_t>(limit), decoded.commands.size());
+            for (std::size_t i = 0; i < show; ++i) {
+                const auto &cmd = decoded.commands[i];
+                std::fprintf(stderr, "[ge]   %3zu %-8s imm=0x%06X\n", i,
+                             pes6::ge::opcode_name(cmd.opcode), cmd.imm);
+            }
+        }
+    }
     if (g_words_shown > 0u) {
         std::fprintf(stderr, "[ge]   palabras:");
         const std::size_t show = std::min<std::size_t>(g_words_shown, got / 4u);
