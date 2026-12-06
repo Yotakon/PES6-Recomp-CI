@@ -44,6 +44,58 @@ std::set<int> g_devices;  // fds de dispositivos (umd0:, ...) sin fichero host
 std::map<int, std::int64_t> g_async_res;
 std::map<int, std::string> g_fd_path;
 
+struct OverlayIndexEntry {
+    long offset = 0;
+    std::uint32_t load = 0;
+    std::uint32_t text = 0;
+    std::uint32_t data = 0;
+    std::string name;
+};
+std::map<int, std::vector<OverlayIndexEntry>> g_overlay_index;
+
+// Lee el TOC de over.afs (36 pares bloque,n_bloques de 8 B) y la cabecera MWo3
+// de cada modulo. En el fichero, offset = bloque * 0x800.
+void construir_indice_overlays(int fd, FILE *f) {
+    const long pos = std::ftell(f);
+    unsigned char toc[0x24 * 8];
+    if (std::fseek(f, 0, SEEK_SET) != 0 ||
+        std::fread(toc, 1, sizeof(toc), f) != sizeof(toc)) {
+        std::fseek(f, pos, SEEK_SET);
+        return;
+    }
+    std::vector<OverlayIndexEntry> indice;
+    for (std::size_t i = 0; i < 0x24; ++i) {
+        std::uint32_t bloque = 0, nbloques = 0;
+        std::memcpy(&bloque, toc + i * 8, 4);
+        std::memcpy(&nbloques, toc + i * 8 + 4, 4);
+        if (bloque == 0u || nbloques == 0u) continue;
+        OverlayIndexEntry e;
+        e.offset = static_cast<long>(bloque) * 0x800L;
+        if (std::fseek(f, e.offset, SEEK_SET) != 0) continue;
+        unsigned char hdr[0x80];
+        if (std::fread(hdr, 1, sizeof(hdr), f) != sizeof(hdr)) continue;
+        if (std::memcmp(hdr, "MWo3", 4) != 0) continue;
+        std::memcpy(&e.load, hdr + 0x08, 4);
+        std::memcpy(&e.text, hdr + 0x0C, 4);
+        std::memcpy(&e.data, hdr + 0x10, 4);
+        char nombre[0x41];
+        std::memcpy(nombre, hdr + 0x20, 0x40);
+        nombre[0x40] = '\0';
+        const std::size_t n = std::strlen(nombre);
+        if (n < 4u || std::strcmp(nombre + n - 4u, ".ovl") != 0) continue;
+        if (e.load < 0x08800000u || e.load >= 0x0A000000u) continue;
+        if (e.text > 8u * 1024u * 1024u || e.data > 8u * 1024u * 1024u) continue;
+        e.name.assign(nombre, n - 4u);
+        indice.push_back(e);
+    }
+    std::fseek(f, pos, SEEK_SET);
+    if (!indice.empty()) {
+        g_overlay_index[fd] = std::move(indice);
+        std::fprintf(stderr, "[ovl] indice %zu modulos (fd=%d)\n",
+                     g_overlay_index[fd].size(), fd);
+    }
+}
+
 // El cargador del juego abre over.afs, hace seek al modulo y lee su cabecera
 // MWo3 en RAM. Aprovechamos ese read para registrar el AOT del overlay antes de
 // que el juego lo copie a su direccion de carga. Registrar por direccion es
@@ -204,6 +256,9 @@ int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
     g_files[fd] = f;
     g_fd_path[fd] = path;
     std::fprintf(stderr, "[hle] open '%s' fd=%d\n", path.c_str(), fd);
+    if (path.size() >= 8u && path.compare(path.size() - 8u, 8u, "over.afs") == 0) {
+        construir_indice_overlays(fd, f);
+    }
     return fd;
 }
 
@@ -219,16 +274,34 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
     if (it == g_files.end()) return -1;
     auto *dst = rt.memory().raw_pointer(dst_addr, len);
     if (dst == nullptr) return -1;
+    const long inicio = std::ftell(it->second);
     const std::size_t got = std::fread(dst, 1, len, it->second);
+    const long fin = inicio + static_cast<long>(got);
+    bool por_indice = false;
+    const auto oi = g_overlay_index.find(fd);
+    if (oi != g_overlay_index.end() && got != 0u) {
+        for (const auto &e : oi->second) {
+            // El loader puede leer la cabecera entera o empezar en +0x80;
+            // cualquier lectura que solape la cabecera MWo3 vale.
+            if (inicio < e.offset + 0x100 && fin > e.offset) {
+                pes6_note_overlay_module(e.name.c_str(), e.load, e.text, e.data);
+                const bool ok = registrar_overlay_aot(rt, e.name.c_str());
+                std::fprintf(stderr,
+                             "[ovl] %s %s load=0x%08X text=0x%X data=0x%X "
+                             "off=0x%lX ra=0x%08X\n",
+                             ok ? "AOT" : "sin AOT", e.name.c_str(), e.load,
+                             e.text, e.data, e.offset, caller_ra);
+                por_indice = true;
+            }
+        }
+    }
     if (std::getenv("PES6_IO_LOG")) {
-        const long pos = std::ftell(it->second);
-        const unsigned long start = got <= static_cast<std::size_t>(pos)
-            ? static_cast<unsigned long>(pos) - got : 0ul;
         std::fprintf(stderr, "[io] fd=%d len=%u got=%zu pos=%ld start=0x%lX ra=0x%08X '%s'\n",
-                     fd, len, got, pos, start, caller_ra,
+                     fd, len, got, fin, static_cast<unsigned long>(inicio),
+                     caller_ra,
                      g_fd_path.count(fd) ? g_fd_path[fd].c_str() : "?");
     }
-    if (got) registrar_overlay_desde_lectura(rt, dst, got);
+    if (got && !por_indice) registrar_overlay_desde_lectura(rt, dst, got);
     return static_cast<std::int64_t>(got);
 }
 
@@ -253,6 +326,7 @@ std::int64_t cerrar_archivo(int fd) {
     g_fd_path.erase(fd);
     g_devices.erase(fd);
     g_async_res.erase(fd);
+    g_overlay_index.erase(fd);
     return 0;
 }
 
