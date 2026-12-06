@@ -26,7 +26,10 @@
 namespace {
 
 constexpr std::uint32_t kSampleRate = 44100u;
-constexpr std::int64_t kWriteTimeoutNs = 1000000000LL;  // 1 s
+// El emulador es cooperativo: si AAudio bloquea aqui, detiene TODOS los hilos
+// del juego (se midieron slices de 20 s en el hilo de audio). Se escribe sin
+// esperar; el ritmo lo marca el propio guest con sceAudioOutput*Blocking.
+constexpr std::int64_t kWriteTimeoutNs = 0;
 
 AAudioStream *g_stream = nullptr;
 std::atomic<bool> g_failed{false};
@@ -72,8 +75,7 @@ void write_frames(const std::int16_t *frames, std::size_t frame_count) {
         }
         if (written == 0) {
             if (++zero_retries > 3) {
-                std::fprintf(stderr, "[audio] AAudio write sin progreso; se desactiva\n");
-                g_failed.store(true);
+                std::fprintf(stderr, "[audio] AAudio sin espacio; se descarta el bloque\n");
                 return;
             }
             continue;

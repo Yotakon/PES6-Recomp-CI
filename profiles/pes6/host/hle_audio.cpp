@@ -13,8 +13,9 @@
 //     resampling siguen el comportamiento de la hardware/PPSSPP (pitch 12.12,
 //     interpolacion lineal, alturas de envolvente de 30 bits).
 //   * sceAudio aplica el volumen del canal (0x8000 = unidad) y entrega el
-//     bloque al sink de forma sincrona. Un sink real debe bloquear para marcar
-//     el ritmo; sin sink el emulador no se frena (modo bring-up).
+//     bloque al sink de forma sincrona. El sink no bloquea al host (pararia
+//     todos los hilos del guest); el ritmo lo marca la variante *Blocking con
+//     una espera cooperativa del hilo llamante.
 //   * El estado es global al proceso porque el runtime actual ejecuta los
 //     hilos del guest de forma cooperativa en un solo hilo de host.
 #include "hle_audio.hpp"
@@ -32,6 +33,10 @@
 #include "psprecomp/runtime.hpp"
 
 namespace psprecomp {
+
+// hle_core.cpp: bloquea al hilo actual del guest hasta `us` microsegundos.
+void pes6_delay_us(Runtime &rt, std::uint64_t us);
+
 namespace {
 
 constexpr std::uint32_t kSampleRate = 44100u;
@@ -250,7 +255,8 @@ std::uint32_t audio_ch_release(Runtime &, AllegrexContext &ctx) {
     return 0;
 }
 
-std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned) {
+std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned,
+                                  bool blocking) {
     const std::uint32_t index = ctx.gpr[4];
     int left;
     int right;
@@ -281,20 +287,24 @@ std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned
     emit_guest_audio(rt, address, ch->sample_count, ch->format == 1u,
                      ch->left_volume < 0 ? 0x8000 : ch->left_volume,
                      ch->right_volume < 0 ? 0x8000 : ch->right_volume);
+    if (blocking && ch->sample_count != 0u) {
+        pes6_delay_us(rt, static_cast<std::uint64_t>(ch->sample_count) * 1000000ull /
+                              kSampleRate);
+    }
     set_ret(ctx, ch->sample_count);
     return 0;
 }
 
 std::uint32_t audio_output_blocking(Runtime &rt, AllegrexContext &ctx) {
-    return audio_output_common(rt, ctx, false);
+    return audio_output_common(rt, ctx, false, true);
 }
 
 std::uint32_t audio_output_panned(Runtime &rt, AllegrexContext &ctx) {
-    return audio_output_common(rt, ctx, true);
+    return audio_output_common(rt, ctx, true, false);
 }
 
 std::uint32_t audio_output_panned_blocking(Runtime &rt, AllegrexContext &ctx) {
-    return audio_output_common(rt, ctx, true);
+    return audio_output_common(rt, ctx, true, true);
 }
 
 std::uint32_t audio_set_data_len(Runtime &, AllegrexContext &ctx) {

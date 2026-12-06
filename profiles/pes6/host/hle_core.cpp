@@ -46,30 +46,38 @@ std::map<int, std::int64_t> g_async_res;
 // MWo3 en RAM. Aprovechamos ese read para registrar el AOT del overlay antes de
 // que el juego lo copie a su direccion de carga. Registrar por direccion es
 // suficiente: las funciones se resuelven por PC, no por contenido del buffer.
-void registrar_overlay_desde_lectura(Runtime &rt, const std::uint8_t *dst,
-                                     std::size_t got) {
-    if (dst == nullptr || got < 0x80u) return;
-    const std::uint8_t *hdr = nullptr;
-    for (std::size_t off = 0; off + 0x80u <= got && off < 0x100u; off += 4u) {
-        if (std::memcmp(dst + off, "MWo3", 4) == 0) { hdr = dst + off; break; }
-    }
-    if (hdr == nullptr) return;
+bool procesar_cabecera_overlay(Runtime &rt, const std::uint8_t *hdr) {
     std::uint32_t load = 0, text = 0, data = 0;
     std::memcpy(&load, hdr + 0x08, 4);
     std::memcpy(&text, hdr + 0x0C, 4);
     std::memcpy(&data, hdr + 0x10, 4);
-    if (load < 0x08800000u || load >= 0x0A000000u) return;
-    if (text == 0u || text > 8u * 1024u * 1024u || data > 8u * 1024u * 1024u) return;
+    if (load < 0x08800000u || load >= 0x0A000000u) return false;
+    if (text == 0u || text > 8u * 1024u * 1024u || data > 8u * 1024u * 1024u) return false;
     char nombre[0x41];
     std::memcpy(nombre, hdr + 0x20, 0x40);
     nombre[0x40] = '\0';
     const std::size_t n = std::strlen(nombre);
-    if (n < 4u || std::strcmp(nombre + n - 4u, ".ovl") != 0) return;
+    if (n < 4u || std::strcmp(nombre + n - 4u, ".ovl") != 0) return false;
     nombre[n - 4u] = '\0';
     pes6_note_overlay_module(nombre, load, text, data);
     const bool ok = registrar_overlay_aot(rt, nombre);
     std::fprintf(stderr, "[ovl] %s %s load=0x%08X text=0x%X data=0x%X\n",
                  ok ? "AOT" : "sin AOT", nombre, load, text, data);
+    return true;
+}
+
+void registrar_overlay_desde_lectura(Runtime &rt, const std::uint8_t *dst,
+                                     std::size_t got) {
+    if (dst == nullptr || got < 0x80u) return;
+    // El loader puede leer el afs en bloques grandes (o desde el inicio del
+    // fichero), asi que la cabecera MWo3 puede caer en cualquier offset
+    // alineado del buffer, no solo en los primeros 0x100. Se registran todas
+    // las cabeceras validas de la lectura.
+    for (std::size_t off = 0; off + 0x80u <= got; off += 4u) {
+        if (std::memcmp(dst + off, "MWo3", 4) == 0) {
+            (void)procesar_cabecera_overlay(rt, dst + off);
+        }
+    }
 }
 
 // ---- semaforos y esperas (scheduler cooperativo del host) ----
@@ -96,6 +104,9 @@ std::uint64_t now_us();
 constexpr std::uint64_t kFrameUs = 1000000u / 60u;
 std::uint64_t g_frame_next_us = 0;
 std::uint32_t g_framebuf = 0;
+bool g_frame_pending = false;
+std::uint32_t g_framebuf_width = 0;
+std::uint32_t g_framebuf_format = 0;
 std::uint32_t g_display_mode = 0;
 
 std::uint64_t siguiente_vblank() {
@@ -139,9 +150,20 @@ std::uint16_t g_lx = 128, g_ly = 128;
 
 const auto g_t0 = std::chrono::steady_clock::now();
 
+// PES6_TIME_SCALE acelera el reloj emulado (depuracion de arranque): con
+// 1000 los vblank y delays vencen al instante sin cambiar la logica.
+std::uint64_t time_scale() {
+    static const std::uint64_t escala = [] {
+        const char *t = std::getenv("PES6_TIME_SCALE");
+        const auto v = t != nullptr ? std::strtoull(t, nullptr, 0) : 0u;
+        return v != 0u ? v : 1u;
+    }();
+    return escala;
+}
+
 std::uint64_t now_us() {
     const auto d = std::chrono::steady_clock::now() - g_t0;
-    return std::chrono::duration_cast<std::chrono::microseconds>(d).count();
+    return std::chrono::duration_cast<std::chrono::microseconds>(d).count() * time_scale();
 }
 
 std::string translate(const std::string &path) {
@@ -299,6 +321,22 @@ bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
 // Reloj unico del host: lo usan tanto el HLE como el scheduler (antes cada uno
 // tenia su t0 y los vencimientos se comparaban con escalas distintas).
 std::uint64_t pes6_now_us() { return now_us(); }
+std::uint64_t pes6_time_scale() { return time_scale(); }
+
+bool pes6_take_frame_pending() {
+    const bool pending = g_frame_pending;
+    g_frame_pending = false;
+    return pending;
+}
+
+// Duerme al hilo del guest (no al de host): el scheduler pasa a otro hilo y
+// vuelve cuando vence, igual que una espera del kernel de PSP.
+void pes6_delay_us(Runtime &rt, std::uint64_t us) {
+    if (us == 0u) return;
+    g_block = {true, true, 0u, now_us() + us,
+               static_cast<std::uint32_t>(runtime_thread_uid())};
+    rt.request_yield();
+}
 
 std::size_t pes6_dropped_threads() { return g_pending_dropped; }
 
@@ -602,6 +640,16 @@ void pes6_install_core_hle(Runtime &rt) {
         const std::uint32_t uid = c.gpr[4];
         const auto it = g_threads.find(uid);
         if (it != g_threads.end()) {
+            // Bring-up: el hilo At3 decodifica en codigo guest y con el AOT a
+            // -O0 consume ~50 s por slice. Como ATRAC3+ es silencio, se puede
+            // omitir para llegar al primer frame sin 50 s por vuelta.
+            if (std::getenv("PES6_SKIP_AT3") != nullptr &&
+                it->second.entry == 0x088CADBCu) {
+                std::fprintf(stderr, "[hle] At3 omitido (PES6_SKIP_AT3)\n");
+                g_threads.erase(it);
+                ret0(c);
+                return;
+            }
             if (g_pending_tail - g_pending_head >= kPendingMax) {
                 ++g_pending_dropped;
                 std::fprintf(stderr, "[hle] cola de hilos llena (16): se descarta uid=%u\n", uid);
@@ -698,7 +746,14 @@ void pes6_install_core_hle(Runtime &rt) {
     // ---- display -----------------------------------------------------------
     // sceDisplaySetFrameBuf(topaddr, bufferwidth, pixelformat, sync)
     rt.register_hle("sceDisplay", 0x289D82FEu, [](Runtime &, AllegrexContext &c) {
+        if (std::getenv("PES6_GE_LOG")) {
+            std::fprintf(stderr, "[display] SetFrameBuf addr=0x%08X stride=%u fmt=%u hilo=%d\n",
+                         c.gpr[4], c.gpr[5], c.gpr[6], runtime_thread_uid());
+        }
         g_framebuf = c.gpr[4];
+        g_frame_pending = true;  // el host presenta en la siguiente vuelta
+        g_framebuf_width = c.gpr[5];
+        g_framebuf_format = c.gpr[6];
 #ifdef PES6_HAVE_VULKAN
         pes6::ge::pes6_ge_set_framebuffer(c.gpr[4], c.gpr[5], c.gpr[6]);
 #endif
@@ -708,24 +763,32 @@ void pes6_install_core_hle(Runtime &rt) {
         g_display_mode = c.gpr[4];
         ret0(c);
     });  // SetMode
-    for (std::uint32_t nid : {0x984C27E7u, 0x9C6EAAD7u}) {
-        rt.register_hle("sceDisplay", nid, [](Runtime &rt, AllegrexContext &c) {
+    // 0x984C27E7 WaitVblank, 0x9C6EAAD7 WaitVblankStart, 0x46F186C3
+    // WaitVblankStartCB: las tres duermen hasta el siguiente borde.
+    for (std::uint32_t nid : {0x984C27E7u, 0x9C6EAAD7u, 0x46F186C3u}) {
+        rt.register_hle("sceDisplay", nid, [nid](Runtime &rt, AllegrexContext &c) {
+            if (std::getenv("PES6_VBLANK_LOG")) {
+                std::fprintf(stderr, "[vblank] nid=0x%08X ra=0x%08X sp=0x%08X hilo=%d\n", nid,
+                             c.gpr[31], c.gpr[29], runtime_thread_uid());
+            }
             g_block = {true, true, 0u, siguiente_vblank(),
                        static_cast<std::uint32_t>(runtime_thread_uid())};
             rt.request_yield();
             ret0(c);
         });
     }
-    rt.register_hle("sceDisplay", 0x773DD3A3u, [](Runtime &, AllegrexContext &c) { ret0(c, 0u); });
+    rt.register_hle("sceDisplay", 0x773DD3A3u, [](Runtime &, AllegrexContext &c) { ret0(c, 0u); });  // GetCurrentHcount
+    // GetFrameBuf(topaddr*, bufferwidth*, pixelformat*, reserved*)
     rt.register_hle("sceDisplay", 0xEEDA2E54u, [](Runtime &rt, AllegrexContext &c) {
-        if (c.gpr[4]) rt.memory().store32(c.gpr[4], 0u);
+        if (c.gpr[4]) {
+            rt.memory().store32(c.gpr[4], g_framebuf);
+            rt.memory().store32(c.gpr[4] + 4u, g_framebuf_width);
+            rt.memory().store32(c.gpr[4] + 8u, g_framebuf_format);
+            rt.memory().store32(c.gpr[4] + 12u, 0u);
+        }
         ret0(c);
     });
-    rt.register_hle("sceDisplay", 0x46F186C3u, [](Runtime &, AllegrexContext &c) { ret0(c, 60u); });
-    rt.register_hle("sceDisplay", 0xDBA6C4C4u, [](Runtime &rt, AllegrexContext &c) {
-        if (c.gpr[4]) rt.memory().store32(c.gpr[4], g_framebuf);
-        ret0(c);
-    });
+    rt.register_hle("sceDisplay", 0xDBA6C4C4u, [](Runtime &, AllegrexContext &c) { ret0(c, 60u); });  // GetFramePerSec
 
     // ---- ficheros ----------------------------------------------------------
     rt.register_hle("IoFileMgrForUser", 0x109F50BCu, [](Runtime &rt, AllegrexContext &c) {

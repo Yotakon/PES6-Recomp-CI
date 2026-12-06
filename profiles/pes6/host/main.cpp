@@ -36,6 +36,8 @@ void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
 std::uint64_t pes6_now_us();
+std::uint64_t pes6_time_scale();
+bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
@@ -73,6 +75,10 @@ std::uint64_t g_present_next = 0;
 void present_once(psprecomp::Runtime &rt) {
     std::uint32_t address = 0, stride = 0, format = 0;
     pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+    if (std::getenv("PES6_PRESENT_STATS")) {
+        std::fprintf(stderr, "[present-tick] addr=0x%08X stride=%u fmt=%u\n",
+                     address, stride, format);
+    }
     if (stride == 0) return;
     const std::uint32_t canon = address & 0x1FFFFFFFu;
     const std::uint8_t *base = nullptr;
@@ -141,7 +147,13 @@ void init_hook(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
 // Despacho sin funcion: se anota y, si el modo skip esta activo, se emula el
 // retorno a $ra para seguir ejecutando y recoger mas fallos en la misma pasada.
 std::map<std::uint32_t, unsigned> g_miss_count;
-constexpr unsigned kMaxMissPerPc = 4;
+// PES6_MAX_MISS permite recolectar muchos PC sin traducir en una sola pasada
+// (se emula el retorno a $ra); util para sembrar en lote antes de regenerar.
+const unsigned kMaxMissPerPc = [] {
+    const char *t = std::getenv("PES6_MAX_MISS");
+    const auto v = t != nullptr ? std::strtoul(t, nullptr, 0) : 0ul;
+    return static_cast<unsigned>(v != 0ul ? v : 4ul);
+}();
 
 bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
                std::uint32_t pc) {
@@ -283,6 +295,14 @@ int main(int argc, char **argv) {
         std::uint64_t ejecutados = 0;
         std::size_t siguiente = 0;
         while (ejecutados < dispatches && !hilos.empty()) {
+#ifdef PES6_HAVE_VULKAN
+            // El juego marca frame al llamar a sceDisplaySetFrameBuf; se
+            // presenta aqui (fuera del slice) y no por conteo de despachos,
+            // que el scheduler sobrecuenta.
+            if (g_present_runtime != nullptr && psprecomp::pes6_take_frame_pending()) {
+                present_once(runtime);
+            }
+#endif
             // Reap de hilos muertos: antes se quedaban en el vector y el tope de
             // 8 acababa bloqueando la creacion de hilos nuevos del juego.
             if (std::count_if(hilos.begin(), hilos.end(),
@@ -331,8 +351,8 @@ int main(int argc, char **argv) {
                 if (proximo != UINT64_MAX) {
                     const std::uint64_t ahora = psprecomp::pes6_now_us();
                     if (proximo > ahora) {
-                        std::this_thread::sleep_for(
-                            std::chrono::microseconds(proximo - ahora));
+                        std::this_thread::sleep_for(std::chrono::microseconds(
+                            (proximo - ahora) / psprecomp::pes6_time_scale()));
                     }
                     continue;
                 }
@@ -351,8 +371,15 @@ int main(int argc, char **argv) {
             runtime.context() = t.ctx;
             psprecomp::set_runtime_thread_identity(static_cast<std::int32_t>(t.uid), "host");
             const std::uint64_t trozo = std::min<std::uint64_t>(50000u, dispatches - ejecutados);
+            const std::uint64_t t_slice = std::chrono::steady_clock::now().time_since_epoch().count();
             runtime.run(t.ctx.pc, trozo);
             t.ctx = runtime.context();
+            if (std::getenv("PES6_SCHED_LOG")) {
+                const auto us = (std::chrono::steady_clock::now().time_since_epoch().count() - t_slice) / 1000;
+                std::fprintf(stderr, "[sched] hilo=%u ms=%lld stop=%s pc=0x%08X\n", t.uid,
+                             static_cast<long long>(us / 1000), runtime.stop_reason().c_str(),
+                             t.ctx.pc);
+            }
             ejecutados += trozo;
 
             std::uint32_t buid = 0, bsema = 0;
@@ -381,6 +408,7 @@ int main(int argc, char **argv) {
         }
         const auto dropped = psprecomp::pes6_dropped_threads();
         if (dropped) std::printf("hilos descartados por cola llena: %zu\n", dropped);
+        runtime.report_hle_histogram(20);  // PSPRECOMP_HLE_HISTOGRAM=1
         psprecomp::report_counted_pcs();  // PSPRECOMP_COUNT_PC=0x...,... al salir
     } catch (const std::exception &e) {
         std::fprintf(stderr, "error: %s\n", e.what());
