@@ -9,7 +9,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | --- | --- | --- |
 | 0. Herramientas | Hecha | Descifrado, ELF, overlays e imports |
 | 1. Cargador | Hecha | Imagen de 21 MB en direcciones reales |
-| 2. AOT del ELF principal | En curso | 4.421 funciones; 233 candidatos verificados; faltan 870 solo-prólogo y overlays |
+| 2. AOT del ELF principal | En curso | 4.421 funciones; 233 candidatos verificados; faltan 870 solo-prólogo; AOT de los 23 overlays generado (sin compilar) |
 | 3. Runtime/HLE | En curso | 229 stubs + 31 handlers reales de arranque; sin verificar |
 | 4. GE | Sin empezar | Sin renderer |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real; ATRAC3+ silencioso (sin decoder) |
@@ -17,7 +17,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 7. Host Android | Sin empezar | Solo bootstrap de consola |
 
 El proyecto esta mas cerca de "analisis + cargador + generador" que de un port
-ejecutable: falta toda la capa de plataforma y los overlays.
+ejecutable: falta toda la capa de plataforma y compilar/ejecutar los overlays.
 
 ## Fallos que bloqueaban la fase 2 (corregidos)
 
