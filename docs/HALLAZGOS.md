@@ -202,6 +202,15 @@ Validado con `psp_analyze` (`game.elf`: 9.095 funciones automáticas) y con
 `psp_recomp` (3 funciones de `bootset.ovl` generadas), así que los ELF
 sintéticos sirven para la cadena AOT sin cambios.
 
+AOT: los **23 módulos de código** se generan en
+`profiles/pes6/overlays/generated/` (ignorado por git). `game.ovl` usa 540
+semillas del EBOOT y produce 27 unidades / 610.639 instrucciones; el resto usa
+el mapa heurístico completo (34.980 semillas en total). `psp_recomp` omite
+`local_pc`/`entry_id` en unidades sin tabla de entradas y el post-proceso los
+declara. El HLE de ficheros detecta la cabecera `MWo3` en
+`sceIoRead`/`sceIoReadAsync` y llama a `registrar_overlay_aot`; probado con el
+`over.afs` real (lectura en `0x8000` → `bootset.ovl`, 1.089 funciones).
+
 ## Lower VFPU4 g1 op 28-31 y `break` (2026-12-04)
 
 `sub_08990150` usa `vi2uc.q` (`0xD03C8080`) en `0x08990164`. El grupo VFPU4 g1
