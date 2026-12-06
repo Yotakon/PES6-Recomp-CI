@@ -6,7 +6,7 @@ parada "esperada" no sustituyen a un gate que devuelva codigo 0.
 
 ## Convenciones
 
-- Binario de referencia: `build/all/pes6/pes6_native` compilado en Release con
+- Binario de referencia: `build/auto/pes6/pes6_native` compilado en Release con
   el corpus y los assets vigentes. Las rutas de esta pagina son relativas a la
   raiz del repo.
 - Evidencia local en `build/evidencia/<hito>/` (ignorada por git): frames,
@@ -35,6 +35,11 @@ parada "esperada" no sustituyen a un gate que devuelva codigo 0.
 
 **Objetivo:** el juego llama a `sceDisplaySetFrameBuf` y el host presenta ese
 framebuffer como una imagen 512x272 comparable al oraculo de PPSSPP.
+
+**Estado 2026-12-06:** el arranque llama a `sceDisplaySetFrameBuf` (0x04044000,
+512 px, formato 5551) y el Presenter Vulkan genera un PPM de 417.792 bytes con
+`ok=1`. El contenido es **negro** porque las listas GE se capturan pero aun no
+se ejecutan contra el renderer; falta el interprete GE (estado + vertices).
 
 ```sh
 mkdir -p build/evidencia/primer_frame

@@ -302,10 +302,12 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
   (antes 0) y `umd0:` entrega la longitud pedida (antes 0 bytes, bucle infinito).
 - Assets necesarios: `0_sound.afs`, `0_text.afs`, `e_text.afs`, `pes6.pmf` y
   `over.afs` (extraidos con `tools/extraer_iso.py` / `tools/preparar_assets.sh`).
-- **Bloqueo actual:** el arranque crea ya los hilos reales del juego (`user_main`
-  4096, `kt thread` 4098-4100, `At3 Sound Thread` 4103), abre AAudio y llega al
-  despachador `sub_088BE840`; cada PC sin traducir se anade al CSV de semillas y
-  se regenera. Aun no se llama a `sceDisplaySetFrameBuf` (primer frame).
+- **Arranque hasta display:** crea los hilos reales (`user_main` 4096,
+  `kt thread` 4098-4100, `At3 Sound Thread` 4103), abre AAudio, encola listas GE
+  y llama a `sceDisplaySetFrameBuf` (0x04044000, 512 px, 5551). El Presenter
+  Vulkan produce un PPM 512x272 (`ok=1`), por ahora **negro**: falta ejecutar
+  las listas GE. Con `PES6_SKIP_AT3=1` el arranque hace 3,5 M despachos sin
+  ningun PC sin traducir (6.632 semillas).
 - **Generador:** la "regresion" de 130 s a >9 min era el `taskset -c 0-3`; en los
   nucleos grandes el corpus completo tarda 27 s tras quitar el `replace` O(n^2)
   de `lower_constant_gpr_writes` (salida identica). El fork corrige ademas
