@@ -370,7 +370,14 @@ int main(int argc, char **argv) {
 
             runtime.context() = t.ctx;
             psprecomp::set_runtime_thread_identity(static_cast<std::int32_t>(t.uid), "host");
-            const std::uint64_t trozo = std::min<std::uint64_t>(50000u, dispatches - ejecutados);
+            // Tamano de slice configurable: slices grandes hacen que un hilo
+            // pesado (audio) retrase a los demas decenas de segundos.
+            static const std::uint64_t slice = [] {
+                const char *t = std::getenv("PES6_SLICE_DISPATCH");
+                const auto v = t != nullptr ? std::strtoull(t, nullptr, 0) : 0ull;
+                return v != 0ull ? v : 50000ull;
+            }();
+            const std::uint64_t trozo = std::min<std::uint64_t>(slice, dispatches - ejecutados);
             const std::uint64_t t_slice = std::chrono::steady_clock::now().time_since_epoch().count();
             runtime.run(t.ctx.pc, trozo);
             t.ctx = runtime.context();

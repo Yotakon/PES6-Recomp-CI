@@ -177,3 +177,18 @@ if(NOT MSVC)
         "${PES6_PROFILE_DIR}/host/resume_stubs.cpp" PROPERTIES COMPILE_OPTIONS
         "${PES6_AOT_OPT};-g0")
 endif()
+
+# Unidades calientes con -O2: el audio del juego (hilo At3) ejecuta bucles
+# pesados en codigo guest y a -O0 consume ~0,5 ms por despacho. Optimizar solo
+# estas unidades cuesta segundos de compilacion y no dispara el build entero.
+set(PES6_AOT_FAST_UNITS "99;93;15" CACHE STRING
+    "Unidades AOT compiladas con -O2 (indices con dos digitos)")
+if(NOT MSVC)
+    foreach(unit IN LISTS PES6_AOT_FAST_UNITS)
+        set(hot "${PES6_PROFILE_DIR}/generated/generated_unit_00${unit}.cpp")
+        if(EXISTS "${hot}")
+            set_source_files_properties("${hot}" PROPERTIES COMPILE_OPTIONS
+                "-O2;-g0")
+        endif()
+    endforeach()
+endif()
