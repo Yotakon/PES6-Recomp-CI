@@ -150,22 +150,33 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
   `sceKernelGetModuleIdByAddress`, `sceKernelStopModule`,
   `sceKernelUnloadModule` y `sceKernelStopUnloadSelfModuleWithStatus`. El HLE
   anterior trataba `0x2E0911AA` como load module; en realidad es unload.
+  Los overlays que el loader del juego monta se registran con
+  `pes6_note_overlay_module()` (ventana + tamaño); `GetModuleIdByAddress`
+  devuelve el UID del overlay y Stop/Unload lo liberan.
 - **sceUtility (17 NID)**: guardado en `assets/ms0/PSP/SAVEDATA/<juego><save>/`;
   modos save/autosave/write, load/autoload/read y delete/erase. Estado
   `2 → 3 → shutdown → 4`. `sceUtilityGetSystemParam*` devuelve PAL/inglés
   (date=DDMMYYYY, language=English, O confirma). MsgDialog y OSK se completan
   solos; LISTLOAD/LISTSAVE/LIST/LISTDELETE rellenan las listas desde el
-  directorio y SIZES/GETSIZE informan de espacio libre; FILES queda pendiente.
+  directorio y SIZES/GETSIZE informan de espacio libre; FILES rellena
+  `fileList`. Al guardar se escribe `PARAM.SFO` y los `ICON0.PNG`,
+  `ICON1.PMF`, `PIC1.PNG` y `SND0.AT3` que aporte el juego.
 - **sceMpeg (24 NID)**: `Init/Finish`, `QueryMemSize`, `Create/Delete`,
   ringbuffer (`QueryMemSize/Construct/Destruct/Put/AvailableSize`), streams,
   `InitAu/GetAvcAu/GetAtracAu`, y `AvcDecode*` con **frames negros YCbCr
   512x272**. No hay decoder H.264: tras 900 frames `GetAvcAu` devuelve
   `0x80618001` para cerrar la cinemática. `AtracDecode` es silencio.
+- **Red (27 NID)**: `sceNet`, `sceNetAdhoc`, `sceNetAdhocctl`,
+  `sceNetAdhocMatching` y `sceWlanDrv` son stubs definitivos. Init/Connect/
+  Create/Start/Send/Recv devuelven `0x80410B01`; Term/Stop/Delete/Disconnect
+  devuelven 0. `sceNetGetLocalEtherAddr` y `sceNetEtherNtostr` dan una MAC
+  local; `sceNetAdhocctlGetState` da 0 y `sceWlanGetSwitchState` 0 (WLAN off).
 - Los nombres de los NID se resuelven con `tools/nids_pspsdk.py` a partir de
-  los `.a` de pspsdk: `pes6_nids_resueltos.csv` cubre 120 de los 229.
+  los `.a` de pspsdk: `pes6_nids_resueltos.csv` cubre **147 de los 229**.
 - Prueba de humo (`build/tmp/test_hle_extra.cpp`, no versionada):
-  ModuleId=1, guardado 16 B, load 16 B, lista, estado 2/3/4, `sceMpegCreate`
-  y frame negro con Y=16/Cb=128 → `HLE_EXTRA_OK`. En el binario completo el
+  ModuleId=1, guardado 16 B, load 16 B, lista, estado 2/3/4, overlay por
+  direccion, `sceMpegCreate`/frame negro con Y=16/Cb=128 y red con error
+  definitivo → `HLE_EXTRA_OK`. En el binario completo el
   arranque llega a 10 M de despachos con 5 hilos; para ejercitar guardado/
   sceMpeg hace falta pasar del menú (input).
 
@@ -174,8 +185,8 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
 - 229 NID en 28 modulos. Concentracion: ThreadMan 31, sceMpeg 24, sceSasCore 21,
   sceUtility 17, IoFileMgr 17, sceGe_user 11, sceAtrac3plus 10, sceAudio 9.
 - `configs/nids.csv` del framework solo tiene 42 entradas (las que usa VCS):
-  **175 de los 229 NID de PES 6 quedan sin nombre**. `tools/nids_pspsdk.py`
-  extrae el mapa de los `.a` de pspsdk y deja 120 resueltos en
+  **82 de los 229 NID de PES 6 quedan sin nombre**. `tools/nids_pspsdk.py`
+  extrae el mapa de los `.a` de pspsdk y deja 147 resueltos en
   `pes6_nids_resueltos.csv`; el resto hay que resolverlo por NID/NID-db.
 - El perfil importa el HLE de `ThreadManForUser`, `IoFileMgrForUser`,
   `SysMemUserForUser`, `ModuleMgrForUser`, `LoadExecForUser`, `UtilsForUser`,
