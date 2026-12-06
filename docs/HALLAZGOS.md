@@ -411,15 +411,41 @@ incoherente; el siguiente `pop` fallaba, ponia `+0x48=0` y el escritor
 
 Con `0x08984DEC` registrado como funcion nativa (DrawSync + `lw ra,0(sp)`,
 `sp+=16`, `pc=ra`) el boot deja de caer y llega al limite de despachos, creando
-mas hilos (`0x0882CE60`, `0x0882CE14`). Es un parche de una direccion: el arreglo
-general es que el codegen emita los destinos de tabla como bloques.
+mas hilos (`0x0882CE60`, `0x0882CE14`). Era un parche de una direccion.
+
+### Codegen de tablas de salto (2026-12-05)
+
+El bloque **si** lo emite el generador: `psp_recomp` recorre la funcion de
+forma contigua y crea la etiqueta `L_08984DEC` con su `case` en la tabla de
+despacho de la unidad. Lo que faltaba era el **registro**: el registro unico
+solo daba de alta los inicios de funcion, asi que el dispatcher no encontraba
+nada al volver de un `jr` por tabla.
+
+`tools/tablas_salto.py --tablas-csv` lista 1.255 filas (276 direcciones
+unicas) de destinos dentro de funciones conocidas. Ahora:
+
+- `tools/registro_aot.py --tablas` parsea los `part_*.cpp`, asocia cada
+  `L_XXXXXXXX` a su `sub_XXXX_entry` y registra el destino en ese wrapper
+  (`sub_08984DC0+0x2C`). Con el corpus merge da de alta 271 destinos (los
+  otros 5 ya eran inicios de funcion); con el corpus acumulado completo, 263
+  (13 ya eran inicios). En ambos casos: 0 sin etiqueta.
+- `tools/preparar_csv_aot.py --extra` extiende la funcion contenedora cuando
+  el destino cae tras el ultimo `jr` (los 2 casos que no tenian etiqueta).
+- `tools/resume_stubs.py` asigna cada salto/retorno al wrapper que realmente
+  contiene el destino (un `blez` de una funcion caia en el bloque de la
+  siguiente y se registraba en el wrapper equivocado: "invalid internal
+  function entry" en `0x0897EA04`).
+- El parche nativo de `ge_hle.cpp` se elimina: el caso `sceGeDrawSync` corre
+  como AOT con el mismo resultado. Prueba de humo:
+  `pes6_native --probar 0x08984DEC` -> `[count-pc] hits=1` y el bloque retorna
+  a `0xDEADBEE0`.
 
 ### Herramientas
 
 - `tools/tablas_salto.py`: resuelve `lui` + `addiu` encadenados
   (`v0 = a3 - 0x281c`, `a3 = lui 0x089b`), que antes no veia; y `--tablas-csv`
-  lista los destinos de tabla que caen dentro de funciones ya conocidas y por
-  tanto no se generan como bloque (**1.255** con el corpus actual).
+  lista los destinos de tabla que caen dentro de funciones ya conocidas
+  (**1.255** filas / 276 direcciones con el corpus actual).
 - `tools/wsdbg_ppsspp.py` + `tools/oraculo_ge.sh`: oraculo listo y probado
   contra PPSSPPHeadless b912959.
 

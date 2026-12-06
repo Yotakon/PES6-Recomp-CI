@@ -42,6 +42,12 @@ python3 tools/tablas_salto.py assets/pes6_EBOOT.ELF \
         --verified profiles/pes6/analysis/pes6_prologos_verificados.csv \
         --merge build/pes6/analysis/pes6_functions_aot_plus.csv
 
+# 2d. destinos de las tablas de salto (bloques internos: 1.255 filas,
+#     276 direcciones unicas). Se registran en el wrapper de su funcion.
+python3 tools/tablas_salto.py assets/pes6_EBOOT.ELF \
+        --known profiles/pes6/analysis/pes6_functions_merge.csv \
+        --tablas-csv profiles/pes6/analysis/pes6_tablas_destinos.csv
+
 # 3. AOT por lotes de 300 (convierte el CSV y quita el registro duplicado)
 #    corpus base:
 profiles/pes6/scripts/generar_aot.sh
@@ -59,6 +65,12 @@ build/all/pes6/pes6_native assets/pes6_EBOOT.ELF
 
 `-O1` tarda 6m36 por lote en el teléfono y dispara el consumo; se deja `-O0`
 para el bring-up y se subirá la optimización en CI o en un PC.
+
+`generar_aot.sh` pasa el CSV de tablas a `tools/preparar_csv_aot.py` (extiende
+la función contenedora si el bloque queda tras el último `jr`) y a
+`tools/registro_aot.py --tablas` (da de alta cada destino en el wrapper de su
+función). Así un `jr` por tabla vuelve al dispatcher con una función registrada
+y no hace falta ningún parche nativo.
 
 El estado real (fallos corregidos, cobertura, overlays y plan) está en
 [`docs/ESTADO.md`](../../docs/ESTADO.md).

@@ -23,6 +23,7 @@ Uso:
 Salida: cabecera `name,address,size` y una fila por funcion unica.
 """
 import argparse
+import bisect
 import csv
 import sys
 
@@ -69,6 +70,9 @@ def main():
                     "(recomendado: instrucciones*4 trunca los delay slots)")
     ap.add_argument("--seeds", help="CSV con todas las entradas conocidas; el "
                     "recorrido se detiene al llegar a otra funcion")
+    ap.add_argument("--extra", help="CSV con destinos de tabla (--tablas-csv); "
+                    "extiende la funcion contenedora para que el bloque se "
+                    "genere y exista su etiqueta")
     ap.add_argument("--check", action="store_true",
                     help="no escribe; valida y muestra un resumen")
     ap.add_argument("--stats", action="store_true",
@@ -78,9 +82,28 @@ def main():
     rows = read_rows(args.entrada)
     seeds = read_seeds(args.seeds)
     exact = None
+    extended = 0
     if args.elf:
         base, text = load_text(args.elf)
         exact = extents(base, text, [int(r["address"], 0) for r in rows], seeds)
+        if args.extra:
+            ordered = sorted(exact)
+            targets = sorted({int(r["target"], 0)
+                              for r in csv.DictReader(open(args.extra))
+                              if r.get("target")})
+            for target in targets:
+                if target in exact:
+                    continue  # ya es inicio de funcion
+                index = bisect.bisect_right(ordered, target) - 1
+                if index < 0:
+                    continue
+                start = ordered[index]
+                limit = (ordered[index + 1] if index + 1 < len(ordered)
+                         else base + len(text))
+                need = target - start + 4
+                if target < limit and exact[start] < need <= limit - start:
+                    exact[start] = need
+                    extended += 1
     else:
         print("aviso: sin --elf se usa instrucciones*4 y se truncan los delay "
               "slots; pasa el ELF para el tamano exacto", file=sys.stderr)
@@ -112,6 +135,8 @@ def main():
           f"medio {sum(sizes) // len(sizes)} B")
     if exact is not None:
         print(f"tamano corregido por delay slots: {rewritten} funciones")
+        if extended:
+            print(f"funciones extendidas por destinos de tabla: {extended}")
     if args.stats:
         buckets = {"<=64B": 0, "<=256B": 0, "<=1KiB": 0, ">1KiB": 0}
         for size in sizes:

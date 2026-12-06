@@ -34,6 +34,8 @@ fi
 CSV=${2:-$DEFAULT_CSV}
 LOTE=${3:-300}
 SEEDS=profiles/pes6/analysis/pes6_functions.csv
+TABLAS=${TABLAS:-profiles/pes6/analysis/pes6_tablas_destinos.csv}
+[ -f "$TABLAS" ] || TABLAS=""
 INT=$(command -v taskset >/dev/null && echo "taskset -c 0-3" || echo "")
 
 BIN=build/psprecomp/psp_recomp
@@ -42,14 +44,14 @@ BIN=build/psprecomp/psp_recomp
 [ -f "$ELF" ] || { echo "falta $ELF" >&2; exit 1; }
 
 OUT=profiles/pes6/generated
-TMP=${TMPDIR:-$PREFIX/tmp}/pes6recomp-lotes
+TMP=$(mktemp -d "${TMPDIR:-${PREFIX:-/tmp}/tmp}/pes6recomp-lotes.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$OUT" "$TMP"
 rm -f "$OUT"/part_*.cpp "$OUT/generated_units.hpp" "$OUT/generated_registry.cpp"
-rm -f "$TMP"/f_* "$TMP/chunk.csv" "$TMP/funciones_size.csv"
 
 # psp_recomp espera name,address,size(hex). psp_analyze da instructions.
 python3 tools/preparar_csv_aot.py "$CSV" "$TMP/funciones_size.csv" \
-    --elf "$ELF" --seeds "$SEEDS"
+    --elf "$ELF" --seeds "$SEEDS" ${TABLAS:+--extra "$TABLAS"}
 head -1 "$TMP/funciones_size.csv" > "$TMP/head.csv"
 tail -n +2 "$TMP/funciones_size.csv" | split -l "$LOTE" -d -a 4 - "$TMP/f_"
 
@@ -62,6 +64,8 @@ for f in "$TMP"/f_*; do
     n=$((n + 1))
     sleep 0.2
 done
-python3 tools/registro_aot.py "$OUT" "$TMP/funciones_size.csv" profiles/pes6/analysis/pes6_imports.csv
+python3 tools/registro_aot.py "$OUT" "$TMP/funciones_size.csv" profiles/pes6/analysis/pes6_imports.csv \
+    ${TABLAS:+--tablas "$TABLAS"}
 python3 tools/resume_stubs.py "$ELF" "$CSV" profiles/pes6/host/resume_stubs.cpp --seeds "$SEEDS"
+echo "tablas: ${TABLAS:-sin CSV de destinos}"
 echo "lotes: $n, tamano: $(du -sh "$OUT" | cut -f1)"

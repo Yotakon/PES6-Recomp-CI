@@ -20,6 +20,8 @@ import sys
 
 from capstone import Cs, CS_ARCH_MIPS, CS_MODE_MIPS32, CS_MODE_LITTLE_ENDIAN
 
+import bisect
+
 from extremos_funciones import extents, load_text
 
 CTRL = {"b", "beq", "bne", "beqz", "bnez", "blez", "bgez", "bltz", "bgtz",
@@ -56,10 +58,23 @@ def main():
 
     md = Cs(CS_ARCH_MIPS, CS_MODE_MIPS32 + CS_MODE_LITTLE_ENDIAN)
     labels = {}  # addr -> funcion contenedora
+    ordered = [a for a, _ in funcs]
+
+    def owner_of(target):
+        """Funcion cuyo rango generado contiene `target` (la mas cercana)."""
+        index = bisect.bisect_right(ordered, target) - 1
+        if index >= 0:
+            owner = ordered[index]
+            if target < owner + sizes[owner]:
+                return owner
+        return None
+
     for addr, insns in funcs:
-        # El recorrido de extents puede parar en un `jr` intermedio; el conteo
-        # de instrucciones de psp_analyze cubre hasta el final real del bloque.
-        end = addr + max(sizes[addr], 4 * insns)
+        # `sizes` ya incluye los delay slots. No usar `insns*4`: el conteo de
+        # psp_analyze puede cubrir mas alla del ultimo `jr` y meter codigo de
+        # la funcion siguiente (un salto cruzado acababa registrado en el
+        # wrapper equivocado -> "invalid internal function entry").
+        end = addr + sizes[addr]
         off = addr - base
         chunk = text[off:off + (end - addr)]
         # Decodificar palabra a palabra: capstone aborta el resto del bloque al
@@ -75,12 +90,17 @@ def main():
                     tgt = int(ins.op_str.split(",")[-1].strip(), 0)
                 except ValueError:
                     continue
-                if addr < tgt < end and tgt not in starts:
-                    labels[tgt] = addr
             elif m in CALL:
                 tgt = ins.address + 8
-                if addr < tgt < end and tgt not in starts:
-                    labels[tgt] = addr
+            else:
+                continue
+            if tgt == addr or tgt in starts:
+                continue  # las entradas de funcion ya se registran aparte
+            # Un salto puede caer en el bloque de otra funcion (epilogo
+            # compartido): se registra en el wrapper que realmente lo contiene.
+            owner = owner_of(tgt)
+            if owner is not None:
+                labels[tgt] = owner
 
     decls, stubs, regs = [], [], []
     for label, func in sorted(labels.items()):

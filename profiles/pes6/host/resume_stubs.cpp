@@ -131,7 +131,6 @@ void sub_088105F0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_088109D8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08810B6C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08810DBC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08811018_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088111FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088113EC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088116A0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -579,7 +578,6 @@ void sub_0882FB48_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0882FC2C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0882FCC0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0882FDB0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08830020_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08830380_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08830AA4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08830B78_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -724,7 +722,6 @@ void sub_0883C114_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0883C3D8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0883C4D4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0883C518_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0883C5DC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0883C730_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0883C9EC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0883CA2C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -982,8 +979,8 @@ void sub_0884FD88_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0884FE7C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0884FE90_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0884FEB0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0884FEF8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0884FF08_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0884FFB4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08850000_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0885007C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088501C0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -1005,7 +1002,6 @@ void sub_08850910_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0885093C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08850998_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088509E0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08850A28_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08850A94_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08850AE4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08850B44_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -1510,6 +1506,7 @@ void sub_0886FEE4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0886FF30_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0886FF78_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0886FFB8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08870000_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0887000C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0887004C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0887008C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -1737,8 +1734,6 @@ void sub_08886C10_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08886C8C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08886CE0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08886D28_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08886DB8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08886DC0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08886E80_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08886EC0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08886F20_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -2697,7 +2692,6 @@ void sub_088D8038_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_088D80A8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088D8244_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088D83AC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_088D8520_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088D8574_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088D8658_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088D86C0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -2850,7 +2844,6 @@ void sub_088F0AC0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_088F0E84_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088F109C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088F1294_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_088F12FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088F1430_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088F145C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_088F15EC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -2961,7 +2954,6 @@ void sub_08903368_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08903850_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08903BC8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08903D08_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08903FAC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08904A70_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08904B84_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08904EF0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -2976,7 +2968,6 @@ void sub_08908238_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_089086A4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08908824_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08908AA4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08909184_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08909374_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08909550_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0890957C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -2990,8 +2981,6 @@ void sub_0890B448_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0890B694_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0890C5A8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0890C93C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0890CC3C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0890D064_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0890D200_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0890D8B8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0890DA44_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4213,7 +4202,6 @@ void sub_089763E8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_089764A4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08976500_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08976560_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_089767A8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08976808_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089768DC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089769A4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4235,6 +4223,7 @@ void sub_0897776C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08977890_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08977BF4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08977C40_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08977CE8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08977D1C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08977D40_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08977D74_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4244,7 +4233,7 @@ void sub_08977FEC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08978014_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978030_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089780B4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08978138_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08978174_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089781D0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978330_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089783B8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4255,13 +4244,13 @@ void sub_08978630_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0897878C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089788B0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978914_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897895C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089789E0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978A14_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978A30_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978ADC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978B1C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978B40_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08978BA8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978C4C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978D10_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08978D40_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4281,53 +4270,53 @@ void sub_08979780_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0897984C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089799DC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08979A80_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08979B38_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08979B8C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08979C1C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08979D3C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08979EE8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08979FD0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897A074_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897A0AC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897A2FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897A170_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897A360_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897A450_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897A4C8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897A6A8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897A728_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897A970_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897AB80_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897AC60_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897AC9C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897AD00_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897ADE4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897AE10_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897AE88_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897AF1C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897AFA0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897B180_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897B238_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897B264_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897B300_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897B384_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897B438_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897B494_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897B51C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897B5D4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897B608_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897B820_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897B938_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897BA18_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897BA70_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897BAD8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897BB18_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897BCC4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897BD7C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897BDE8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897BF4C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897BFB4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897C08C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897C110_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897C140_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897C17C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897C1E8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897C20C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897C25C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897C2A4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897C40C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897C468_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897C56C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4345,21 +4334,21 @@ void sub_0897CDD0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0897CE48_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D0C4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D0F0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897D184_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897D144_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D1B8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D1E4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897D224_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D280_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D318_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D434_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897D4D4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D554_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D5D4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D680_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897D6F8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D7D8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D810_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D878_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D8F8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0897D970_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D99C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897D9FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897DA74_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4385,9 +4374,15 @@ void sub_0897E4E4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0897E5AC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897E700_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897E788_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897E804_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897E85C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897E884_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897E8E8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897E92C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897E970_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897E97C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897E9C8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897EA3C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EA48_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EAA8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EB24_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4398,10 +4393,12 @@ void sub_0897EBD0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0897EBEC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EC4C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897ECA0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897ECEC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897ED28_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897ED44_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897ED60_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EDC0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897EE10_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EE84_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EEA0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EEBC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4409,14 +4406,18 @@ void sub_0897EF80_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0897EF9C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897EFF4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F03C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897F088_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F0F0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F10C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F128_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F144_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897F160_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F1B4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897F200_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F20C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F258_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F278_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897F2C4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F2FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F318_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F334_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4429,6 +4430,8 @@ void sub_0897F488_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0897F4A8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F510_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F52C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897F560_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0897F590_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F59C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F5F4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897F9D8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4439,19 +4442,19 @@ void sub_0897FEFC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0897FF7C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0897FFDC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980000_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_089800C4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089800E0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898019C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980210_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08980260_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898027C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089802CC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898031C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_089803FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980474_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089804D4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089808F4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898095C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980980_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08980A28_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980AA4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980AE0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980B64_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4460,6 +4463,7 @@ void sub_08980C80_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08980D10_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980D94_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980E58_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08980EB0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980F30_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08980F9C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089810F8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4471,14 +4475,10 @@ void sub_08981B6C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08981D78_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089820E0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089822FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898268C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089827BC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08982880_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089828B0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_089828FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08982AF8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08982B64_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08982C78_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08982DFC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08982E40_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08982ED8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4487,9 +4487,11 @@ void sub_08983028_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0898309C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983144_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983248_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08983350_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983414_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089834AC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898352C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08983550_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983638_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898379C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983824_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4497,7 +4499,6 @@ void sub_089838AC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08983934_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089839BC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983A44_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08983ACC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983AF0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983B24_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983BA8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4506,17 +4507,14 @@ void sub_08983CC0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08983CF4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983D6C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08983EA8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08983F68_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08983FF0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089840C0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089841A8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984204_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089842B4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08984368_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898441C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898448C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_089844C0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984504_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898459C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984694_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898477C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984954_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4524,7 +4522,6 @@ void sub_08984AB4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08984B20_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984B98_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984CD0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08984CF8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984D38_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984D54_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08984E10_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4557,7 +4554,6 @@ void sub_089863D0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08986698_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898699C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08986A70_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08986B1C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08986B70_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08986C08_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08986D9C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4576,58 +4572,49 @@ void sub_08987788_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_089879A4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08987B40_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08987B64_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08988860_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08988958_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08988A14_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08988B68_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08988CD4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08988F3C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089890CC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898925C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08989598_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08989880_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08989150_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08989ACC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08989BB8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08989C44_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08989C94_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08989F44_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898A040_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898A0D4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898A218_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898A7AC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898AAFC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898AC20_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898AE50_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898AEA0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898AF88_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898B138_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898B2FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898B388_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898B5A0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898BB64_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898BC60_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0898BE2C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898BF2C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898C04C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898C184_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898C25C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898C2D0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898C444_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898C80C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898C8E0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898C97C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898CB3C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0898CBE4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898CD30_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898CF34_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0898CDD0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898CFC0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898D154_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898D1D0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898D218_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898D254_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898D330_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898D4F0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898D5CC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898D6A8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898D774_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0898D638_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898D7F0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0898D928_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898D958_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898D968_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898DB28_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4648,16 +4635,12 @@ void sub_0898E3B0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0898E448_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898E4CC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898E52C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_0898E658_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898E664_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898E68C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898E69C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898E86C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0898EAD8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898F8FC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898F958_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898F9B4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0898FA10_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_089905C8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08990980_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08990A34_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08990E1C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4666,9 +4649,10 @@ void sub_089910CC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_0899182C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08991970_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0899199C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_08991A58_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08991AF4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08991DAC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08992044_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_089920AC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089920D0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08992140_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089921A8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4695,6 +4679,7 @@ void sub_08993394_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_089935A0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08993600_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0899365C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
+void sub_089936D0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0899375C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08993798_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089937DC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -4715,15 +4700,11 @@ void sub_08993CE0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory
 void sub_08993D20_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08993D3C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08993DAC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08993DFC_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08993E84_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08993F2C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08993FF4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_089940E4_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_0899411C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_08994188_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089941C0_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
-void sub_0899422C_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08994254_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_089942C8_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
 void sub_08994368_entry(Runtime &, AllegrexContext &, std::uint16_t, GuestMemory::AotFastView &);
@@ -9814,36 +9795,6 @@ static void pes6_resume_0880CB0C(Runtime &rt, AllegrexContext &ctx) {
     sub_0880C9C8_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0880CB8C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880C9C8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0880CC14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880C9C8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0880CCB4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880C9C8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0880CCE4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880C9C8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0880CD14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880C9C8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0880CD48(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880C9C8_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0880CDB4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0880CD98_entry(rt, ctx, 0u, mem);
@@ -10019,32 +9970,12 @@ static void pes6_resume_0880D348(Runtime &rt, AllegrexContext &ctx) {
     sub_0880D314_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0880D390(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880D314_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0880D394(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880D314_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0880D3C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880D314_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0880D410(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0880D3DC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0880D41C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0880D3DC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0880D440(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0880D3DC_entry(rt, ctx, 0u, mem);
 }
@@ -11629,9 +11560,14 @@ static void pes6_resume_0880FFE4(Runtime &rt, AllegrexContext &ctx) {
     sub_0880FF54_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0881000C(Runtime &rt, AllegrexContext &ctx) {
+static void pes6_resume_0880FFEC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0880FF54_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0881000C(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08810000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08810024(Runtime &rt, AllegrexContext &ctx) {
@@ -11689,7 +11625,17 @@ static void pes6_resume_0881020C(Runtime &rt, AllegrexContext &ctx) {
     sub_08810000_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_08810214(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08810000_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_08810228(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08810000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0881022C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08810000_entry(rt, ctx, 0u, mem);
 }
@@ -12122,26 +12068,6 @@ static void pes6_resume_08810F8C(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08810FA8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08810DBC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088110FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08811018_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08811118(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08811018_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0881112C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08811018_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08811148(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08811018_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08811258(Runtime &rt, AllegrexContext &ctx) {
@@ -14364,36 +14290,6 @@ static void pes6_resume_088160B0(Runtime &rt, AllegrexContext &ctx) {
     sub_0881607C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08816128(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0881607C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088161B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0881607C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088161CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0881607C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088161D4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0881607C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088161E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0881607C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0881628C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0881607C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0881637C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08816364_entry(rt, ctx, 0u, mem);
@@ -14510,41 +14406,6 @@ static void pes6_resume_088165AC(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_088165DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088165CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08816650(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088165CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08816664(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088165CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08816674(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088165CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0881667C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088165CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08816688(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088165CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08816690(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088165CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088166AC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088165CC_entry(rt, ctx, 0u, mem);
 }
@@ -21402,6 +21263,11 @@ static void pes6_resume_0881FFCC(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0881FFF4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0881FC5C_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0882000C(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08820000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08820020(Runtime &rt, AllegrexContext &ctx) {
@@ -32904,16 +32770,6 @@ static void pes6_resume_0882F098(Runtime &rt, AllegrexContext &ctx) {
     sub_0882EE70_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0882F0D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0882EE70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0882F1A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0882EE70_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0882F25C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0882F234_entry(rt, ctx, 0u, mem);
@@ -33342,31 +33198,6 @@ static void pes6_resume_0882FFE8(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0882FFFC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0882FDB0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08830194(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08830020_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088301BC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08830020_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08830220(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08830020_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08830248(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08830020_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08830258(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08830020_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088303EC(Runtime &rt, AllegrexContext &ctx) {
@@ -34424,11 +34255,6 @@ static void pes6_resume_08832AEC(Runtime &rt, AllegrexContext &ctx) {
     sub_08832708_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08832B1C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08832B30(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08832708_entry(rt, ctx, 0u, mem);
@@ -34445,151 +34271,6 @@ static void pes6_resume_08832B54(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08832B60(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832C9C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832CD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832E38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832E48(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832E5C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832E6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832E80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832E90(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832EC8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832EFC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832F30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832F34(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832FB0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832FC0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832FD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832FE4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08832FF8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08833008(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08833040(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08833074(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088330A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088330AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08833128(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08833138(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0883314C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0883315C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08833170(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08833180(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08832708_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088331B8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08832708_entry(rt, ctx, 0u, mem);
 }
@@ -38184,11 +37865,6 @@ static void pes6_resume_0883A6CC(Runtime &rt, AllegrexContext &ctx) {
     sub_0883A628_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0883A7D4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0883A628_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0883A894(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0883A7FC_entry(rt, ctx, 0u, mem);
@@ -39047,36 +38723,6 @@ static void pes6_resume_0883C594(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0883C5A0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0883C518_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0883C660(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0883C5DC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0883C6DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0883C5DC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0883C6E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0883C5DC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0883C6E8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0883C518_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0883C6F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0883C5DC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0883C6FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0883C5DC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0883C780(Runtime &rt, AllegrexContext &ctx) {
@@ -41486,7 +41132,7 @@ static void pes6_resume_0883FFF4(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08840008(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0883FB7C_entry(rt, ctx, 0u, mem);
+    sub_08840000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08840030(Runtime &rt, AllegrexContext &ctx) {
@@ -41506,7 +41152,7 @@ static void pes6_resume_088400BC(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088400C0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0883FB7C_entry(rt, ctx, 0u, mem);
+    sub_08840000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088400DC(Runtime &rt, AllegrexContext &ctx) {
@@ -44255,126 +43901,6 @@ static void pes6_resume_08844184(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08844190(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844240(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088443C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088443D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088443F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844410(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0884441C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844464(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0884447C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844488(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0884449C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088444C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088444EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088444FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0884457C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844598(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088445C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088445CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088445EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088445F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844610(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844624(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844664(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844680(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08844110_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08844694(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08844110_entry(rt, ctx, 0u, mem);
 }
@@ -53039,9 +52565,14 @@ static void pes6_resume_0884FF9C(Runtime &rt, AllegrexContext &ctx) {
     sub_0884FF08_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_0884FFD8(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0884FFB4_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_0884FFEC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0884FEF8_entry(rt, ctx, 0u, mem);
+    sub_0884FFB4_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0885003C(Runtime &rt, AllegrexContext &ctx) {
@@ -53051,7 +52582,12 @@ static void pes6_resume_0885003C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08850044(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0884FEF8_entry(rt, ctx, 0u, mem);
+    sub_08850000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_08850058(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08850000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08850068(Runtime &rt, AllegrexContext &ctx) {
@@ -53642,16 +53178,6 @@ static void pes6_resume_088509F0(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08850A08(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088509E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08850A64(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08850A28_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08850A80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08850A28_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08850AB4(Runtime &rt, AllegrexContext &ctx) {
@@ -56760,211 +56286,6 @@ static void pes6_resume_08854998(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_088549A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088549E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088549EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854A18(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854A20(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854A48(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854A90(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854A98(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854AC4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854ADC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854AF8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854B0C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854B54(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854B6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854B88(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854B9C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854BE4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854BFC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854C18(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854C2C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854C74(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854C8C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854CA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854CBC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854D04(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854D1C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854D38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854D4C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854D94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854DAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854DC8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854DDC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854E24(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854E3C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854E58(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854E6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854EB4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854ECC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854EE8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854EFC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854F2C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08854934_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08854F30(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08854934_entry(rt, ctx, 0u, mem);
 }
@@ -64834,7 +64155,22 @@ static void pes6_resume_0885FFC4(Runtime &rt, AllegrexContext &ctx) {
     sub_0885FBEC_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_08860038(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08860000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0886003C(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08860000_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_08860044(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08860000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_08860050(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08860000_entry(rt, ctx, 0u, mem);
 }
@@ -75004,6 +74340,11 @@ static void pes6_resume_0886FFF0(Runtime &rt, AllegrexContext &ctx) {
     sub_0886FFB8_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_08870004(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08870000_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_08870028(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0887000C_entry(rt, ctx, 0u, mem);
@@ -84786,7 +84127,7 @@ static void pes6_resume_0887FFEC(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08880004(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0887FF8C_entry(rt, ctx, 0u, mem);
+    sub_08880000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08880018(Runtime &rt, AllegrexContext &ctx) {
@@ -84805,6 +84146,11 @@ static void pes6_resume_0888002C(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08880034(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08880000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_08880040(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08880000_entry(rt, ctx, 0u, mem);
 }
@@ -87674,11 +87020,6 @@ static void pes6_resume_08884AE4(Runtime &rt, AllegrexContext &ctx) {
     sub_08884930_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08884BB0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08884930_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08884C08(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08884BF8_entry(rt, ctx, 0u, mem);
@@ -88747,36 +88088,6 @@ static void pes6_resume_08886D80(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08886D8C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08886D28_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08886DFC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08886DC0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08886E18(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08886DC0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08886E1C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08886DC0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08886E58(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08886DB8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08886E74(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08886DB8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08886E78(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08886DB8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08886EAC(Runtime &rt, AllegrexContext &ctx) {
@@ -95964,6 +95275,11 @@ static void pes6_resume_0888FF78(Runtime &rt, AllegrexContext &ctx) {
     sub_0888FC28_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_0888FF9C(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0888FC28_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_0888FFAC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0888FC28_entry(rt, ctx, 0u, mem);
@@ -95979,7 +95295,22 @@ static void pes6_resume_0888FFEC(Runtime &rt, AllegrexContext &ctx) {
     sub_0888FC28_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_08890008(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08890000_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_08890014(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08890000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_08890024(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08890000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_08890028(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08890000_entry(rt, ctx, 0u, mem);
 }
@@ -123071,12 +122402,12 @@ static void pes6_resume_088B0030(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088B003C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B004C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B0094(Runtime &rt, AllegrexContext &ctx) {
@@ -123096,7 +122427,7 @@ static void pes6_resume_088B009C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088B00B8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B0124(Runtime &rt, AllegrexContext &ctx) {
@@ -123106,12 +122437,12 @@ static void pes6_resume_088B0124(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088B0130(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B0134(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B01E0(Runtime &rt, AllegrexContext &ctx) {
@@ -123121,12 +122452,12 @@ static void pes6_resume_088B01E0(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088B01EC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B01F0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B026C(Runtime &rt, AllegrexContext &ctx) {
@@ -123136,15 +122467,25 @@ static void pes6_resume_088B026C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088B0278(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B027C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088AF7B0_entry(rt, ctx, 0u, mem);
+    sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088B031C(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_088B0000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_088B0328(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_088B0000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_088B032C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088B0000_entry(rt, ctx, 0u, mem);
 }
@@ -123154,7 +122495,22 @@ static void pes6_resume_088B03A8(Runtime &rt, AllegrexContext &ctx) {
     sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_088B03B4(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_088B0000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_088B03B8(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_088B0000_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_088B0434(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_088B0000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_088B0440(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088B0000_entry(rt, ctx, 0u, mem);
 }
@@ -123164,12 +122520,27 @@ static void pes6_resume_088B047C(Runtime &rt, AllegrexContext &ctx) {
     sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_088B0488(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_088B0000_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_088B04C4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088B0000_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_088B04D0(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_088B0000_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_088B0544(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_088B0000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_088B0550(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088B0000_entry(rt, ctx, 0u, mem);
 }
@@ -149804,21 +149175,6 @@ static void pes6_resume_088D8504(Runtime &rt, AllegrexContext &ctx) {
     sub_088D83AC_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_088D8548(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088D8520_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088D8550(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088D8520_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088D8558(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088D8520_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_088D85A8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088D8574_entry(rt, ctx, 0u, mem);
@@ -154431,7 +153787,7 @@ static void pes6_resume_088E0010(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088E0014(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088DFB94_entry(rt, ctx, 0u, mem);
+    sub_088E0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088E005C(Runtime &rt, AllegrexContext &ctx) {
@@ -155875,36 +155231,6 @@ static void pes6_resume_088E3464(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_088E347C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088E3428_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088E3510(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088E3428_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088E3620(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088E3428_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088E363C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088E3428_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088E364C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088E3428_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088E3690(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088E3428_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088E3784(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088E3428_entry(rt, ctx, 0u, mem);
 }
@@ -162646,7 +161972,7 @@ static void pes6_resume_088EFFC4(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088F0054(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088EF1E4_entry(rt, ctx, 0u, mem);
+    sub_088F0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088F0078(Runtime &rt, AllegrexContext &ctx) {
@@ -162661,7 +161987,7 @@ static void pes6_resume_088F0094(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088F0108(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088EF1E4_entry(rt, ctx, 0u, mem);
+    sub_088F0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088F0134(Runtime &rt, AllegrexContext &ctx) {
@@ -162771,7 +162097,7 @@ static void pes6_resume_088F04B4(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_088F04D8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_088EF1E4_entry(rt, ctx, 0u, mem);
+    sub_088F0000_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088F0560(Runtime &rt, AllegrexContext &ctx) {
@@ -163059,21 +162385,6 @@ static void pes6_resume_088F0F08(Runtime &rt, AllegrexContext &ctx) {
     sub_088F0E84_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_088F0FC0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088F0E84_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088F1068(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088F0E84_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088F1078(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088F0E84_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_088F115C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088F109C_entry(rt, ctx, 0u, mem);
@@ -163112,26 +162423,6 @@ static void pes6_resume_088F12C0(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_088F12F0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088F1294_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088F13A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088F12FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088F13F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088F12FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088F13F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088F12FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088F1414(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088F12FC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_088F1440(Runtime &rt, AllegrexContext &ctx) {
@@ -168854,16 +168145,6 @@ static void pes6_resume_088FFAC8(Runtime &rt, AllegrexContext &ctx) {
     sub_088FFA28_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_088FFBA4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088FFA28_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_088FFC80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088FFA28_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_088FFDBC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088FFD7C_entry(rt, ctx, 0u, mem);
@@ -168920,16 +168201,6 @@ static void pes6_resume_088FFFD0(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08900020(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088FFD7C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08900100(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_088FFD7C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089001E0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_088FFD7C_entry(rt, ctx, 0u, mem);
 }
@@ -170579,176 +169850,6 @@ static void pes6_resume_08903D20(Runtime &rt, AllegrexContext &ctx) {
     sub_08903D08_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08903DC8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903D08_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08903EE4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903D08_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08903EE8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903D08_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08903F08(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903D08_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08903F0C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903D08_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904044(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904048(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904090(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890411C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890423C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904244(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089042B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089042DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904308(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904334(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890433C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904344(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904384(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089043DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890445C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904514(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904530(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904690(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904700(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904780(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089047C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089047CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08904894(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089048A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089048A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089048C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089048C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089048D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089048FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08903FAC_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08904AF0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08904A70_entry(rt, ctx, 0u, mem);
@@ -171609,47 +170710,7 @@ static void pes6_resume_08907FDC(Runtime &rt, AllegrexContext &ctx) {
     sub_08907F38_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08908214(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08907F38_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089082A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08908238_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08908338(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08908238_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08908410(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08908238_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08908528(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08908238_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089085F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08908238_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089085F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08908238_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08908638(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08908238_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890863C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08908238_entry(rt, ctx, 0u, mem);
 }
@@ -171849,27 +170910,7 @@ static void pes6_resume_08908FAC(Runtime &rt, AllegrexContext &ctx) {
     sub_08908AA4_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0890926C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08909184_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08909278(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08909184_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089092EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08909184_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08909468(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08909374_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089094C0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08909374_entry(rt, ctx, 0u, mem);
 }
@@ -172374,86 +171415,6 @@ static void pes6_resume_0890AB9C(Runtime &rt, AllegrexContext &ctx) {
     sub_0890AAE4_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0890AC80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AC8C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AD30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890ADDC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AE08(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AF1C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AF20(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AF60(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AFA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AFE0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890AFE4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890B010(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890B044(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890B048(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890B1C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890B290(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890AAE4_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0890B46C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0890B448_entry(rt, ctx, 0u, mem);
@@ -172554,317 +171515,7 @@ static void pes6_resume_0890B910(Runtime &rt, AllegrexContext &ctx) {
     sub_0890B694_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0890B95C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890B968(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890B9A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890B9F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BA4C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BA60(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BA64(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BA80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BB5C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BC08(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BC0C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BC44(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BC8C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BCA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BCC4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BCC8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BCEC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BD30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BD6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BD7C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BD90(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BDAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BDC8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BDCC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BDF0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BDF8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BE14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BE68(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BED4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BF2C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890BF30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C034(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C0D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C140(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C168(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C16C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C1D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C1E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C1E8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C214(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C230(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C248(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C250(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C264(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C280(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C284(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C290(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C294(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C2C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C2DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C2F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C2FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C314(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C354(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C3B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C3C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C3DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890B694_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0890C5F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C5A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C618(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C5A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C670(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C5A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C7FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C5A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C8C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C5A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890C8EC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0890C5A8_entry(rt, ctx, 0u, mem);
 }
@@ -172872,51 +171523,6 @@ static void pes6_resume_0890C8EC(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0890CA9C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0890C93C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890CB24(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C93C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890CB8C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C93C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890CB90(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C93C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890CBC8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C93C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890CBCC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890C93C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890CD18(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890CC3C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890CF74(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890CC3C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890CFEC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890CC3C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0890D0FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0890D064_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0890D264(Runtime &rt, AllegrexContext &ctx) {
@@ -174170,6 +172776,11 @@ static void pes6_resume_089106FC(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08910740(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08910000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0891077C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08910000_entry(rt, ctx, 0u, mem);
 }
@@ -182100,6 +180711,11 @@ static void pes6_resume_08920110(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08920158(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08920000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_08920170(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08920000_entry(rt, ctx, 0u, mem);
 }
@@ -204484,11 +203100,6 @@ static void pes6_resume_0893FC60(Runtime &rt, AllegrexContext &ctx) {
     sub_0893FC3C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0893FCAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0893FC3C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08940038(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08940000_entry(rt, ctx, 0u, mem);
@@ -204620,6 +203231,11 @@ static void pes6_resume_08940530(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08940570(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08940000_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_08940574(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08940000_entry(rt, ctx, 0u, mem);
 }
@@ -230044,6 +228660,11 @@ static void pes6_resume_0896008C(Runtime &rt, AllegrexContext &ctx) {
     sub_08960000_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_08960094(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08960000_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_08960098(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08960000_entry(rt, ctx, 0u, mem);
@@ -244764,11 +243385,6 @@ static void pes6_resume_08976510(Runtime &rt, AllegrexContext &ctx) {
     sub_08976500_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08976540(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08976500_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089765D4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08976560_entry(rt, ctx, 0u, mem);
@@ -244832,16 +243448,6 @@ static void pes6_resume_0897677C(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08976828(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08976808_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976888(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089768A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089768F8(Runtime &rt, AllegrexContext &ctx) {
@@ -245004,159 +243610,9 @@ static void pes6_resume_08976D5C(Runtime &rt, AllegrexContext &ctx) {
     sub_08976D30_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08976D64(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976D6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976D74(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976D80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976D94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976D9C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976DAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976DD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976E58(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976E6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976E7C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976E80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976E90(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976E9C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976EA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976EBC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976ED0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976F14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976F30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976F40(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976F4C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976F68(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976F80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976F94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976FCC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976FD0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08976FF8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977010(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977064(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08977088(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08977070_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977098(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089770D0(Runtime &rt, AllegrexContext &ctx) {
@@ -245219,11 +243675,6 @@ static void pes6_resume_089771C8(Runtime &rt, AllegrexContext &ctx) {
     sub_089771B4_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089771F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08977208(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089771EC_entry(rt, ctx, 0u, mem);
@@ -245242,11 +243693,6 @@ static void pes6_resume_08977224(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08977228(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089771EC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977238(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897726C(Runtime &rt, AllegrexContext &ctx) {
@@ -245319,146 +243765,6 @@ static void pes6_resume_089773B4(Runtime &rt, AllegrexContext &ctx) {
     sub_08977308_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089773C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089773D4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089773E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089773F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977400(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897740C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897743C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977444(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977468(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897748C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089774A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089774A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089774C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089774DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089774E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089774F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977504(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977514(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897752C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977530(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977540(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897755C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977574(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897757C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977584(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977590(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089775B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089775C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089775D8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089775CC_entry(rt, ctx, 0u, mem);
@@ -245469,84 +243775,9 @@ static void pes6_resume_08977610(Runtime &rt, AllegrexContext &ctx) {
     sub_089775CC_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0897761C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977624(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977640(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977664(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977678(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977680(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089776A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089776C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089776D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089776DC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089776D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089776E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089776EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089776F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977714(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977750(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977764(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089767A8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08977778(Runtime &rt, AllegrexContext &ctx) {
@@ -245666,12 +243897,7 @@ static void pes6_resume_08977CE0(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08977CF4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08977C40_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977D08(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08977C40_entry(rt, ctx, 0u, mem);
+    sub_08977CE8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08977D24(Runtime &rt, AllegrexContext &ctx) {
@@ -245702,11 +243928,6 @@ static void pes6_resume_08977DC0(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08977DD4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08977D74_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08977DF4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08977D40_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08977EC0(Runtime &rt, AllegrexContext &ctx) {
@@ -245781,37 +244002,12 @@ static void pes6_resume_089780D8(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08978178(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08978138_entry(rt, ctx, 0u, mem);
+    sub_08978174_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089781D8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089781D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089781EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089780B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978244(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089780B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978274(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089780B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978298(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089780B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089782B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089780B4_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08978354(Runtime &rt, AllegrexContext &ctx) {
@@ -245832,26 +244028,6 @@ static void pes6_resume_089783A4(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_089783C0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089783B8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089783E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978330_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089783EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978330_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978424(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978330_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897842C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978330_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08978498(Runtime &rt, AllegrexContext &ctx) {
@@ -245899,21 +244075,6 @@ static void pes6_resume_089785A4(Runtime &rt, AllegrexContext &ctx) {
     sub_089784D0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089785D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089785EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089785F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08978608(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089785FC_entry(rt, ctx, 0u, mem);
@@ -245921,87 +244082,12 @@ static void pes6_resume_08978608(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08978634(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_089785FC_entry(rt, ctx, 0u, mem);
+    sub_08978630_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08978648(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08978630_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978664(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978668(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897868C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978698(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089786AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089786D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897870C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897871C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978724(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897873C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978744(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978758(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978768(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978774(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978784(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089784D0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089787DC(Runtime &rt, AllegrexContext &ctx) {
@@ -246021,17 +244107,17 @@ static void pes6_resume_08978904(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897891C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_089788B0_entry(rt, ctx, 0u, mem);
+    sub_08978914_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08978928(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_089788B0_entry(rt, ctx, 0u, mem);
+    sub_08978914_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897892C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_089788B0_entry(rt, ctx, 0u, mem);
+    sub_08978914_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897893C(Runtime &rt, AllegrexContext &ctx) {
@@ -246046,12 +244132,12 @@ static void pes6_resume_0897894C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08978964(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08978914_entry(rt, ctx, 0u, mem);
+    sub_0897895C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08978974(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08978914_entry(rt, ctx, 0u, mem);
+    sub_0897895C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089789F4(Runtime &rt, AllegrexContext &ctx) {
@@ -246102,21 +244188,6 @@ static void pes6_resume_08978B34(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08978B70(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08978B40_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978C00(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978BA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978C14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978BA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978C24(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978BA8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08978C54(Runtime &rt, AllegrexContext &ctx) {
@@ -246174,16 +244245,6 @@ static void pes6_resume_08978DE8(Runtime &rt, AllegrexContext &ctx) {
     sub_08978D70_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08978E34(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978D70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08978E38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978D70_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08978E7C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08978E60_entry(rt, ctx, 0u, mem);
@@ -246209,11 +244270,6 @@ static void pes6_resume_0897903C(Runtime &rt, AllegrexContext &ctx) {
     sub_08979034_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08979060(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978F98_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089790B4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08979064_entry(rt, ctx, 0u, mem);
@@ -246221,7 +244277,7 @@ static void pes6_resume_089790B4(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08979100(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08978F98_entry(rt, ctx, 0u, mem);
+    sub_089790EC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08979154(Runtime &rt, AllegrexContext &ctx) {
@@ -246297,36 +244353,6 @@ static void pes6_resume_089792BC(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_089792C4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089791F8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089792CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978F98_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089792E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978F98_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979300(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978F98_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979344(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978F98_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897939C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978F98_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089793CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08978F98_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08979504(Runtime &rt, AllegrexContext &ctx) {
@@ -246414,11 +244440,6 @@ static void pes6_resume_089796D0(Runtime &rt, AllegrexContext &ctx) {
     sub_0897964C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089796F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897964C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089797E4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08979780_entry(rt, ctx, 0u, mem);
@@ -246446,7 +244467,7 @@ static void pes6_resume_08979848(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08979850(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
+    sub_0897984C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08979880(Runtime &rt, AllegrexContext &ctx) {
@@ -246457,56 +244478,6 @@ static void pes6_resume_08979880(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08979898(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897984C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089798A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089798C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089798EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089798F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979934(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979980(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089799B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089799C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089799D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089799E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979780_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08979A00(Runtime &rt, AllegrexContext &ctx) {
@@ -246574,11 +244545,6 @@ static void pes6_resume_08979C00(Runtime &rt, AllegrexContext &ctx) {
     sub_08979B8C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08979C38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08979C50(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08979C1C_entry(rt, ctx, 0u, mem);
@@ -246599,59 +244565,9 @@ static void pes6_resume_08979CE8(Runtime &rt, AllegrexContext &ctx) {
     sub_08979C1C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08979D04(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979D18(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979D30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979D40(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08979D58(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08979D3C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979D6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979DD8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979DE0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979DE8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979E28(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08979E30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08979B38_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08979F08(Runtime &rt, AllegrexContext &ctx) {
@@ -246661,7 +244577,7 @@ static void pes6_resume_08979F08(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08979FD4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08979EE8_entry(rt, ctx, 0u, mem);
+    sub_08979FD0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897A00C(Runtime &rt, AllegrexContext &ctx) {
@@ -246676,7 +244592,7 @@ static void pes6_resume_0897A060(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897A078(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08979FD0_entry(rt, ctx, 0u, mem);
+    sub_0897A074_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897A0F0(Runtime &rt, AllegrexContext &ctx) {
@@ -246701,7 +244617,7 @@ static void pes6_resume_0897A160(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897A17C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08979FD0_entry(rt, ctx, 0u, mem);
+    sub_0897A170_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897A37C(Runtime &rt, AllegrexContext &ctx) {
@@ -246739,41 +244655,6 @@ static void pes6_resume_0897A534(Runtime &rt, AllegrexContext &ctx) {
     sub_0897A4C8_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0897A560(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A568(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A590(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A59C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A5D4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A68C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A6B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0897A6E0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897A6A8_entry(rt, ctx, 0u, mem);
@@ -246782,56 +244663,6 @@ static void pes6_resume_0897A6E0(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897A730(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897A728_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A738(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A750(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A7B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A804(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A834(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A838(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A840(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A84C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A868(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897A87C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A2FC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897AA60(Runtime &rt, AllegrexContext &ctx) {
@@ -246871,17 +244702,7 @@ static void pes6_resume_0897AB70(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897ABD0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897A970_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897AC00(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A970_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897AC0C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897A970_entry(rt, ctx, 0u, mem);
+    sub_0897AB80_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897AC70(Runtime &rt, AllegrexContext &ctx) {
@@ -246892,11 +244713,6 @@ static void pes6_resume_0897AC70(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897AC8C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897AC60_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897ACC4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897AC9C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897AD24(Runtime &rt, AllegrexContext &ctx) {
@@ -246944,16 +244760,6 @@ static void pes6_resume_0897AE90(Runtime &rt, AllegrexContext &ctx) {
     sub_0897AE88_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0897AEBC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897AE10_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897AEC8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897AE10_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0897AF30(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897AF1C_entry(rt, ctx, 0u, mem);
@@ -246989,21 +244795,6 @@ static void pes6_resume_0897B160(Runtime &rt, AllegrexContext &ctx) {
     sub_0897AFA0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0897B1E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B180_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B1FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B180_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B204(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B180_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0897B25C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897B238_entry(rt, ctx, 0u, mem);
@@ -247016,17 +244807,7 @@ static void pes6_resume_0897B29C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897B318(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897B264_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B338(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B264_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B344(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B264_entry(rt, ctx, 0u, mem);
+    sub_0897B300_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897B3D4(Runtime &rt, AllegrexContext &ctx) {
@@ -247092,31 +244873,6 @@ static void pes6_resume_0897B4F4(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897B514(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897B494_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B558(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B51C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B560(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B51C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B570(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B51C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B588(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B51C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B59C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B51C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897B5EC(Runtime &rt, AllegrexContext &ctx) {
@@ -247187,36 +244943,6 @@ static void pes6_resume_0897B7F4(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897B7F8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897B608_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B8A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B820_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B8AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B820_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B8B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B820_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B8BC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B820_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B8DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B820_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897B8E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897B820_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897B984(Runtime &rt, AllegrexContext &ctx) {
@@ -247311,12 +245037,7 @@ static void pes6_resume_0897BD70(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897BD80(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897BCC4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897BDAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897BCC4_entry(rt, ctx, 0u, mem);
+    sub_0897BD7C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897BE24(Runtime &rt, AllegrexContext &ctx) {
@@ -247330,21 +245051,6 @@ static void pes6_resume_0897BE50(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_0897BE60(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897BDE8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897BEF4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897BDE8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897BF0C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897BDE8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897BF18(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897BDE8_entry(rt, ctx, 0u, mem);
 }
@@ -247401,12 +245107,7 @@ static void pes6_resume_0897C204(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897C210(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897C17C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C258(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
+    sub_0897C20C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897C270(Runtime &rt, AllegrexContext &ctx) {
@@ -247416,57 +245117,7 @@ static void pes6_resume_0897C270(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897C2A8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897C25C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C2B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C2C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C2EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C314(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C340(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C354(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C37C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C3A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C3E8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C408(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
+    sub_0897C2A4_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897C438(Runtime &rt, AllegrexContext &ctx) {
@@ -247487,46 +245138,6 @@ static void pes6_resume_0897C47C(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897C488(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897C468_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C4B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C4CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C4D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C4E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C4EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C514(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C520(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C548(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897C584(Runtime &rt, AllegrexContext &ctx) {
@@ -247557,91 +245168,6 @@ static void pes6_resume_0897C614(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897C618(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897C56C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C62C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C638(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C674(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C68C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C6B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C6DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C6EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C714(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C71C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C744(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C750(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C760(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C768(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C77C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C78C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C7AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897C7CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897C140_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897C7F0(Runtime &rt, AllegrexContext &ctx) {
@@ -247764,49 +245290,9 @@ static void pes6_resume_0897CD4C(Runtime &rt, AllegrexContext &ctx) {
     sub_0897CD44_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0897CD80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CD8C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CD94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0897CDD8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897CDD0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CDE0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CE14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CE1C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CE24(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CE2C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897CEB8(Runtime &rt, AllegrexContext &ctx) {
@@ -247822,16 +245308,6 @@ static void pes6_resume_0897CEDC(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897CEE8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897CE48_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CEF0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897CF20(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897CB44_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897D0CC(Runtime &rt, AllegrexContext &ctx) {
@@ -247851,12 +245327,12 @@ static void pes6_resume_0897D124(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897D14C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897D0F0_entry(rt, ctx, 0u, mem);
+    sub_0897D144_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897D158(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897D0F0_entry(rt, ctx, 0u, mem);
+    sub_0897D144_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897D1C0(Runtime &rt, AllegrexContext &ctx) {
@@ -247891,37 +245367,7 @@ static void pes6_resume_0897D218(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897D22C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897D184_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D244(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D184_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D24C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D184_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D254(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D184_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D268(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D184_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D270(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D184_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D278(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D184_entry(rt, ctx, 0u, mem);
+    sub_0897D224_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897D298(Runtime &rt, AllegrexContext &ctx) {
@@ -247981,32 +245427,12 @@ static void pes6_resume_0897D484(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897D4D8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897D434_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D4F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D434_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D524(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D434_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D540(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D434_entry(rt, ctx, 0u, mem);
+    sub_0897D4D4_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897D564(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897D554_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D578(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D434_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897D5F8(Runtime &rt, AllegrexContext &ctx) {
@@ -248027,31 +245453,6 @@ static void pes6_resume_0897D6E0(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897D6EC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897D680_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D738(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D6F8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D744(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D6F8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D78C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D6F8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D790(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D6F8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D7D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D6F8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897D7E4(Runtime &rt, AllegrexContext &ctx) {
@@ -248092,11 +245493,6 @@ static void pes6_resume_0897D9AC(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897D9C0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897D99C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897D9D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897D970_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897DA20(Runtime &rt, AllegrexContext &ctx) {
@@ -248189,11 +245585,6 @@ static void pes6_resume_0897DC88(Runtime &rt, AllegrexContext &ctx) {
     sub_0897DC50_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0897DC9C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897DC50_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0897DD14(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897DCC4_entry(rt, ctx, 0u, mem);
@@ -248225,16 +245616,6 @@ static void pes6_resume_0897DFC4(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_0897DFD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897DF6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897DFF4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897DF6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897E000(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897DF6C_entry(rt, ctx, 0u, mem);
 }
@@ -248429,6 +245810,11 @@ static void pes6_resume_0897E78C(Runtime &rt, AllegrexContext &ctx) {
     sub_0897E788_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_0897E858(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0897E804_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_0897E864(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897E85C_entry(rt, ctx, 0u, mem);
@@ -248441,12 +245827,22 @@ static void pes6_resume_0897E8BC(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897E8F4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897E884_entry(rt, ctx, 0u, mem);
+    sub_0897E8E8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897E930(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897E884_entry(rt, ctx, 0u, mem);
+    sub_0897E92C_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0897E96C(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0897E92C_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0897E978(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0897E970_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897E99C(Runtime &rt, AllegrexContext &ctx) {
@@ -248456,17 +245852,17 @@ static void pes6_resume_0897E99C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897E9D4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897E97C_entry(rt, ctx, 0u, mem);
+    sub_0897E9C8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897EA04(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897E97C_entry(rt, ctx, 0u, mem);
+    sub_0897E9C8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897EA44(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897E4E4_entry(rt, ctx, 0u, mem);
+    sub_0897EA3C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897EA7C(Runtime &rt, AllegrexContext &ctx) {
@@ -248476,25 +245872,15 @@ static void pes6_resume_0897EA7C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897EAB4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897EA48_entry(rt, ctx, 0u, mem);
+    sub_0897EAA8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897EAE4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897EA48_entry(rt, ctx, 0u, mem);
+    sub_0897EAA8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897EAE8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897EA48_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897EB08(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0897E4E4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0897EB1C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897EAA8_entry(rt, ctx, 0u, mem);
 }
@@ -248546,7 +245932,7 @@ static void pes6_resume_0897ECC0(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897ECF8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897ECA0_entry(rt, ctx, 0u, mem);
+    sub_0897ECEC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897ED34(Runtime &rt, AllegrexContext &ctx) {
@@ -248571,12 +245957,12 @@ static void pes6_resume_0897EDE4(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897EE1C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897EDC0_entry(rt, ctx, 0u, mem);
+    sub_0897EE10_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897EE4C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897EDC0_entry(rt, ctx, 0u, mem);
+    sub_0897EE10_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897EE90(Runtime &rt, AllegrexContext &ctx) {
@@ -248616,12 +246002,12 @@ static void pes6_resume_0897F05C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897F094(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897F03C_entry(rt, ctx, 0u, mem);
+    sub_0897F088_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897F0C4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897F03C_entry(rt, ctx, 0u, mem);
+    sub_0897F088_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897F0FC(Runtime &rt, AllegrexContext &ctx) {
@@ -248644,9 +246030,19 @@ static void pes6_resume_0897F150(Runtime &rt, AllegrexContext &ctx) {
     sub_0897F144_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_0897F170(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0897F160_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_0897F1C8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897F1B4_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0897F208(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0897F200_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897F248(Runtime &rt, AllegrexContext &ctx) {
@@ -248666,7 +246062,7 @@ static void pes6_resume_0897F298(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897F2D0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897F278_entry(rt, ctx, 0u, mem);
+    sub_0897F2C4_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897F308(Runtime &rt, AllegrexContext &ctx) {
@@ -248701,7 +246097,7 @@ static void pes6_resume_0897F3E8(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0897F420(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0897F3C4_entry(rt, ctx, 0u, mem);
+    sub_0897F414_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897F45C(Runtime &rt, AllegrexContext &ctx) {
@@ -248732,6 +246128,16 @@ static void pes6_resume_0897F51C(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0897F538(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0897F52C_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0897F564(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0897F560_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_0897F594(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_0897F590_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0897F5A4(Runtime &rt, AllegrexContext &ctx) {
@@ -248854,11 +246260,6 @@ static void pes6_resume_08980148(Runtime &rt, AllegrexContext &ctx) {
     sub_089800E0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898016C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089800C4_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089801E0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898019C_entry(rt, ctx, 0u, mem);
@@ -248877,11 +246278,6 @@ static void pes6_resume_0898024C(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08980284(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898027C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089802B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08980260_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089802F0(Runtime &rt, AllegrexContext &ctx) {
@@ -248921,7 +246317,7 @@ static void pes6_resume_089803F0(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08980408(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898031C_entry(rt, ctx, 0u, mem);
+    sub_089803FC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089804A0(Runtime &rt, AllegrexContext &ctx) {
@@ -248935,81 +246331,6 @@ static void pes6_resume_089804B8(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08980508(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980514(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980544(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980550(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980578(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089805E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980690(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089806DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898071C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980744(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980750(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089807A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089807BC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089807CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980820(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089804D4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980830(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089804D4_entry(rt, ctx, 0u, mem);
 }
@@ -249056,7 +246377,7 @@ static void pes6_resume_08980A00(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08980A2C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08980980_entry(rt, ctx, 0u, mem);
+    sub_08980A28_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08980AD8(Runtime &rt, AllegrexContext &ctx) {
@@ -249181,12 +246502,7 @@ static void pes6_resume_08980E9C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08980EB8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08980D94_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08980EDC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08980D94_entry(rt, ctx, 0u, mem);
+    sub_08980EB0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08980F50(Runtime &rt, AllegrexContext &ctx) {
@@ -249359,26 +246675,6 @@ static void pes6_resume_08981CC8(Runtime &rt, AllegrexContext &ctx) {
     sub_08981B6C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08981CEC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981D04(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981D10(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981D40(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08981D88(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08981D78_entry(rt, ctx, 0u, mem);
@@ -249402,61 +246698,6 @@ static void pes6_resume_08981DE8(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08981E2C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08981D78_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981E38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981E68(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981EBC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981EC0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981ED0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981F1C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981F20(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981F2C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981F74(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981FB4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08981FF0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08981B6C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898214C(Runtime &rt, AllegrexContext &ctx) {
@@ -249494,26 +246735,6 @@ static void pes6_resume_08982238(Runtime &rt, AllegrexContext &ctx) {
     sub_089820E0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08982274(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898228C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982298(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089822C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898230C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089822FC_entry(rt, ctx, 0u, mem);
@@ -249539,107 +246760,7 @@ static void pes6_resume_089823A0(Runtime &rt, AllegrexContext &ctx) {
     sub_089822FC_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089823A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089823D4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982420(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982424(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982434(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982474(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898247C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898249C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089824D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982528(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982530(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982564(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089825B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089825BC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089820E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089826B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898268C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089826CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898268C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982728(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898268C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982744(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898268C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982754(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898268C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898280C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089827BC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982830(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089827BC_entry(rt, ctx, 0u, mem);
 }
@@ -249659,129 +246780,9 @@ static void pes6_resume_089828F0(Runtime &rt, AllegrexContext &ctx) {
     sub_089828B0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08982958(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089829C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089829D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089829F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982A24(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982A44(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982A58(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982A5C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982A90(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982AA4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982AA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982ABC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982AC4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982AD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089828FC_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08982B28(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08982AF8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982BA0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982B64_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982BD8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982B64_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982C04(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982B64_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982C44(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982B64_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982CD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982C78_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982CDC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982C78_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982D3C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982C78_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982D88(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982C78_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982DB8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982C78_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08982DCC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08982C78_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08982E28(Runtime &rt, AllegrexContext &ctx) {
@@ -249864,29 +246865,9 @@ static void pes6_resume_0898312C(Runtime &rt, AllegrexContext &ctx) {
     sub_0898309C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08983130(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898309C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898314C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08983144_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898316C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898309C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08983188(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898309C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089831A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898309C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089832CC(Runtime &rt, AllegrexContext &ctx) {
@@ -249911,7 +246892,7 @@ static void pes6_resume_08983330(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08983368(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08983248_entry(rt, ctx, 0u, mem);
+    sub_08983350_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08983448(Runtime &rt, AllegrexContext &ctx) {
@@ -249934,21 +246915,6 @@ static void pes6_resume_089834B4(Runtime &rt, AllegrexContext &ctx) {
     sub_089834AC_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089834C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983414_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089834E8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983414_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08983500(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983414_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898353C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898352C_entry(rt, ctx, 0u, mem);
@@ -249956,45 +246922,10 @@ static void pes6_resume_0898353C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08983568(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898352C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089835C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983414_entry(rt, ctx, 0u, mem);
+    sub_08983550_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08983658(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983638_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08983664(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983638_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08983688(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983638_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089836C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983638_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089836D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983638_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089836DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983638_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089836E8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08983638_entry(rt, ctx, 0u, mem);
 }
@@ -250064,11 +246995,6 @@ static void pes6_resume_08983AF8(Runtime &rt, AllegrexContext &ctx) {
     sub_08983AF0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08983B04(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983ACC_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08983B4C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08983B24_entry(rt, ctx, 0u, mem);
@@ -250080,11 +247006,6 @@ static void pes6_resume_08983BCC(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08983C10(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983BA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08983C2C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08983BA8_entry(rt, ctx, 0u, mem);
 }
@@ -250161,52 +247082,7 @@ static void pes6_resume_08983F24(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08983FF4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08983F68_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984018(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984020(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898402C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984034(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984044(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984050(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898405C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898407C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898408C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08983EA8_entry(rt, ctx, 0u, mem);
+    sub_08983FF0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089840DC(Runtime &rt, AllegrexContext &ctx) {
@@ -250225,6 +247101,11 @@ static void pes6_resume_089841C0(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_0898420C(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08984204_entry(rt, ctx, 0u, mem);
+}
+
+static void pes6_resume_08984210(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08984204_entry(rt, ctx, 0u, mem);
 }
@@ -250259,11 +247140,6 @@ static void pes6_resume_08984348(Runtime &rt, AllegrexContext &ctx) {
     sub_089842B4_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089843EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08984368_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08984488(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898441C_entry(rt, ctx, 0u, mem);
@@ -250282,26 +247158,6 @@ static void pes6_resume_08984528(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08984538(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08984504_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984574(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089844C0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984614(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898459C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984620(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898459C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984628(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898459C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089846EC(Runtime &rt, AllegrexContext &ctx) {
@@ -250377,11 +247233,6 @@ static void pes6_resume_08984CE4(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08984CEC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08984CD0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08984D1C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08984CF8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08984D48(Runtime &rt, AllegrexContext &ctx) {
@@ -250634,26 +247485,6 @@ static void pes6_resume_089866C4(Runtime &rt, AllegrexContext &ctx) {
     sub_08986698_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08986768(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08986698_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08986810(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08986698_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08986820(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08986698_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089868F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08986698_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08986A34(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898699C_entry(rt, ctx, 0u, mem);
@@ -250666,22 +247497,12 @@ static void pes6_resume_08986A4C(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08986A74(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898699C_entry(rt, ctx, 0u, mem);
+    sub_08986A70_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08986AB8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08986A70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08986AD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898699C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08986AE4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898699C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08986BBC(Runtime &rt, AllegrexContext &ctx) {
@@ -250692,26 +247513,6 @@ static void pes6_resume_08986BBC(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08986C74(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08986C08_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08986CAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08986B1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08986CF0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08986B1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08986D40(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08986B1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08986D48(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08986B1C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08986E60(Runtime &rt, AllegrexContext &ctx) {
@@ -250794,11 +247595,6 @@ static void pes6_resume_089876A8(Runtime &rt, AllegrexContext &ctx) {
     sub_089875F4_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089876D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08987714(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089876E0_entry(rt, ctx, 0u, mem);
@@ -250822,96 +247618,6 @@ static void pes6_resume_08987778(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08987790(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08987788_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987798(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089877C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089877D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089877F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987804(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898783C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987858(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898787C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987898(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089878AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089878C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089878DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987900(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987928(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898794C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987960(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898797C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898799C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089879B0(Runtime &rt, AllegrexContext &ctx) {
@@ -250981,452 +247687,12 @@ static void pes6_resume_08987B54(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08987B5C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
+    sub_08987B40_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08987B6C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08987B64_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987B74(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987B7C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987C10(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987C18(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987C2C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987C54(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987C70(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987C84(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987CA0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987CC4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987CD8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987CF4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987D10(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987D24(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987D40(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987D64(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987D80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987D94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987DB0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987DC4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987DE0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987DF4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987E10(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987E24(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987E38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987E54(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987E78(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987E8C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987EA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987EBC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987ED0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987EEC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987F08(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987F50(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987F5C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987F64(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987FAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987FBC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987FD0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08987FE0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988014(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988020(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988080(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089880C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089880DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089880F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988114(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988170(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988184(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089881A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089881B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089881D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089881E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089881F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988214(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988230(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988254(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988270(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988284(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089882A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089882B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089882D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089882E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988300(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988314(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988330(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988344(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988360(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988374(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988388(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089883A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089883D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089883E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988400(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988414(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988428(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988444(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988464(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988480(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988494(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089884B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089884D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089884E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988508(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898852C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988550(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089875F4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988904(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988934(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898896C(Runtime &rt, AllegrexContext &ctx) {
@@ -251444,26 +247710,6 @@ static void pes6_resume_0898899C(Runtime &rt, AllegrexContext &ctx) {
     sub_08988958_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089889A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089889C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089889DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089889F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08988A28(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08988A14_entry(rt, ctx, 0u, mem);
@@ -251477,56 +247723,6 @@ static void pes6_resume_08988A44(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08988A58(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08988A14_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988A60(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988A7C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988A98(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988AC4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988AD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988B00(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988B0C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988B14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988B30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988B44(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08988B80(Runtime &rt, AllegrexContext &ctx) {
@@ -251554,59 +247750,9 @@ static void pes6_resume_08988BD8(Runtime &rt, AllegrexContext &ctx) {
     sub_08988B68_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08988BE8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988BF0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988C14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988C30(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988C3C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988C48(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988C6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988C80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988CA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08988CE8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08988CD4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988CF0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08988D0C(Runtime &rt, AllegrexContext &ctx) {
@@ -251627,31 +247773,6 @@ static void pes6_resume_08988D44(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08988D58(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08988CD4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988D60(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988D74(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988DC0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988DDC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08988E0C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988860_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08988FA0(Runtime &rt, AllegrexContext &ctx) {
@@ -251706,7 +247827,7 @@ static void pes6_resume_089890AC(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_089890D4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08988F3C_entry(rt, ctx, 0u, mem);
+    sub_089890CC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08989118(Runtime &rt, AllegrexContext &ctx) {
@@ -251721,147 +247842,7 @@ static void pes6_resume_08989138(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08989154(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_089890CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089891B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988F3C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089891C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988F3C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089891CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988F3C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089891D4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08988F3C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089892B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898925C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989398(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898925C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089893A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898925C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089893C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898925C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898949C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898925C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989554(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898925C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989604(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989598_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989648(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989598_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989650(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989598_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989708(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989598_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989754(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989598_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089897AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989598_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089898D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989908(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898993C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898996C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989984(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989994(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089899AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089899C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089899D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089899D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089899E8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089899F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989880_entry(rt, ctx, 0u, mem);
+    sub_08989150_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08989B08(Runtime &rt, AllegrexContext &ctx) {
@@ -251919,6 +247900,11 @@ static void pes6_resume_08989C28(Runtime &rt, AllegrexContext &ctx) {
     sub_08989BB8_entry(rt, ctx, 0u, mem);
 }
 
+static void pes6_resume_08989C4C(Runtime &rt, AllegrexContext &ctx) {
+    auto mem = rt.memory().aot_fast_view();
+    sub_08989C44_entry(rt, ctx, 0u, mem);
+}
+
 static void pes6_resume_08989CC8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08989C94_entry(rt, ctx, 0u, mem);
@@ -251942,36 +247928,6 @@ static void pes6_resume_08989DB0(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08989DE0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08989C94_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989EB4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989C94_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989EE8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989C94_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989FA0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989F44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989FC0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989F44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08989FFC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08989F44_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A0CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898A100(Runtime &rt, AllegrexContext &ctx) {
@@ -252004,134 +247960,9 @@ static void pes6_resume_0898A234(Runtime &rt, AllegrexContext &ctx) {
     sub_0898A218_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898A288(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898A2F0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898A218_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A3DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A3E4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A3EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A40C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A41C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A44C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A454(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A478(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A4C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A684(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A69C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A040_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A7F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A804(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A860(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A878(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A8B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A8CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A900(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A920(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A98C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A9B4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898A9BC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898AA5C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898AA60(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898A7AC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898AB28(Runtime &rt, AllegrexContext &ctx) {
@@ -252279,11 +248110,6 @@ static void pes6_resume_0898AE58(Runtime &rt, AllegrexContext &ctx) {
     sub_0898AE50_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898AE84(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AC20_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898AEBC(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898AEA0_entry(rt, ctx, 0u, mem);
@@ -252317,51 +248143,6 @@ static void pes6_resume_0898AF40(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0898AF54(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898AEA0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B054(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B06C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B084(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B0B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B0D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B0EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B100(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B110(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B130(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898B15C(Runtime &rt, AllegrexContext &ctx) {
@@ -252649,111 +248430,6 @@ static void pes6_resume_0898B7D4(Runtime &rt, AllegrexContext &ctx) {
     sub_0898B5A0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898B818(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B83C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B850(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B864(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B880(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B894(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B8B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B8D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B8F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B908(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B924(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B934(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B95C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B978(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B98C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B9A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B9C4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B9D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898B9F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898BA2C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898BA38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898AF88_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898BB6C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898BB64_entry(rt, ctx, 0u, mem);
@@ -252841,27 +248517,7 @@ static void pes6_resume_0898BE28(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0898BE30(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898BC60_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898BE64(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898BC60_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898BE80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898BC60_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898BE9C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898BC60_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898BEB0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898BC60_entry(rt, ctx, 0u, mem);
+    sub_0898BE2C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898BF60(Runtime &rt, AllegrexContext &ctx) {
@@ -252882,41 +248538,6 @@ static void pes6_resume_0898C024(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0898C044(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898BF2C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C0EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C100(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C114(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C134(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C148(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C168(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C180(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898C1B0(Runtime &rt, AllegrexContext &ctx) {
@@ -253069,89 +248690,9 @@ static void pes6_resume_0898C5A0(Runtime &rt, AllegrexContext &ctx) {
     sub_0898C444_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898C5AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C5E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C600(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C614(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C620(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C62C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C648(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C670(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C684(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C6B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C04C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898C83C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898C80C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C8AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C80C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C948(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C8E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C950(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C8E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C960(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C8E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C964(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C8E0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898C9A0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898C8E0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898CAD8(Runtime &rt, AllegrexContext &ctx) {
@@ -253176,7 +248717,7 @@ static void pes6_resume_0898CBD8(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0898CBE8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898CB3C_entry(rt, ctx, 0u, mem);
+    sub_0898CBE4_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898CDA0(Runtime &rt, AllegrexContext &ctx) {
@@ -253191,52 +248732,12 @@ static void pes6_resume_0898CDB4(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_0898CDD4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898CE04(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898CE10(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898CE24(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898CE38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898CE54(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898CE6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898CE94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898CEA0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CD30_entry(rt, ctx, 0u, mem);
+    sub_0898CDD0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898CFC4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898CF34_entry(rt, ctx, 0u, mem);
+    sub_0898CFC0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898CFEC(Runtime &rt, AllegrexContext &ctx) {
@@ -253247,31 +248748,6 @@ static void pes6_resume_0898CFEC(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0898D008(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898CFC0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D030(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CF34_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D038(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CF34_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D0A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CF34_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D0C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CF34_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D0D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898CF34_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898D180(Runtime &rt, AllegrexContext &ctx) {
@@ -253289,104 +248765,14 @@ static void pes6_resume_0898D220(Runtime &rt, AllegrexContext &ctx) {
     sub_0898D218_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898D2AC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D254_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D2C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D254_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D2E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D254_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898D428(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898D330_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898D438(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D254_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D440(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D254_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D48C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D254_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D538(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D4F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D540(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D4F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D56C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D4F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D574(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D4F0_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898D63C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898D5CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D644(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D5CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D650(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D5CC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D6F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D6A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D6FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D6A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D724(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D6A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D72C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D6A8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D7C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D774_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D7C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D774_entry(rt, ctx, 0u, mem);
+    sub_0898D638_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898D830(Runtime &rt, AllegrexContext &ctx) {
@@ -253404,49 +248790,9 @@ static void pes6_resume_0898D858(Runtime &rt, AllegrexContext &ctx) {
     sub_0898D7F0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898D85C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D860(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D894(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D89C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D8B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D910(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898D92C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D944(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D94C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
+    sub_0898D928_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898D960(Runtime &rt, AllegrexContext &ctx) {
@@ -253457,71 +248803,6 @@ static void pes6_resume_0898D960(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0898D970(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898D968_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D97C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D98C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D9A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D9EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898D9F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DA14(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DA70(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DA94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DAA0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DAAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DABC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DAD0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DAE4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898DB3C(Runtime &rt, AllegrexContext &ctx) {
@@ -253539,31 +248820,6 @@ static void pes6_resume_0898DB4C(Runtime &rt, AllegrexContext &ctx) {
     sub_0898DB28_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898DB54(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DB5C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DB70(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DB80(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DBCC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898D7F0_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898DD4C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898DD30_entry(rt, ctx, 0u, mem);
@@ -253575,26 +248831,6 @@ static void pes6_resume_0898DD68(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_0898DD70(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DD8C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DD94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DDCC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DD30_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DE00(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898DD30_entry(rt, ctx, 0u, mem);
 }
@@ -253619,26 +248855,6 @@ static void pes6_resume_0898DE90(Runtime &rt, AllegrexContext &ctx) {
     sub_0898DE50_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898DEAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DE50_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DEB4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DE50_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DEEC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DE50_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DF20(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DE50_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898DF40(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898DF34_entry(rt, ctx, 0u, mem);
@@ -253659,31 +248875,6 @@ static void pes6_resume_0898DFB8(Runtime &rt, AllegrexContext &ctx) {
     sub_0898DF70_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898DFBC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DF70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DFD8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DF70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898DFE0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DF70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E014(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DF70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E024(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898DF70_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898E084(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898E078_entry(rt, ctx, 0u, mem);
@@ -253700,26 +248891,6 @@ static void pes6_resume_0898E100(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_0898E108(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E0B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E138(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E0B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E140(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E0B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E17C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E0B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E194(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898E0B4_entry(rt, ctx, 0u, mem);
 }
@@ -253754,11 +248925,6 @@ static void pes6_resume_0898E290(Runtime &rt, AllegrexContext &ctx) {
     sub_0898E234_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898E2C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E234_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898E31C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898E2E8_entry(rt, ctx, 0u, mem);
@@ -253767,11 +248933,6 @@ static void pes6_resume_0898E31C(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0898E33C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898E330_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E344(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E234_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898E360(Runtime &rt, AllegrexContext &ctx) {
@@ -253819,49 +248980,14 @@ static void pes6_resume_0898E584(Runtime &rt, AllegrexContext &ctx) {
     sub_0898E52C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898E5B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E5C0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E5FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E614(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E640(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898E65C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
+    sub_0898E658_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898E670(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898E664_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E678(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E680(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898E694(Runtime &rt, AllegrexContext &ctx) {
@@ -253874,124 +249000,9 @@ static void pes6_resume_0898E6A4(Runtime &rt, AllegrexContext &ctx) {
     sub_0898E69C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_0898E6B0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E6F0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E700(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E730(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E768(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E778(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E7C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E7D0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E7EC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E7FC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E824(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E834(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E864(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0898E874(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898E86C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E87C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E884(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E894(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E8A4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E8C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E8D8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E900(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E914(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E930(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898E948(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898E52C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0898EAFC(Runtime &rt, AllegrexContext &ctx) {
@@ -254017,41 +249028,6 @@ static void pes6_resume_0898EB7C(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_0898EB9C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0898EAD8_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898F940(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898F8FC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898F99C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898F958_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898F9F8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898F9B4_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898FA58(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898FA10_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898FAA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898FA10_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0898FAF8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0898FA10_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0899067C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089905C8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089909B8(Runtime &rt, AllegrexContext &ctx) {
@@ -254176,7 +249152,7 @@ static void pes6_resume_089919F0(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_08991A84(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0899199C_entry(rt, ctx, 0u, mem);
+    sub_08991A58_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08991B8C(Runtime &rt, AllegrexContext &ctx) {
@@ -254191,12 +249167,7 @@ static void pes6_resume_08991DD8(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_089920B0(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08992044_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089920B8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992044_entry(rt, ctx, 0u, mem);
+    sub_089920AC_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0899212C(Runtime &rt, AllegrexContext &ctx) {
@@ -254366,7 +249337,7 @@ static void pes6_resume_089926D4(Runtime &rt, AllegrexContext &ctx) {
 
 static void pes6_resume_089926F4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_08992638_entry(rt, ctx, 0u, mem);
+    sub_089926E8_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08992704(Runtime &rt, AllegrexContext &ctx) {
@@ -254389,44 +249360,9 @@ static void pes6_resume_089927BC(Runtime &rt, AllegrexContext &ctx) {
     sub_08992750_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08992810(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992750_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08992848(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08992838_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992850(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992750_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0899285C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992750_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992864(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992750_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0899287C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992750_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992884(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992750_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0899289C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992750_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089929AC(Runtime &rt, AllegrexContext &ctx) {
@@ -254440,16 +249376,6 @@ static void pes6_resume_08992A54(Runtime &rt, AllegrexContext &ctx) {
 }
 
 static void pes6_resume_08992AA8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992A70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992B08(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992A70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992B38(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08992A70_entry(rt, ctx, 0u, mem);
 }
@@ -254469,117 +249395,7 @@ static void pes6_resume_08992BC4(Runtime &rt, AllegrexContext &ctx) {
     sub_08992B58_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08992BE0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992A70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992BE8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992A70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992C18(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992A70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992C70(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992A70_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992C78(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992A70_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08992D78(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992DB8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992DFC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992E18(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992E38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992E58(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992E94(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992ED8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992EFC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992F38(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992F5C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992F6C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992F88(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992FB8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992FD4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08992FF4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08993008(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08993024(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08992D1C_entry(rt, ctx, 0u, mem);
 }
@@ -254609,41 +249425,6 @@ static void pes6_resume_089930BC(Runtime &rt, AllegrexContext &ctx) {
     sub_08993048_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089930CC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0899310C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08993130(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08993140(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0899315C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0899318C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089931A8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08992D1C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_0899322C(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08993210_entry(rt, ctx, 0u, mem);
@@ -254664,11 +249445,6 @@ static void pes6_resume_08993268(Runtime &rt, AllegrexContext &ctx) {
     sub_08993210_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089932E0(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0899328C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08993300(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_0899328C_entry(rt, ctx, 0u, mem);
@@ -254677,16 +249453,6 @@ static void pes6_resume_08993300(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_089933B4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08993394_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08993498(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0899328C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08993524(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0899328C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089935EC(Runtime &rt, AllegrexContext &ctx) {
@@ -254709,24 +249475,9 @@ static void pes6_resume_089936B8(Runtime &rt, AllegrexContext &ctx) {
     sub_0899365C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089936C8(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0899365C_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089936E4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
-    sub_0899365C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08993704(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0899365C_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_0899370C(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0899365C_entry(rt, ctx, 0u, mem);
+    sub_089936D0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_0899378C(Runtime &rt, AllegrexContext &ctx) {
@@ -254889,16 +249640,6 @@ static void pes6_resume_08993E94(Runtime &rt, AllegrexContext &ctx) {
     sub_08993E84_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08993EAC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08993DFC_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08993EB4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08993DFC_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08993F54(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08993F2C_entry(rt, ctx, 0u, mem);
@@ -254999,11 +249740,6 @@ static void pes6_resume_08994138(Runtime &rt, AllegrexContext &ctx) {
     sub_0899411C_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_08994150(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089940E4_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_089941D8(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_089941C0_entry(rt, ctx, 0u, mem);
@@ -255014,11 +249750,6 @@ static void pes6_resume_089941DC(Runtime &rt, AllegrexContext &ctx) {
     sub_089941C0_entry(rt, ctx, 0u, mem);
 }
 
-static void pes6_resume_089941F4(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_08994188_entry(rt, ctx, 0u, mem);
-}
-
 static void pes6_resume_08994264(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08994254_entry(rt, ctx, 0u, mem);
@@ -255027,11 +249758,6 @@ static void pes6_resume_08994264(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_08994268(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08994254_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08994278(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_0899422C_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_089942D8(Runtime &rt, AllegrexContext &ctx) {
@@ -255157,21 +249883,6 @@ static void pes6_resume_089945AC(Runtime &rt, AllegrexContext &ctx) {
 static void pes6_resume_089945B4(Runtime &rt, AllegrexContext &ctx) {
     auto mem = rt.memory().aot_fast_view();
     sub_08994580_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_089945DC(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089944B0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08994604(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089944B0_entry(rt, ctx, 0u, mem);
-}
-
-static void pes6_resume_08994658(Runtime &rt, AllegrexContext &ctx) {
-    auto mem = rt.memory().aot_fast_view();
-    sub_089944B0_entry(rt, ctx, 0u, mem);
 }
 
 static void pes6_resume_08994760(Runtime &rt, AllegrexContext &ctx) {
@@ -258985,12 +253696,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0880CAA4u, pes6_resume_0880CAA4, "pes6_resume_0880CAA4");
     rt.register_function(0x0880CAD8u, pes6_resume_0880CAD8, "pes6_resume_0880CAD8");
     rt.register_function(0x0880CB0Cu, pes6_resume_0880CB0C, "pes6_resume_0880CB0C");
-    rt.register_function(0x0880CB8Cu, pes6_resume_0880CB8C, "pes6_resume_0880CB8C");
-    rt.register_function(0x0880CC14u, pes6_resume_0880CC14, "pes6_resume_0880CC14");
-    rt.register_function(0x0880CCB4u, pes6_resume_0880CCB4, "pes6_resume_0880CCB4");
-    rt.register_function(0x0880CCE4u, pes6_resume_0880CCE4, "pes6_resume_0880CCE4");
-    rt.register_function(0x0880CD14u, pes6_resume_0880CD14, "pes6_resume_0880CD14");
-    rt.register_function(0x0880CD48u, pes6_resume_0880CD48, "pes6_resume_0880CD48");
     rt.register_function(0x0880CDB4u, pes6_resume_0880CDB4, "pes6_resume_0880CDB4");
     rt.register_function(0x0880CDE4u, pes6_resume_0880CDE4, "pes6_resume_0880CDE4");
     rt.register_function(0x0880CE0Cu, pes6_resume_0880CE0C, "pes6_resume_0880CE0C");
@@ -259026,12 +253731,8 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0880D27Cu, pes6_resume_0880D27C, "pes6_resume_0880D27C");
     rt.register_function(0x0880D290u, pes6_resume_0880D290, "pes6_resume_0880D290");
     rt.register_function(0x0880D348u, pes6_resume_0880D348, "pes6_resume_0880D348");
-    rt.register_function(0x0880D390u, pes6_resume_0880D390, "pes6_resume_0880D390");
-    rt.register_function(0x0880D394u, pes6_resume_0880D394, "pes6_resume_0880D394");
-    rt.register_function(0x0880D3C0u, pes6_resume_0880D3C0, "pes6_resume_0880D3C0");
     rt.register_function(0x0880D410u, pes6_resume_0880D410, "pes6_resume_0880D410");
     rt.register_function(0x0880D41Cu, pes6_resume_0880D41C, "pes6_resume_0880D41C");
-    rt.register_function(0x0880D440u, pes6_resume_0880D440, "pes6_resume_0880D440");
     rt.register_function(0x0880D558u, pes6_resume_0880D558, "pes6_resume_0880D558");
     rt.register_function(0x0880D5DCu, pes6_resume_0880D5DC, "pes6_resume_0880D5DC");
     rt.register_function(0x0880D660u, pes6_resume_0880D660, "pes6_resume_0880D660");
@@ -259348,6 +254049,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0880FFC0u, pes6_resume_0880FFC0, "pes6_resume_0880FFC0");
     rt.register_function(0x0880FFD0u, pes6_resume_0880FFD0, "pes6_resume_0880FFD0");
     rt.register_function(0x0880FFE4u, pes6_resume_0880FFE4, "pes6_resume_0880FFE4");
+    rt.register_function(0x0880FFECu, pes6_resume_0880FFEC, "pes6_resume_0880FFEC");
     rt.register_function(0x0881000Cu, pes6_resume_0881000C, "pes6_resume_0881000C");
     rt.register_function(0x08810024u, pes6_resume_08810024, "pes6_resume_08810024");
     rt.register_function(0x0881004Cu, pes6_resume_0881004C, "pes6_resume_0881004C");
@@ -259360,7 +254062,9 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088101F0u, pes6_resume_088101F0, "pes6_resume_088101F0");
     rt.register_function(0x08810208u, pes6_resume_08810208, "pes6_resume_08810208");
     rt.register_function(0x0881020Cu, pes6_resume_0881020C, "pes6_resume_0881020C");
+    rt.register_function(0x08810214u, pes6_resume_08810214, "pes6_resume_08810214");
     rt.register_function(0x08810228u, pes6_resume_08810228, "pes6_resume_08810228");
+    rt.register_function(0x0881022Cu, pes6_resume_0881022C, "pes6_resume_0881022C");
     rt.register_function(0x08810278u, pes6_resume_08810278, "pes6_resume_08810278");
     rt.register_function(0x08810298u, pes6_resume_08810298, "pes6_resume_08810298");
     rt.register_function(0x088102B0u, pes6_resume_088102B0, "pes6_resume_088102B0");
@@ -259447,10 +254151,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08810F78u, pes6_resume_08810F78, "pes6_resume_08810F78");
     rt.register_function(0x08810F8Cu, pes6_resume_08810F8C, "pes6_resume_08810F8C");
     rt.register_function(0x08810FA8u, pes6_resume_08810FA8, "pes6_resume_08810FA8");
-    rt.register_function(0x088110FCu, pes6_resume_088110FC, "pes6_resume_088110FC");
-    rt.register_function(0x08811118u, pes6_resume_08811118, "pes6_resume_08811118");
-    rt.register_function(0x0881112Cu, pes6_resume_0881112C, "pes6_resume_0881112C");
-    rt.register_function(0x08811148u, pes6_resume_08811148, "pes6_resume_08811148");
     rt.register_function(0x08811258u, pes6_resume_08811258, "pes6_resume_08811258");
     rt.register_function(0x08811264u, pes6_resume_08811264, "pes6_resume_08811264");
     rt.register_function(0x0881126Cu, pes6_resume_0881126C, "pes6_resume_0881126C");
@@ -259895,12 +254595,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08816068u, pes6_resume_08816068, "pes6_resume_08816068");
     rt.register_function(0x08816074u, pes6_resume_08816074, "pes6_resume_08816074");
     rt.register_function(0x088160B0u, pes6_resume_088160B0, "pes6_resume_088160B0");
-    rt.register_function(0x08816128u, pes6_resume_08816128, "pes6_resume_08816128");
-    rt.register_function(0x088161B8u, pes6_resume_088161B8, "pes6_resume_088161B8");
-    rt.register_function(0x088161CCu, pes6_resume_088161CC, "pes6_resume_088161CC");
-    rt.register_function(0x088161D4u, pes6_resume_088161D4, "pes6_resume_088161D4");
-    rt.register_function(0x088161E4u, pes6_resume_088161E4, "pes6_resume_088161E4");
-    rt.register_function(0x0881628Cu, pes6_resume_0881628C, "pes6_resume_0881628C");
     rt.register_function(0x0881637Cu, pes6_resume_0881637C, "pes6_resume_0881637C");
     rt.register_function(0x08816400u, pes6_resume_08816400, "pes6_resume_08816400");
     rt.register_function(0x08816410u, pes6_resume_08816410, "pes6_resume_08816410");
@@ -259925,13 +254619,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088165A8u, pes6_resume_088165A8, "pes6_resume_088165A8");
     rt.register_function(0x088165ACu, pes6_resume_088165AC, "pes6_resume_088165AC");
     rt.register_function(0x088165DCu, pes6_resume_088165DC, "pes6_resume_088165DC");
-    rt.register_function(0x08816650u, pes6_resume_08816650, "pes6_resume_08816650");
-    rt.register_function(0x08816664u, pes6_resume_08816664, "pes6_resume_08816664");
-    rt.register_function(0x08816674u, pes6_resume_08816674, "pes6_resume_08816674");
-    rt.register_function(0x0881667Cu, pes6_resume_0881667C, "pes6_resume_0881667C");
-    rt.register_function(0x08816688u, pes6_resume_08816688, "pes6_resume_08816688");
-    rt.register_function(0x08816690u, pes6_resume_08816690, "pes6_resume_08816690");
-    rt.register_function(0x088166ACu, pes6_resume_088166AC, "pes6_resume_088166AC");
     rt.register_function(0x088166D0u, pes6_resume_088166D0, "pes6_resume_088166D0");
     rt.register_function(0x08816704u, pes6_resume_08816704, "pes6_resume_08816704");
     rt.register_function(0x08816794u, pes6_resume_08816794, "pes6_resume_08816794");
@@ -261303,6 +255990,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0881FFB4u, pes6_resume_0881FFB4, "pes6_resume_0881FFB4");
     rt.register_function(0x0881FFCCu, pes6_resume_0881FFCC, "pes6_resume_0881FFCC");
     rt.register_function(0x0881FFF4u, pes6_resume_0881FFF4, "pes6_resume_0881FFF4");
+    rt.register_function(0x0882000Cu, pes6_resume_0882000C, "pes6_resume_0882000C");
     rt.register_function(0x08820020u, pes6_resume_08820020, "pes6_resume_08820020");
     rt.register_function(0x08820030u, pes6_resume_08820030, "pes6_resume_08820030");
     rt.register_function(0x08820038u, pes6_resume_08820038, "pes6_resume_08820038");
@@ -263603,8 +258291,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0882F038u, pes6_resume_0882F038, "pes6_resume_0882F038");
     rt.register_function(0x0882F03Cu, pes6_resume_0882F03C, "pes6_resume_0882F03C");
     rt.register_function(0x0882F098u, pes6_resume_0882F098, "pes6_resume_0882F098");
-    rt.register_function(0x0882F0D8u, pes6_resume_0882F0D8, "pes6_resume_0882F0D8");
-    rt.register_function(0x0882F1A0u, pes6_resume_0882F1A0, "pes6_resume_0882F1A0");
     rt.register_function(0x0882F25Cu, pes6_resume_0882F25C, "pes6_resume_0882F25C");
     rt.register_function(0x0882F278u, pes6_resume_0882F278, "pes6_resume_0882F278");
     rt.register_function(0x0882F294u, pes6_resume_0882F294, "pes6_resume_0882F294");
@@ -263691,11 +258377,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0882FFE0u, pes6_resume_0882FFE0, "pes6_resume_0882FFE0");
     rt.register_function(0x0882FFE8u, pes6_resume_0882FFE8, "pes6_resume_0882FFE8");
     rt.register_function(0x0882FFFCu, pes6_resume_0882FFFC, "pes6_resume_0882FFFC");
-    rt.register_function(0x08830194u, pes6_resume_08830194, "pes6_resume_08830194");
-    rt.register_function(0x088301BCu, pes6_resume_088301BC, "pes6_resume_088301BC");
-    rt.register_function(0x08830220u, pes6_resume_08830220, "pes6_resume_08830220");
-    rt.register_function(0x08830248u, pes6_resume_08830248, "pes6_resume_08830248");
-    rt.register_function(0x08830258u, pes6_resume_08830258, "pes6_resume_08830258");
     rt.register_function(0x088303ECu, pes6_resume_088303EC, "pes6_resume_088303EC");
     rt.register_function(0x088304D0u, pes6_resume_088304D0, "pes6_resume_088304D0");
     rt.register_function(0x088305E0u, pes6_resume_088305E0, "pes6_resume_088305E0");
@@ -263907,40 +258588,10 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08832A0Cu, pes6_resume_08832A0C, "pes6_resume_08832A0C");
     rt.register_function(0x08832AD8u, pes6_resume_08832AD8, "pes6_resume_08832AD8");
     rt.register_function(0x08832AECu, pes6_resume_08832AEC, "pes6_resume_08832AEC");
-    rt.register_function(0x08832B1Cu, pes6_resume_08832B1C, "pes6_resume_08832B1C");
     rt.register_function(0x08832B30u, pes6_resume_08832B30, "pes6_resume_08832B30");
     rt.register_function(0x08832B44u, pes6_resume_08832B44, "pes6_resume_08832B44");
     rt.register_function(0x08832B54u, pes6_resume_08832B54, "pes6_resume_08832B54");
     rt.register_function(0x08832B60u, pes6_resume_08832B60, "pes6_resume_08832B60");
-    rt.register_function(0x08832C9Cu, pes6_resume_08832C9C, "pes6_resume_08832C9C");
-    rt.register_function(0x08832CD4u, pes6_resume_08832CD4, "pes6_resume_08832CD4");
-    rt.register_function(0x08832E38u, pes6_resume_08832E38, "pes6_resume_08832E38");
-    rt.register_function(0x08832E48u, pes6_resume_08832E48, "pes6_resume_08832E48");
-    rt.register_function(0x08832E5Cu, pes6_resume_08832E5C, "pes6_resume_08832E5C");
-    rt.register_function(0x08832E6Cu, pes6_resume_08832E6C, "pes6_resume_08832E6C");
-    rt.register_function(0x08832E80u, pes6_resume_08832E80, "pes6_resume_08832E80");
-    rt.register_function(0x08832E90u, pes6_resume_08832E90, "pes6_resume_08832E90");
-    rt.register_function(0x08832EC8u, pes6_resume_08832EC8, "pes6_resume_08832EC8");
-    rt.register_function(0x08832EFCu, pes6_resume_08832EFC, "pes6_resume_08832EFC");
-    rt.register_function(0x08832F30u, pes6_resume_08832F30, "pes6_resume_08832F30");
-    rt.register_function(0x08832F34u, pes6_resume_08832F34, "pes6_resume_08832F34");
-    rt.register_function(0x08832FB0u, pes6_resume_08832FB0, "pes6_resume_08832FB0");
-    rt.register_function(0x08832FC0u, pes6_resume_08832FC0, "pes6_resume_08832FC0");
-    rt.register_function(0x08832FD4u, pes6_resume_08832FD4, "pes6_resume_08832FD4");
-    rt.register_function(0x08832FE4u, pes6_resume_08832FE4, "pes6_resume_08832FE4");
-    rt.register_function(0x08832FF8u, pes6_resume_08832FF8, "pes6_resume_08832FF8");
-    rt.register_function(0x08833008u, pes6_resume_08833008, "pes6_resume_08833008");
-    rt.register_function(0x08833040u, pes6_resume_08833040, "pes6_resume_08833040");
-    rt.register_function(0x08833074u, pes6_resume_08833074, "pes6_resume_08833074");
-    rt.register_function(0x088330A8u, pes6_resume_088330A8, "pes6_resume_088330A8");
-    rt.register_function(0x088330ACu, pes6_resume_088330AC, "pes6_resume_088330AC");
-    rt.register_function(0x08833128u, pes6_resume_08833128, "pes6_resume_08833128");
-    rt.register_function(0x08833138u, pes6_resume_08833138, "pes6_resume_08833138");
-    rt.register_function(0x0883314Cu, pes6_resume_0883314C, "pes6_resume_0883314C");
-    rt.register_function(0x0883315Cu, pes6_resume_0883315C, "pes6_resume_0883315C");
-    rt.register_function(0x08833170u, pes6_resume_08833170, "pes6_resume_08833170");
-    rt.register_function(0x08833180u, pes6_resume_08833180, "pes6_resume_08833180");
-    rt.register_function(0x088331B8u, pes6_resume_088331B8, "pes6_resume_088331B8");
     rt.register_function(0x0883333Cu, pes6_resume_0883333C, "pes6_resume_0883333C");
     rt.register_function(0x0883337Cu, pes6_resume_0883337C, "pes6_resume_0883337C");
     rt.register_function(0x088333C8u, pes6_resume_088333C8, "pes6_resume_088333C8");
@@ -264659,7 +259310,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0883A614u, pes6_resume_0883A614, "pes6_resume_0883A614");
     rt.register_function(0x0883A67Cu, pes6_resume_0883A67C, "pes6_resume_0883A67C");
     rt.register_function(0x0883A6CCu, pes6_resume_0883A6CC, "pes6_resume_0883A6CC");
-    rt.register_function(0x0883A7D4u, pes6_resume_0883A7D4, "pes6_resume_0883A7D4");
     rt.register_function(0x0883A894u, pes6_resume_0883A894, "pes6_resume_0883A894");
     rt.register_function(0x0883A8D8u, pes6_resume_0883A8D8, "pes6_resume_0883A8D8");
     rt.register_function(0x0883A8F4u, pes6_resume_0883A8F4, "pes6_resume_0883A8F4");
@@ -264832,12 +259482,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0883C504u, pes6_resume_0883C504, "pes6_resume_0883C504");
     rt.register_function(0x0883C594u, pes6_resume_0883C594, "pes6_resume_0883C594");
     rt.register_function(0x0883C5A0u, pes6_resume_0883C5A0, "pes6_resume_0883C5A0");
-    rt.register_function(0x0883C660u, pes6_resume_0883C660, "pes6_resume_0883C660");
-    rt.register_function(0x0883C6DCu, pes6_resume_0883C6DC, "pes6_resume_0883C6DC");
-    rt.register_function(0x0883C6E4u, pes6_resume_0883C6E4, "pes6_resume_0883C6E4");
-    rt.register_function(0x0883C6E8u, pes6_resume_0883C6E8, "pes6_resume_0883C6E8");
-    rt.register_function(0x0883C6F8u, pes6_resume_0883C6F8, "pes6_resume_0883C6F8");
-    rt.register_function(0x0883C6FCu, pes6_resume_0883C6FC, "pes6_resume_0883C6FC");
     rt.register_function(0x0883C780u, pes6_resume_0883C780, "pes6_resume_0883C780");
     rt.register_function(0x0883C7ACu, pes6_resume_0883C7AC, "pes6_resume_0883C7AC");
     rt.register_function(0x0883C7D4u, pes6_resume_0883C7D4, "pes6_resume_0883C7D4");
@@ -265874,30 +260518,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08844178u, pes6_resume_08844178, "pes6_resume_08844178");
     rt.register_function(0x08844184u, pes6_resume_08844184, "pes6_resume_08844184");
     rt.register_function(0x08844190u, pes6_resume_08844190, "pes6_resume_08844190");
-    rt.register_function(0x08844240u, pes6_resume_08844240, "pes6_resume_08844240");
-    rt.register_function(0x088443C0u, pes6_resume_088443C0, "pes6_resume_088443C0");
-    rt.register_function(0x088443D8u, pes6_resume_088443D8, "pes6_resume_088443D8");
-    rt.register_function(0x088443F8u, pes6_resume_088443F8, "pes6_resume_088443F8");
-    rt.register_function(0x08844410u, pes6_resume_08844410, "pes6_resume_08844410");
-    rt.register_function(0x0884441Cu, pes6_resume_0884441C, "pes6_resume_0884441C");
-    rt.register_function(0x08844464u, pes6_resume_08844464, "pes6_resume_08844464");
-    rt.register_function(0x0884447Cu, pes6_resume_0884447C, "pes6_resume_0884447C");
-    rt.register_function(0x08844488u, pes6_resume_08844488, "pes6_resume_08844488");
-    rt.register_function(0x0884449Cu, pes6_resume_0884449C, "pes6_resume_0884449C");
-    rt.register_function(0x088444C0u, pes6_resume_088444C0, "pes6_resume_088444C0");
-    rt.register_function(0x088444ECu, pes6_resume_088444EC, "pes6_resume_088444EC");
-    rt.register_function(0x088444FCu, pes6_resume_088444FC, "pes6_resume_088444FC");
-    rt.register_function(0x0884457Cu, pes6_resume_0884457C, "pes6_resume_0884457C");
-    rt.register_function(0x08844598u, pes6_resume_08844598, "pes6_resume_08844598");
-    rt.register_function(0x088445C4u, pes6_resume_088445C4, "pes6_resume_088445C4");
-    rt.register_function(0x088445CCu, pes6_resume_088445CC, "pes6_resume_088445CC");
-    rt.register_function(0x088445ECu, pes6_resume_088445EC, "pes6_resume_088445EC");
-    rt.register_function(0x088445F8u, pes6_resume_088445F8, "pes6_resume_088445F8");
-    rt.register_function(0x08844610u, pes6_resume_08844610, "pes6_resume_08844610");
-    rt.register_function(0x08844624u, pes6_resume_08844624, "pes6_resume_08844624");
-    rt.register_function(0x08844664u, pes6_resume_08844664, "pes6_resume_08844664");
-    rt.register_function(0x08844680u, pes6_resume_08844680, "pes6_resume_08844680");
-    rt.register_function(0x08844694u, pes6_resume_08844694, "pes6_resume_08844694");
     rt.register_function(0x088447C8u, pes6_resume_088447C8, "pes6_resume_088447C8");
     rt.register_function(0x088447E0u, pes6_resume_088447E0, "pes6_resume_088447E0");
     rt.register_function(0x088447F0u, pes6_resume_088447F0, "pes6_resume_088447F0");
@@ -267630,9 +262250,11 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0884FF8Cu, pes6_resume_0884FF8C, "pes6_resume_0884FF8C");
     rt.register_function(0x0884FF98u, pes6_resume_0884FF98, "pes6_resume_0884FF98");
     rt.register_function(0x0884FF9Cu, pes6_resume_0884FF9C, "pes6_resume_0884FF9C");
+    rt.register_function(0x0884FFD8u, pes6_resume_0884FFD8, "pes6_resume_0884FFD8");
     rt.register_function(0x0884FFECu, pes6_resume_0884FFEC, "pes6_resume_0884FFEC");
     rt.register_function(0x0885003Cu, pes6_resume_0885003C, "pes6_resume_0885003C");
     rt.register_function(0x08850044u, pes6_resume_08850044, "pes6_resume_08850044");
+    rt.register_function(0x08850058u, pes6_resume_08850058, "pes6_resume_08850058");
     rt.register_function(0x08850068u, pes6_resume_08850068, "pes6_resume_08850068");
     rt.register_function(0x0885006Cu, pes6_resume_0885006C, "pes6_resume_0885006C");
     rt.register_function(0x0885009Cu, pes6_resume_0885009C, "pes6_resume_0885009C");
@@ -267751,8 +262373,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088509C0u, pes6_resume_088509C0, "pes6_resume_088509C0");
     rt.register_function(0x088509F0u, pes6_resume_088509F0, "pes6_resume_088509F0");
     rt.register_function(0x08850A08u, pes6_resume_08850A08, "pes6_resume_08850A08");
-    rt.register_function(0x08850A64u, pes6_resume_08850A64, "pes6_resume_08850A64");
-    rt.register_function(0x08850A80u, pes6_resume_08850A80, "pes6_resume_08850A80");
     rt.register_function(0x08850AB4u, pes6_resume_08850AB4, "pes6_resume_08850AB4");
     rt.register_function(0x08850AD4u, pes6_resume_08850AD4, "pes6_resume_08850AD4");
     rt.register_function(0x08850B18u, pes6_resume_08850B18, "pes6_resume_08850B18");
@@ -268375,47 +262995,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08854994u, pes6_resume_08854994, "pes6_resume_08854994");
     rt.register_function(0x08854998u, pes6_resume_08854998, "pes6_resume_08854998");
     rt.register_function(0x088549A0u, pes6_resume_088549A0, "pes6_resume_088549A0");
-    rt.register_function(0x088549E0u, pes6_resume_088549E0, "pes6_resume_088549E0");
-    rt.register_function(0x088549ECu, pes6_resume_088549EC, "pes6_resume_088549EC");
-    rt.register_function(0x08854A18u, pes6_resume_08854A18, "pes6_resume_08854A18");
-    rt.register_function(0x08854A20u, pes6_resume_08854A20, "pes6_resume_08854A20");
-    rt.register_function(0x08854A48u, pes6_resume_08854A48, "pes6_resume_08854A48");
-    rt.register_function(0x08854A90u, pes6_resume_08854A90, "pes6_resume_08854A90");
-    rt.register_function(0x08854A98u, pes6_resume_08854A98, "pes6_resume_08854A98");
-    rt.register_function(0x08854AC4u, pes6_resume_08854AC4, "pes6_resume_08854AC4");
-    rt.register_function(0x08854ADCu, pes6_resume_08854ADC, "pes6_resume_08854ADC");
-    rt.register_function(0x08854AF8u, pes6_resume_08854AF8, "pes6_resume_08854AF8");
-    rt.register_function(0x08854B0Cu, pes6_resume_08854B0C, "pes6_resume_08854B0C");
-    rt.register_function(0x08854B54u, pes6_resume_08854B54, "pes6_resume_08854B54");
-    rt.register_function(0x08854B6Cu, pes6_resume_08854B6C, "pes6_resume_08854B6C");
-    rt.register_function(0x08854B88u, pes6_resume_08854B88, "pes6_resume_08854B88");
-    rt.register_function(0x08854B9Cu, pes6_resume_08854B9C, "pes6_resume_08854B9C");
-    rt.register_function(0x08854BE4u, pes6_resume_08854BE4, "pes6_resume_08854BE4");
-    rt.register_function(0x08854BFCu, pes6_resume_08854BFC, "pes6_resume_08854BFC");
-    rt.register_function(0x08854C18u, pes6_resume_08854C18, "pes6_resume_08854C18");
-    rt.register_function(0x08854C2Cu, pes6_resume_08854C2C, "pes6_resume_08854C2C");
-    rt.register_function(0x08854C74u, pes6_resume_08854C74, "pes6_resume_08854C74");
-    rt.register_function(0x08854C8Cu, pes6_resume_08854C8C, "pes6_resume_08854C8C");
-    rt.register_function(0x08854CA8u, pes6_resume_08854CA8, "pes6_resume_08854CA8");
-    rt.register_function(0x08854CBCu, pes6_resume_08854CBC, "pes6_resume_08854CBC");
-    rt.register_function(0x08854D04u, pes6_resume_08854D04, "pes6_resume_08854D04");
-    rt.register_function(0x08854D1Cu, pes6_resume_08854D1C, "pes6_resume_08854D1C");
-    rt.register_function(0x08854D38u, pes6_resume_08854D38, "pes6_resume_08854D38");
-    rt.register_function(0x08854D4Cu, pes6_resume_08854D4C, "pes6_resume_08854D4C");
-    rt.register_function(0x08854D94u, pes6_resume_08854D94, "pes6_resume_08854D94");
-    rt.register_function(0x08854DACu, pes6_resume_08854DAC, "pes6_resume_08854DAC");
-    rt.register_function(0x08854DC8u, pes6_resume_08854DC8, "pes6_resume_08854DC8");
-    rt.register_function(0x08854DDCu, pes6_resume_08854DDC, "pes6_resume_08854DDC");
-    rt.register_function(0x08854E24u, pes6_resume_08854E24, "pes6_resume_08854E24");
-    rt.register_function(0x08854E3Cu, pes6_resume_08854E3C, "pes6_resume_08854E3C");
-    rt.register_function(0x08854E58u, pes6_resume_08854E58, "pes6_resume_08854E58");
-    rt.register_function(0x08854E6Cu, pes6_resume_08854E6C, "pes6_resume_08854E6C");
-    rt.register_function(0x08854EB4u, pes6_resume_08854EB4, "pes6_resume_08854EB4");
-    rt.register_function(0x08854ECCu, pes6_resume_08854ECC, "pes6_resume_08854ECC");
-    rt.register_function(0x08854EE8u, pes6_resume_08854EE8, "pes6_resume_08854EE8");
-    rt.register_function(0x08854EFCu, pes6_resume_08854EFC, "pes6_resume_08854EFC");
-    rt.register_function(0x08854F2Cu, pes6_resume_08854F2C, "pes6_resume_08854F2C");
-    rt.register_function(0x08854F30u, pes6_resume_08854F30, "pes6_resume_08854F30");
     rt.register_function(0x08855048u, pes6_resume_08855048, "pes6_resume_08855048");
     rt.register_function(0x0885505Cu, pes6_resume_0885505C, "pes6_resume_0885505C");
     rt.register_function(0x08855068u, pes6_resume_08855068, "pes6_resume_08855068");
@@ -269989,7 +264568,10 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0885FF28u, pes6_resume_0885FF28, "pes6_resume_0885FF28");
     rt.register_function(0x0885FF44u, pes6_resume_0885FF44, "pes6_resume_0885FF44");
     rt.register_function(0x0885FFC4u, pes6_resume_0885FFC4, "pes6_resume_0885FFC4");
+    rt.register_function(0x08860038u, pes6_resume_08860038, "pes6_resume_08860038");
+    rt.register_function(0x0886003Cu, pes6_resume_0886003C, "pes6_resume_0886003C");
     rt.register_function(0x08860044u, pes6_resume_08860044, "pes6_resume_08860044");
+    rt.register_function(0x08860050u, pes6_resume_08860050, "pes6_resume_08860050");
     rt.register_function(0x088600B0u, pes6_resume_088600B0, "pes6_resume_088600B0");
     rt.register_function(0x088600B8u, pes6_resume_088600B8, "pes6_resume_088600B8");
     rt.register_function(0x088600E8u, pes6_resume_088600E8, "pes6_resume_088600E8");
@@ -272023,6 +266605,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0886FFB0u, pes6_resume_0886FFB0, "pes6_resume_0886FFB0");
     rt.register_function(0x0886FFD8u, pes6_resume_0886FFD8, "pes6_resume_0886FFD8");
     rt.register_function(0x0886FFF0u, pes6_resume_0886FFF0, "pes6_resume_0886FFF0");
+    rt.register_function(0x08870004u, pes6_resume_08870004, "pes6_resume_08870004");
     rt.register_function(0x08870028u, pes6_resume_08870028, "pes6_resume_08870028");
     rt.register_function(0x08870044u, pes6_resume_08870044, "pes6_resume_08870044");
     rt.register_function(0x0887006Cu, pes6_resume_0887006C, "pes6_resume_0887006C");
@@ -273984,6 +268567,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08880020u, pes6_resume_08880020, "pes6_resume_08880020");
     rt.register_function(0x0888002Cu, pes6_resume_0888002C, "pes6_resume_0888002C");
     rt.register_function(0x08880034u, pes6_resume_08880034, "pes6_resume_08880034");
+    rt.register_function(0x08880040u, pes6_resume_08880040, "pes6_resume_08880040");
     rt.register_function(0x08880044u, pes6_resume_08880044, "pes6_resume_08880044");
     rt.register_function(0x0888006Cu, pes6_resume_0888006C, "pes6_resume_0888006C");
     rt.register_function(0x0888007Cu, pes6_resume_0888007C, "pes6_resume_0888007C");
@@ -274557,7 +269141,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08884A80u, pes6_resume_08884A80, "pes6_resume_08884A80");
     rt.register_function(0x08884AACu, pes6_resume_08884AAC, "pes6_resume_08884AAC");
     rt.register_function(0x08884AE4u, pes6_resume_08884AE4, "pes6_resume_08884AE4");
-    rt.register_function(0x08884BB0u, pes6_resume_08884BB0, "pes6_resume_08884BB0");
     rt.register_function(0x08884C08u, pes6_resume_08884C08, "pes6_resume_08884C08");
     rt.register_function(0x08884C1Cu, pes6_resume_08884C1C, "pes6_resume_08884C1C");
     rt.register_function(0x08884C2Cu, pes6_resume_08884C2C, "pes6_resume_08884C2C");
@@ -274772,12 +269355,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08886D7Cu, pes6_resume_08886D7C, "pes6_resume_08886D7C");
     rt.register_function(0x08886D80u, pes6_resume_08886D80, "pes6_resume_08886D80");
     rt.register_function(0x08886D8Cu, pes6_resume_08886D8C, "pes6_resume_08886D8C");
-    rt.register_function(0x08886DFCu, pes6_resume_08886DFC, "pes6_resume_08886DFC");
-    rt.register_function(0x08886E18u, pes6_resume_08886E18, "pes6_resume_08886E18");
-    rt.register_function(0x08886E1Cu, pes6_resume_08886E1C, "pes6_resume_08886E1C");
-    rt.register_function(0x08886E58u, pes6_resume_08886E58, "pes6_resume_08886E58");
-    rt.register_function(0x08886E74u, pes6_resume_08886E74, "pes6_resume_08886E74");
-    rt.register_function(0x08886E78u, pes6_resume_08886E78, "pes6_resume_08886E78");
     rt.register_function(0x08886EACu, pes6_resume_08886EAC, "pes6_resume_08886EAC");
     rt.register_function(0x08886EB8u, pes6_resume_08886EB8, "pes6_resume_08886EB8");
     rt.register_function(0x08886EF4u, pes6_resume_08886EF4, "pes6_resume_08886EF4");
@@ -276215,10 +270792,14 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0888FF60u, pes6_resume_0888FF60, "pes6_resume_0888FF60");
     rt.register_function(0x0888FF6Cu, pes6_resume_0888FF6C, "pes6_resume_0888FF6C");
     rt.register_function(0x0888FF78u, pes6_resume_0888FF78, "pes6_resume_0888FF78");
+    rt.register_function(0x0888FF9Cu, pes6_resume_0888FF9C, "pes6_resume_0888FF9C");
     rt.register_function(0x0888FFACu, pes6_resume_0888FFAC, "pes6_resume_0888FFAC");
     rt.register_function(0x0888FFD0u, pes6_resume_0888FFD0, "pes6_resume_0888FFD0");
     rt.register_function(0x0888FFECu, pes6_resume_0888FFEC, "pes6_resume_0888FFEC");
+    rt.register_function(0x08890008u, pes6_resume_08890008, "pes6_resume_08890008");
     rt.register_function(0x08890014u, pes6_resume_08890014, "pes6_resume_08890014");
+    rt.register_function(0x08890024u, pes6_resume_08890024, "pes6_resume_08890024");
+    rt.register_function(0x08890028u, pes6_resume_08890028, "pes6_resume_08890028");
     rt.register_function(0x0889008Cu, pes6_resume_0889008C, "pes6_resume_0889008C");
     rt.register_function(0x088900B0u, pes6_resume_088900B0, "pes6_resume_088900B0");
     rt.register_function(0x088900D0u, pes6_resume_088900D0, "pes6_resume_088900D0");
@@ -281652,11 +276233,19 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088B0278u, pes6_resume_088B0278, "pes6_resume_088B0278");
     rt.register_function(0x088B027Cu, pes6_resume_088B027C, "pes6_resume_088B027C");
     rt.register_function(0x088B031Cu, pes6_resume_088B031C, "pes6_resume_088B031C");
+    rt.register_function(0x088B0328u, pes6_resume_088B0328, "pes6_resume_088B0328");
+    rt.register_function(0x088B032Cu, pes6_resume_088B032C, "pes6_resume_088B032C");
     rt.register_function(0x088B03A8u, pes6_resume_088B03A8, "pes6_resume_088B03A8");
+    rt.register_function(0x088B03B4u, pes6_resume_088B03B4, "pes6_resume_088B03B4");
+    rt.register_function(0x088B03B8u, pes6_resume_088B03B8, "pes6_resume_088B03B8");
     rt.register_function(0x088B0434u, pes6_resume_088B0434, "pes6_resume_088B0434");
+    rt.register_function(0x088B0440u, pes6_resume_088B0440, "pes6_resume_088B0440");
     rt.register_function(0x088B047Cu, pes6_resume_088B047C, "pes6_resume_088B047C");
+    rt.register_function(0x088B0488u, pes6_resume_088B0488, "pes6_resume_088B0488");
     rt.register_function(0x088B04C4u, pes6_resume_088B04C4, "pes6_resume_088B04C4");
+    rt.register_function(0x088B04D0u, pes6_resume_088B04D0, "pes6_resume_088B04D0");
     rt.register_function(0x088B0544u, pes6_resume_088B0544, "pes6_resume_088B0544");
+    rt.register_function(0x088B0550u, pes6_resume_088B0550, "pes6_resume_088B0550");
     rt.register_function(0x088B055Cu, pes6_resume_088B055C, "pes6_resume_088B055C");
     rt.register_function(0x088B0580u, pes6_resume_088B0580, "pes6_resume_088B0580");
     rt.register_function(0x088B05ACu, pes6_resume_088B05AC, "pes6_resume_088B05AC");
@@ -286983,9 +281572,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088D84F4u, pes6_resume_088D84F4, "pes6_resume_088D84F4");
     rt.register_function(0x088D8500u, pes6_resume_088D8500, "pes6_resume_088D8500");
     rt.register_function(0x088D8504u, pes6_resume_088D8504, "pes6_resume_088D8504");
-    rt.register_function(0x088D8548u, pes6_resume_088D8548, "pes6_resume_088D8548");
-    rt.register_function(0x088D8550u, pes6_resume_088D8550, "pes6_resume_088D8550");
-    rt.register_function(0x088D8558u, pes6_resume_088D8558, "pes6_resume_088D8558");
     rt.register_function(0x088D85A8u, pes6_resume_088D85A8, "pes6_resume_088D85A8");
     rt.register_function(0x088D85B8u, pes6_resume_088D85B8, "pes6_resume_088D85B8");
     rt.register_function(0x088D85C8u, pes6_resume_088D85C8, "pes6_resume_088D85C8");
@@ -288198,12 +282784,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088E33D4u, pes6_resume_088E33D4, "pes6_resume_088E33D4");
     rt.register_function(0x088E3464u, pes6_resume_088E3464, "pes6_resume_088E3464");
     rt.register_function(0x088E347Cu, pes6_resume_088E347C, "pes6_resume_088E347C");
-    rt.register_function(0x088E3510u, pes6_resume_088E3510, "pes6_resume_088E3510");
-    rt.register_function(0x088E3620u, pes6_resume_088E3620, "pes6_resume_088E3620");
-    rt.register_function(0x088E363Cu, pes6_resume_088E363C, "pes6_resume_088E363C");
-    rt.register_function(0x088E364Cu, pes6_resume_088E364C, "pes6_resume_088E364C");
-    rt.register_function(0x088E3690u, pes6_resume_088E3690, "pes6_resume_088E3690");
-    rt.register_function(0x088E3784u, pes6_resume_088E3784, "pes6_resume_088E3784");
     rt.register_function(0x088E37DCu, pes6_resume_088E37DC, "pes6_resume_088E37DC");
     rt.register_function(0x088E380Cu, pes6_resume_088E380C, "pes6_resume_088E380C");
     rt.register_function(0x088E3814u, pes6_resume_088E3814, "pes6_resume_088E3814");
@@ -289634,9 +284214,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088F0E70u, pes6_resume_088F0E70, "pes6_resume_088F0E70");
     rt.register_function(0x088F0E78u, pes6_resume_088F0E78, "pes6_resume_088F0E78");
     rt.register_function(0x088F0F08u, pes6_resume_088F0F08, "pes6_resume_088F0F08");
-    rt.register_function(0x088F0FC0u, pes6_resume_088F0FC0, "pes6_resume_088F0FC0");
-    rt.register_function(0x088F1068u, pes6_resume_088F1068, "pes6_resume_088F1068");
-    rt.register_function(0x088F1078u, pes6_resume_088F1078, "pes6_resume_088F1078");
     rt.register_function(0x088F115Cu, pes6_resume_088F115C, "pes6_resume_088F115C");
     rt.register_function(0x088F1168u, pes6_resume_088F1168, "pes6_resume_088F1168");
     rt.register_function(0x088F11C8u, pes6_resume_088F11C8, "pes6_resume_088F11C8");
@@ -289645,10 +284222,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088F12B8u, pes6_resume_088F12B8, "pes6_resume_088F12B8");
     rt.register_function(0x088F12C0u, pes6_resume_088F12C0, "pes6_resume_088F12C0");
     rt.register_function(0x088F12F0u, pes6_resume_088F12F0, "pes6_resume_088F12F0");
-    rt.register_function(0x088F13A0u, pes6_resume_088F13A0, "pes6_resume_088F13A0");
-    rt.register_function(0x088F13F0u, pes6_resume_088F13F0, "pes6_resume_088F13F0");
-    rt.register_function(0x088F13F8u, pes6_resume_088F13F8, "pes6_resume_088F13F8");
-    rt.register_function(0x088F1414u, pes6_resume_088F1414, "pes6_resume_088F1414");
     rt.register_function(0x088F1440u, pes6_resume_088F1440, "pes6_resume_088F1440");
     rt.register_function(0x088F1450u, pes6_resume_088F1450, "pes6_resume_088F1450");
     rt.register_function(0x088F1494u, pes6_resume_088F1494, "pes6_resume_088F1494");
@@ -290793,8 +285366,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088FF9FCu, pes6_resume_088FF9FC, "pes6_resume_088FF9FC");
     rt.register_function(0x088FFA7Cu, pes6_resume_088FFA7C, "pes6_resume_088FFA7C");
     rt.register_function(0x088FFAC8u, pes6_resume_088FFAC8, "pes6_resume_088FFAC8");
-    rt.register_function(0x088FFBA4u, pes6_resume_088FFBA4, "pes6_resume_088FFBA4");
-    rt.register_function(0x088FFC80u, pes6_resume_088FFC80, "pes6_resume_088FFC80");
     rt.register_function(0x088FFDBCu, pes6_resume_088FFDBC, "pes6_resume_088FFDBC");
     rt.register_function(0x088FFDC4u, pes6_resume_088FFDC4, "pes6_resume_088FFDC4");
     rt.register_function(0x088FFDC8u, pes6_resume_088FFDC8, "pes6_resume_088FFDC8");
@@ -290807,8 +285378,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x088FFFC4u, pes6_resume_088FFFC4, "pes6_resume_088FFFC4");
     rt.register_function(0x088FFFD0u, pes6_resume_088FFFD0, "pes6_resume_088FFFD0");
     rt.register_function(0x08900020u, pes6_resume_08900020, "pes6_resume_08900020");
-    rt.register_function(0x08900100u, pes6_resume_08900100, "pes6_resume_08900100");
-    rt.register_function(0x089001E0u, pes6_resume_089001E0, "pes6_resume_089001E0");
     rt.register_function(0x08900300u, pes6_resume_08900300, "pes6_resume_08900300");
     rt.register_function(0x08900318u, pes6_resume_08900318, "pes6_resume_08900318");
     rt.register_function(0x08900324u, pes6_resume_08900324, "pes6_resume_08900324");
@@ -291138,40 +285707,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08903C80u, pes6_resume_08903C80, "pes6_resume_08903C80");
     rt.register_function(0x08903CF8u, pes6_resume_08903CF8, "pes6_resume_08903CF8");
     rt.register_function(0x08903D20u, pes6_resume_08903D20, "pes6_resume_08903D20");
-    rt.register_function(0x08903DC8u, pes6_resume_08903DC8, "pes6_resume_08903DC8");
-    rt.register_function(0x08903EE4u, pes6_resume_08903EE4, "pes6_resume_08903EE4");
-    rt.register_function(0x08903EE8u, pes6_resume_08903EE8, "pes6_resume_08903EE8");
-    rt.register_function(0x08903F08u, pes6_resume_08903F08, "pes6_resume_08903F08");
-    rt.register_function(0x08903F0Cu, pes6_resume_08903F0C, "pes6_resume_08903F0C");
-    rt.register_function(0x08904044u, pes6_resume_08904044, "pes6_resume_08904044");
-    rt.register_function(0x08904048u, pes6_resume_08904048, "pes6_resume_08904048");
-    rt.register_function(0x08904090u, pes6_resume_08904090, "pes6_resume_08904090");
-    rt.register_function(0x0890411Cu, pes6_resume_0890411C, "pes6_resume_0890411C");
-    rt.register_function(0x0890423Cu, pes6_resume_0890423C, "pes6_resume_0890423C");
-    rt.register_function(0x08904244u, pes6_resume_08904244, "pes6_resume_08904244");
-    rt.register_function(0x089042B4u, pes6_resume_089042B4, "pes6_resume_089042B4");
-    rt.register_function(0x089042DCu, pes6_resume_089042DC, "pes6_resume_089042DC");
-    rt.register_function(0x08904308u, pes6_resume_08904308, "pes6_resume_08904308");
-    rt.register_function(0x08904334u, pes6_resume_08904334, "pes6_resume_08904334");
-    rt.register_function(0x0890433Cu, pes6_resume_0890433C, "pes6_resume_0890433C");
-    rt.register_function(0x08904344u, pes6_resume_08904344, "pes6_resume_08904344");
-    rt.register_function(0x08904384u, pes6_resume_08904384, "pes6_resume_08904384");
-    rt.register_function(0x089043DCu, pes6_resume_089043DC, "pes6_resume_089043DC");
-    rt.register_function(0x0890445Cu, pes6_resume_0890445C, "pes6_resume_0890445C");
-    rt.register_function(0x08904514u, pes6_resume_08904514, "pes6_resume_08904514");
-    rt.register_function(0x08904530u, pes6_resume_08904530, "pes6_resume_08904530");
-    rt.register_function(0x08904690u, pes6_resume_08904690, "pes6_resume_08904690");
-    rt.register_function(0x08904700u, pes6_resume_08904700, "pes6_resume_08904700");
-    rt.register_function(0x08904780u, pes6_resume_08904780, "pes6_resume_08904780");
-    rt.register_function(0x089047C4u, pes6_resume_089047C4, "pes6_resume_089047C4");
-    rt.register_function(0x089047CCu, pes6_resume_089047CC, "pes6_resume_089047CC");
-    rt.register_function(0x08904894u, pes6_resume_08904894, "pes6_resume_08904894");
-    rt.register_function(0x089048A0u, pes6_resume_089048A0, "pes6_resume_089048A0");
-    rt.register_function(0x089048A8u, pes6_resume_089048A8, "pes6_resume_089048A8");
-    rt.register_function(0x089048C4u, pes6_resume_089048C4, "pes6_resume_089048C4");
-    rt.register_function(0x089048C8u, pes6_resume_089048C8, "pes6_resume_089048C8");
-    rt.register_function(0x089048D0u, pes6_resume_089048D0, "pes6_resume_089048D0");
-    rt.register_function(0x089048FCu, pes6_resume_089048FC, "pes6_resume_089048FC");
     rt.register_function(0x08904AF0u, pes6_resume_08904AF0, "pes6_resume_08904AF0");
     rt.register_function(0x08904B34u, pes6_resume_08904B34, "pes6_resume_08904B34");
     rt.register_function(0x08904B40u, pes6_resume_08904B40, "pes6_resume_08904B40");
@@ -291344,15 +285879,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08907F04u, pes6_resume_08907F04, "pes6_resume_08907F04");
     rt.register_function(0x08907FC0u, pes6_resume_08907FC0, "pes6_resume_08907FC0");
     rt.register_function(0x08907FDCu, pes6_resume_08907FDC, "pes6_resume_08907FDC");
-    rt.register_function(0x08908214u, pes6_resume_08908214, "pes6_resume_08908214");
     rt.register_function(0x089082A8u, pes6_resume_089082A8, "pes6_resume_089082A8");
-    rt.register_function(0x08908338u, pes6_resume_08908338, "pes6_resume_08908338");
-    rt.register_function(0x08908410u, pes6_resume_08908410, "pes6_resume_08908410");
-    rt.register_function(0x08908528u, pes6_resume_08908528, "pes6_resume_08908528");
-    rt.register_function(0x089085F4u, pes6_resume_089085F4, "pes6_resume_089085F4");
-    rt.register_function(0x089085F8u, pes6_resume_089085F8, "pes6_resume_089085F8");
-    rt.register_function(0x08908638u, pes6_resume_08908638, "pes6_resume_08908638");
-    rt.register_function(0x0890863Cu, pes6_resume_0890863C, "pes6_resume_0890863C");
     rt.register_function(0x0890872Cu, pes6_resume_0890872C, "pes6_resume_0890872C");
     rt.register_function(0x08908788u, pes6_resume_08908788, "pes6_resume_08908788");
     rt.register_function(0x089087B4u, pes6_resume_089087B4, "pes6_resume_089087B4");
@@ -291392,11 +285919,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08908F80u, pes6_resume_08908F80, "pes6_resume_08908F80");
     rt.register_function(0x08908F84u, pes6_resume_08908F84, "pes6_resume_08908F84");
     rt.register_function(0x08908FACu, pes6_resume_08908FAC, "pes6_resume_08908FAC");
-    rt.register_function(0x0890926Cu, pes6_resume_0890926C, "pes6_resume_0890926C");
-    rt.register_function(0x08909278u, pes6_resume_08909278, "pes6_resume_08909278");
-    rt.register_function(0x089092ECu, pes6_resume_089092EC, "pes6_resume_089092EC");
     rt.register_function(0x08909468u, pes6_resume_08909468, "pes6_resume_08909468");
-    rt.register_function(0x089094C0u, pes6_resume_089094C0, "pes6_resume_089094C0");
     rt.register_function(0x08909560u, pes6_resume_08909560, "pes6_resume_08909560");
     rt.register_function(0x08909568u, pes6_resume_08909568, "pes6_resume_08909568");
     rt.register_function(0x08909570u, pes6_resume_08909570, "pes6_resume_08909570");
@@ -291497,22 +286020,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0890AB78u, pes6_resume_0890AB78, "pes6_resume_0890AB78");
     rt.register_function(0x0890AB90u, pes6_resume_0890AB90, "pes6_resume_0890AB90");
     rt.register_function(0x0890AB9Cu, pes6_resume_0890AB9C, "pes6_resume_0890AB9C");
-    rt.register_function(0x0890AC80u, pes6_resume_0890AC80, "pes6_resume_0890AC80");
-    rt.register_function(0x0890AC8Cu, pes6_resume_0890AC8C, "pes6_resume_0890AC8C");
-    rt.register_function(0x0890AD30u, pes6_resume_0890AD30, "pes6_resume_0890AD30");
-    rt.register_function(0x0890ADDCu, pes6_resume_0890ADDC, "pes6_resume_0890ADDC");
-    rt.register_function(0x0890AE08u, pes6_resume_0890AE08, "pes6_resume_0890AE08");
-    rt.register_function(0x0890AF1Cu, pes6_resume_0890AF1C, "pes6_resume_0890AF1C");
-    rt.register_function(0x0890AF20u, pes6_resume_0890AF20, "pes6_resume_0890AF20");
-    rt.register_function(0x0890AF60u, pes6_resume_0890AF60, "pes6_resume_0890AF60");
-    rt.register_function(0x0890AFA8u, pes6_resume_0890AFA8, "pes6_resume_0890AFA8");
-    rt.register_function(0x0890AFE0u, pes6_resume_0890AFE0, "pes6_resume_0890AFE0");
-    rt.register_function(0x0890AFE4u, pes6_resume_0890AFE4, "pes6_resume_0890AFE4");
-    rt.register_function(0x0890B010u, pes6_resume_0890B010, "pes6_resume_0890B010");
-    rt.register_function(0x0890B044u, pes6_resume_0890B044, "pes6_resume_0890B044");
-    rt.register_function(0x0890B048u, pes6_resume_0890B048, "pes6_resume_0890B048");
-    rt.register_function(0x0890B1C8u, pes6_resume_0890B1C8, "pes6_resume_0890B1C8");
-    rt.register_function(0x0890B290u, pes6_resume_0890B290, "pes6_resume_0890B290");
     rt.register_function(0x0890B46Cu, pes6_resume_0890B46C, "pes6_resume_0890B46C");
     rt.register_function(0x0890B48Cu, pes6_resume_0890B48C, "pes6_resume_0890B48C");
     rt.register_function(0x0890B4E0u, pes6_resume_0890B4E0, "pes6_resume_0890B4E0");
@@ -291533,79 +286040,8 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0890B89Cu, pes6_resume_0890B89C, "pes6_resume_0890B89C");
     rt.register_function(0x0890B8A0u, pes6_resume_0890B8A0, "pes6_resume_0890B8A0");
     rt.register_function(0x0890B910u, pes6_resume_0890B910, "pes6_resume_0890B910");
-    rt.register_function(0x0890B95Cu, pes6_resume_0890B95C, "pes6_resume_0890B95C");
-    rt.register_function(0x0890B968u, pes6_resume_0890B968, "pes6_resume_0890B968");
-    rt.register_function(0x0890B9A4u, pes6_resume_0890B9A4, "pes6_resume_0890B9A4");
-    rt.register_function(0x0890B9F8u, pes6_resume_0890B9F8, "pes6_resume_0890B9F8");
-    rt.register_function(0x0890BA4Cu, pes6_resume_0890BA4C, "pes6_resume_0890BA4C");
-    rt.register_function(0x0890BA60u, pes6_resume_0890BA60, "pes6_resume_0890BA60");
-    rt.register_function(0x0890BA64u, pes6_resume_0890BA64, "pes6_resume_0890BA64");
-    rt.register_function(0x0890BA80u, pes6_resume_0890BA80, "pes6_resume_0890BA80");
-    rt.register_function(0x0890BB5Cu, pes6_resume_0890BB5C, "pes6_resume_0890BB5C");
-    rt.register_function(0x0890BC08u, pes6_resume_0890BC08, "pes6_resume_0890BC08");
-    rt.register_function(0x0890BC0Cu, pes6_resume_0890BC0C, "pes6_resume_0890BC0C");
-    rt.register_function(0x0890BC44u, pes6_resume_0890BC44, "pes6_resume_0890BC44");
-    rt.register_function(0x0890BC8Cu, pes6_resume_0890BC8C, "pes6_resume_0890BC8C");
-    rt.register_function(0x0890BCA8u, pes6_resume_0890BCA8, "pes6_resume_0890BCA8");
-    rt.register_function(0x0890BCC4u, pes6_resume_0890BCC4, "pes6_resume_0890BCC4");
-    rt.register_function(0x0890BCC8u, pes6_resume_0890BCC8, "pes6_resume_0890BCC8");
-    rt.register_function(0x0890BCECu, pes6_resume_0890BCEC, "pes6_resume_0890BCEC");
-    rt.register_function(0x0890BD30u, pes6_resume_0890BD30, "pes6_resume_0890BD30");
-    rt.register_function(0x0890BD6Cu, pes6_resume_0890BD6C, "pes6_resume_0890BD6C");
-    rt.register_function(0x0890BD7Cu, pes6_resume_0890BD7C, "pes6_resume_0890BD7C");
-    rt.register_function(0x0890BD90u, pes6_resume_0890BD90, "pes6_resume_0890BD90");
-    rt.register_function(0x0890BDACu, pes6_resume_0890BDAC, "pes6_resume_0890BDAC");
-    rt.register_function(0x0890BDC8u, pes6_resume_0890BDC8, "pes6_resume_0890BDC8");
-    rt.register_function(0x0890BDCCu, pes6_resume_0890BDCC, "pes6_resume_0890BDCC");
-    rt.register_function(0x0890BDF0u, pes6_resume_0890BDF0, "pes6_resume_0890BDF0");
-    rt.register_function(0x0890BDF8u, pes6_resume_0890BDF8, "pes6_resume_0890BDF8");
-    rt.register_function(0x0890BE14u, pes6_resume_0890BE14, "pes6_resume_0890BE14");
-    rt.register_function(0x0890BE68u, pes6_resume_0890BE68, "pes6_resume_0890BE68");
-    rt.register_function(0x0890BED4u, pes6_resume_0890BED4, "pes6_resume_0890BED4");
-    rt.register_function(0x0890BF2Cu, pes6_resume_0890BF2C, "pes6_resume_0890BF2C");
-    rt.register_function(0x0890BF30u, pes6_resume_0890BF30, "pes6_resume_0890BF30");
-    rt.register_function(0x0890C034u, pes6_resume_0890C034, "pes6_resume_0890C034");
-    rt.register_function(0x0890C0D0u, pes6_resume_0890C0D0, "pes6_resume_0890C0D0");
-    rt.register_function(0x0890C140u, pes6_resume_0890C140, "pes6_resume_0890C140");
-    rt.register_function(0x0890C168u, pes6_resume_0890C168, "pes6_resume_0890C168");
-    rt.register_function(0x0890C16Cu, pes6_resume_0890C16C, "pes6_resume_0890C16C");
-    rt.register_function(0x0890C1D8u, pes6_resume_0890C1D8, "pes6_resume_0890C1D8");
-    rt.register_function(0x0890C1E4u, pes6_resume_0890C1E4, "pes6_resume_0890C1E4");
-    rt.register_function(0x0890C1E8u, pes6_resume_0890C1E8, "pes6_resume_0890C1E8");
-    rt.register_function(0x0890C214u, pes6_resume_0890C214, "pes6_resume_0890C214");
-    rt.register_function(0x0890C230u, pes6_resume_0890C230, "pes6_resume_0890C230");
-    rt.register_function(0x0890C248u, pes6_resume_0890C248, "pes6_resume_0890C248");
-    rt.register_function(0x0890C250u, pes6_resume_0890C250, "pes6_resume_0890C250");
-    rt.register_function(0x0890C264u, pes6_resume_0890C264, "pes6_resume_0890C264");
-    rt.register_function(0x0890C280u, pes6_resume_0890C280, "pes6_resume_0890C280");
-    rt.register_function(0x0890C284u, pes6_resume_0890C284, "pes6_resume_0890C284");
-    rt.register_function(0x0890C290u, pes6_resume_0890C290, "pes6_resume_0890C290");
-    rt.register_function(0x0890C294u, pes6_resume_0890C294, "pes6_resume_0890C294");
-    rt.register_function(0x0890C2C0u, pes6_resume_0890C2C0, "pes6_resume_0890C2C0");
-    rt.register_function(0x0890C2DCu, pes6_resume_0890C2DC, "pes6_resume_0890C2DC");
-    rt.register_function(0x0890C2F4u, pes6_resume_0890C2F4, "pes6_resume_0890C2F4");
-    rt.register_function(0x0890C2FCu, pes6_resume_0890C2FC, "pes6_resume_0890C2FC");
-    rt.register_function(0x0890C314u, pes6_resume_0890C314, "pes6_resume_0890C314");
-    rt.register_function(0x0890C354u, pes6_resume_0890C354, "pes6_resume_0890C354");
-    rt.register_function(0x0890C3B8u, pes6_resume_0890C3B8, "pes6_resume_0890C3B8");
-    rt.register_function(0x0890C3C0u, pes6_resume_0890C3C0, "pes6_resume_0890C3C0");
-    rt.register_function(0x0890C3DCu, pes6_resume_0890C3DC, "pes6_resume_0890C3DC");
     rt.register_function(0x0890C5F8u, pes6_resume_0890C5F8, "pes6_resume_0890C5F8");
-    rt.register_function(0x0890C618u, pes6_resume_0890C618, "pes6_resume_0890C618");
-    rt.register_function(0x0890C670u, pes6_resume_0890C670, "pes6_resume_0890C670");
-    rt.register_function(0x0890C7FCu, pes6_resume_0890C7FC, "pes6_resume_0890C7FC");
-    rt.register_function(0x0890C8C8u, pes6_resume_0890C8C8, "pes6_resume_0890C8C8");
-    rt.register_function(0x0890C8ECu, pes6_resume_0890C8EC, "pes6_resume_0890C8EC");
     rt.register_function(0x0890CA9Cu, pes6_resume_0890CA9C, "pes6_resume_0890CA9C");
-    rt.register_function(0x0890CB24u, pes6_resume_0890CB24, "pes6_resume_0890CB24");
-    rt.register_function(0x0890CB8Cu, pes6_resume_0890CB8C, "pes6_resume_0890CB8C");
-    rt.register_function(0x0890CB90u, pes6_resume_0890CB90, "pes6_resume_0890CB90");
-    rt.register_function(0x0890CBC8u, pes6_resume_0890CBC8, "pes6_resume_0890CBC8");
-    rt.register_function(0x0890CBCCu, pes6_resume_0890CBCC, "pes6_resume_0890CBCC");
-    rt.register_function(0x0890CD18u, pes6_resume_0890CD18, "pes6_resume_0890CD18");
-    rt.register_function(0x0890CF74u, pes6_resume_0890CF74, "pes6_resume_0890CF74");
-    rt.register_function(0x0890CFECu, pes6_resume_0890CFEC, "pes6_resume_0890CFEC");
-    rt.register_function(0x0890D0FCu, pes6_resume_0890D0FC, "pes6_resume_0890D0FC");
     rt.register_function(0x0890D264u, pes6_resume_0890D264, "pes6_resume_0890D264");
     rt.register_function(0x0890D26Cu, pes6_resume_0890D26C, "pes6_resume_0890D26C");
     rt.register_function(0x0890D2BCu, pes6_resume_0890D2BC, "pes6_resume_0890D2BC");
@@ -291857,6 +286293,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089106E4u, pes6_resume_089106E4, "pes6_resume_089106E4");
     rt.register_function(0x089106FCu, pes6_resume_089106FC, "pes6_resume_089106FC");
     rt.register_function(0x08910740u, pes6_resume_08910740, "pes6_resume_08910740");
+    rt.register_function(0x0891077Cu, pes6_resume_0891077C, "pes6_resume_0891077C");
     rt.register_function(0x08910780u, pes6_resume_08910780, "pes6_resume_08910780");
     rt.register_function(0x089107D8u, pes6_resume_089107D8, "pes6_resume_089107D8");
     rt.register_function(0x089107E0u, pes6_resume_089107E0, "pes6_resume_089107E0");
@@ -293443,6 +287880,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089200F4u, pes6_resume_089200F4, "pes6_resume_089200F4");
     rt.register_function(0x08920110u, pes6_resume_08920110, "pes6_resume_08920110");
     rt.register_function(0x08920158u, pes6_resume_08920158, "pes6_resume_08920158");
+    rt.register_function(0x08920170u, pes6_resume_08920170, "pes6_resume_08920170");
     rt.register_function(0x08920178u, pes6_resume_08920178, "pes6_resume_08920178");
     rt.register_function(0x089201D0u, pes6_resume_089201D0, "pes6_resume_089201D0");
     rt.register_function(0x089201E4u, pes6_resume_089201E4, "pes6_resume_089201E4");
@@ -297919,7 +292357,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0893FC00u, pes6_resume_0893FC00, "pes6_resume_0893FC00");
     rt.register_function(0x0893FC2Cu, pes6_resume_0893FC2C, "pes6_resume_0893FC2C");
     rt.register_function(0x0893FC60u, pes6_resume_0893FC60, "pes6_resume_0893FC60");
-    rt.register_function(0x0893FCACu, pes6_resume_0893FCAC, "pes6_resume_0893FCAC");
     rt.register_function(0x08940038u, pes6_resume_08940038, "pes6_resume_08940038");
     rt.register_function(0x08940044u, pes6_resume_08940044, "pes6_resume_08940044");
     rt.register_function(0x08940084u, pes6_resume_08940084, "pes6_resume_08940084");
@@ -297947,6 +292384,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08940524u, pes6_resume_08940524, "pes6_resume_08940524");
     rt.register_function(0x08940530u, pes6_resume_08940530, "pes6_resume_08940530");
     rt.register_function(0x08940570u, pes6_resume_08940570, "pes6_resume_08940570");
+    rt.register_function(0x08940574u, pes6_resume_08940574, "pes6_resume_08940574");
     rt.register_function(0x089405A0u, pes6_resume_089405A0, "pes6_resume_089405A0");
     rt.register_function(0x089405E0u, pes6_resume_089405E0, "pes6_resume_089405E0");
     rt.register_function(0x08940620u, pes6_resume_08940620, "pes6_resume_08940620");
@@ -303031,6 +297469,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08960038u, pes6_resume_08960038, "pes6_resume_08960038");
     rt.register_function(0x08960060u, pes6_resume_08960060, "pes6_resume_08960060");
     rt.register_function(0x0896008Cu, pes6_resume_0896008C, "pes6_resume_0896008C");
+    rt.register_function(0x08960094u, pes6_resume_08960094, "pes6_resume_08960094");
     rt.register_function(0x08960098u, pes6_resume_08960098, "pes6_resume_08960098");
     rt.register_function(0x089600E0u, pes6_resume_089600E0, "pes6_resume_089600E0");
     rt.register_function(0x0896011Cu, pes6_resume_0896011C, "pes6_resume_0896011C");
@@ -305975,7 +300414,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08976470u, pes6_resume_08976470, "pes6_resume_08976470");
     rt.register_function(0x089764C8u, pes6_resume_089764C8, "pes6_resume_089764C8");
     rt.register_function(0x08976510u, pes6_resume_08976510, "pes6_resume_08976510");
-    rt.register_function(0x08976540u, pes6_resume_08976540, "pes6_resume_08976540");
     rt.register_function(0x089765D4u, pes6_resume_089765D4, "pes6_resume_089765D4");
     rt.register_function(0x089765ECu, pes6_resume_089765EC, "pes6_resume_089765EC");
     rt.register_function(0x08976684u, pes6_resume_08976684, "pes6_resume_08976684");
@@ -305989,8 +300427,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08976778u, pes6_resume_08976778, "pes6_resume_08976778");
     rt.register_function(0x0897677Cu, pes6_resume_0897677C, "pes6_resume_0897677C");
     rt.register_function(0x08976828u, pes6_resume_08976828, "pes6_resume_08976828");
-    rt.register_function(0x08976888u, pes6_resume_08976888, "pes6_resume_08976888");
-    rt.register_function(0x089768A0u, pes6_resume_089768A0, "pes6_resume_089768A0");
     rt.register_function(0x089768F8u, pes6_resume_089768F8, "pes6_resume_089768F8");
     rt.register_function(0x08976914u, pes6_resume_08976914, "pes6_resume_08976914");
     rt.register_function(0x08976930u, pes6_resume_08976930, "pes6_resume_08976930");
@@ -306023,37 +300459,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08976D00u, pes6_resume_08976D00, "pes6_resume_08976D00");
     rt.register_function(0x08976D38u, pes6_resume_08976D38, "pes6_resume_08976D38");
     rt.register_function(0x08976D5Cu, pes6_resume_08976D5C, "pes6_resume_08976D5C");
-    rt.register_function(0x08976D64u, pes6_resume_08976D64, "pes6_resume_08976D64");
-    rt.register_function(0x08976D6Cu, pes6_resume_08976D6C, "pes6_resume_08976D6C");
-    rt.register_function(0x08976D74u, pes6_resume_08976D74, "pes6_resume_08976D74");
-    rt.register_function(0x08976D80u, pes6_resume_08976D80, "pes6_resume_08976D80");
-    rt.register_function(0x08976D94u, pes6_resume_08976D94, "pes6_resume_08976D94");
-    rt.register_function(0x08976D9Cu, pes6_resume_08976D9C, "pes6_resume_08976D9C");
-    rt.register_function(0x08976DACu, pes6_resume_08976DAC, "pes6_resume_08976DAC");
-    rt.register_function(0x08976DD4u, pes6_resume_08976DD4, "pes6_resume_08976DD4");
-    rt.register_function(0x08976E58u, pes6_resume_08976E58, "pes6_resume_08976E58");
-    rt.register_function(0x08976E6Cu, pes6_resume_08976E6C, "pes6_resume_08976E6C");
-    rt.register_function(0x08976E7Cu, pes6_resume_08976E7C, "pes6_resume_08976E7C");
-    rt.register_function(0x08976E80u, pes6_resume_08976E80, "pes6_resume_08976E80");
-    rt.register_function(0x08976E90u, pes6_resume_08976E90, "pes6_resume_08976E90");
-    rt.register_function(0x08976E9Cu, pes6_resume_08976E9C, "pes6_resume_08976E9C");
-    rt.register_function(0x08976EA8u, pes6_resume_08976EA8, "pes6_resume_08976EA8");
-    rt.register_function(0x08976EBCu, pes6_resume_08976EBC, "pes6_resume_08976EBC");
-    rt.register_function(0x08976ED0u, pes6_resume_08976ED0, "pes6_resume_08976ED0");
-    rt.register_function(0x08976F14u, pes6_resume_08976F14, "pes6_resume_08976F14");
-    rt.register_function(0x08976F30u, pes6_resume_08976F30, "pes6_resume_08976F30");
-    rt.register_function(0x08976F40u, pes6_resume_08976F40, "pes6_resume_08976F40");
-    rt.register_function(0x08976F4Cu, pes6_resume_08976F4C, "pes6_resume_08976F4C");
-    rt.register_function(0x08976F68u, pes6_resume_08976F68, "pes6_resume_08976F68");
-    rt.register_function(0x08976F80u, pes6_resume_08976F80, "pes6_resume_08976F80");
-    rt.register_function(0x08976F94u, pes6_resume_08976F94, "pes6_resume_08976F94");
-    rt.register_function(0x08976FCCu, pes6_resume_08976FCC, "pes6_resume_08976FCC");
-    rt.register_function(0x08976FD0u, pes6_resume_08976FD0, "pes6_resume_08976FD0");
-    rt.register_function(0x08976FF8u, pes6_resume_08976FF8, "pes6_resume_08976FF8");
-    rt.register_function(0x08977010u, pes6_resume_08977010, "pes6_resume_08977010");
-    rt.register_function(0x08977064u, pes6_resume_08977064, "pes6_resume_08977064");
     rt.register_function(0x08977088u, pes6_resume_08977088, "pes6_resume_08977088");
-    rt.register_function(0x08977098u, pes6_resume_08977098, "pes6_resume_08977098");
     rt.register_function(0x089770D0u, pes6_resume_089770D0, "pes6_resume_089770D0");
     rt.register_function(0x089770F4u, pes6_resume_089770F4, "pes6_resume_089770F4");
     rt.register_function(0x08977108u, pes6_resume_08977108, "pes6_resume_08977108");
@@ -306066,12 +300472,10 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089771A4u, pes6_resume_089771A4, "pes6_resume_089771A4");
     rt.register_function(0x089771A8u, pes6_resume_089771A8, "pes6_resume_089771A8");
     rt.register_function(0x089771C8u, pes6_resume_089771C8, "pes6_resume_089771C8");
-    rt.register_function(0x089771F4u, pes6_resume_089771F4, "pes6_resume_089771F4");
     rt.register_function(0x08977208u, pes6_resume_08977208, "pes6_resume_08977208");
     rt.register_function(0x0897720Cu, pes6_resume_0897720C, "pes6_resume_0897720C");
     rt.register_function(0x08977224u, pes6_resume_08977224, "pes6_resume_08977224");
     rt.register_function(0x08977228u, pes6_resume_08977228, "pes6_resume_08977228");
-    rt.register_function(0x08977238u, pes6_resume_08977238, "pes6_resume_08977238");
     rt.register_function(0x0897726Cu, pes6_resume_0897726C, "pes6_resume_0897726C");
     rt.register_function(0x0897727Cu, pes6_resume_0897727C, "pes6_resume_0897727C");
     rt.register_function(0x0897728Cu, pes6_resume_0897728C, "pes6_resume_0897728C");
@@ -306086,52 +300490,9 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08977378u, pes6_resume_08977378, "pes6_resume_08977378");
     rt.register_function(0x0897739Cu, pes6_resume_0897739C, "pes6_resume_0897739C");
     rt.register_function(0x089773B4u, pes6_resume_089773B4, "pes6_resume_089773B4");
-    rt.register_function(0x089773C0u, pes6_resume_089773C0, "pes6_resume_089773C0");
-    rt.register_function(0x089773D4u, pes6_resume_089773D4, "pes6_resume_089773D4");
-    rt.register_function(0x089773E0u, pes6_resume_089773E0, "pes6_resume_089773E0");
-    rt.register_function(0x089773F0u, pes6_resume_089773F0, "pes6_resume_089773F0");
-    rt.register_function(0x08977400u, pes6_resume_08977400, "pes6_resume_08977400");
-    rt.register_function(0x0897740Cu, pes6_resume_0897740C, "pes6_resume_0897740C");
-    rt.register_function(0x0897743Cu, pes6_resume_0897743C, "pes6_resume_0897743C");
-    rt.register_function(0x08977444u, pes6_resume_08977444, "pes6_resume_08977444");
-    rt.register_function(0x08977468u, pes6_resume_08977468, "pes6_resume_08977468");
-    rt.register_function(0x0897748Cu, pes6_resume_0897748C, "pes6_resume_0897748C");
-    rt.register_function(0x089774A4u, pes6_resume_089774A4, "pes6_resume_089774A4");
-    rt.register_function(0x089774A8u, pes6_resume_089774A8, "pes6_resume_089774A8");
-    rt.register_function(0x089774C8u, pes6_resume_089774C8, "pes6_resume_089774C8");
-    rt.register_function(0x089774DCu, pes6_resume_089774DC, "pes6_resume_089774DC");
-    rt.register_function(0x089774E0u, pes6_resume_089774E0, "pes6_resume_089774E0");
-    rt.register_function(0x089774F0u, pes6_resume_089774F0, "pes6_resume_089774F0");
-    rt.register_function(0x08977504u, pes6_resume_08977504, "pes6_resume_08977504");
-    rt.register_function(0x08977514u, pes6_resume_08977514, "pes6_resume_08977514");
-    rt.register_function(0x0897752Cu, pes6_resume_0897752C, "pes6_resume_0897752C");
-    rt.register_function(0x08977530u, pes6_resume_08977530, "pes6_resume_08977530");
-    rt.register_function(0x08977540u, pes6_resume_08977540, "pes6_resume_08977540");
-    rt.register_function(0x0897755Cu, pes6_resume_0897755C, "pes6_resume_0897755C");
-    rt.register_function(0x08977574u, pes6_resume_08977574, "pes6_resume_08977574");
-    rt.register_function(0x0897757Cu, pes6_resume_0897757C, "pes6_resume_0897757C");
-    rt.register_function(0x08977584u, pes6_resume_08977584, "pes6_resume_08977584");
-    rt.register_function(0x08977590u, pes6_resume_08977590, "pes6_resume_08977590");
-    rt.register_function(0x089775B4u, pes6_resume_089775B4, "pes6_resume_089775B4");
-    rt.register_function(0x089775C4u, pes6_resume_089775C4, "pes6_resume_089775C4");
     rt.register_function(0x089775D8u, pes6_resume_089775D8, "pes6_resume_089775D8");
     rt.register_function(0x08977610u, pes6_resume_08977610, "pes6_resume_08977610");
-    rt.register_function(0x0897761Cu, pes6_resume_0897761C, "pes6_resume_0897761C");
-    rt.register_function(0x08977624u, pes6_resume_08977624, "pes6_resume_08977624");
-    rt.register_function(0x08977640u, pes6_resume_08977640, "pes6_resume_08977640");
-    rt.register_function(0x08977664u, pes6_resume_08977664, "pes6_resume_08977664");
-    rt.register_function(0x08977678u, pes6_resume_08977678, "pes6_resume_08977678");
-    rt.register_function(0x08977680u, pes6_resume_08977680, "pes6_resume_08977680");
-    rt.register_function(0x089776A8u, pes6_resume_089776A8, "pes6_resume_089776A8");
-    rt.register_function(0x089776C0u, pes6_resume_089776C0, "pes6_resume_089776C0");
-    rt.register_function(0x089776D0u, pes6_resume_089776D0, "pes6_resume_089776D0");
     rt.register_function(0x089776DCu, pes6_resume_089776DC, "pes6_resume_089776DC");
-    rt.register_function(0x089776E4u, pes6_resume_089776E4, "pes6_resume_089776E4");
-    rt.register_function(0x089776ECu, pes6_resume_089776EC, "pes6_resume_089776EC");
-    rt.register_function(0x089776F8u, pes6_resume_089776F8, "pes6_resume_089776F8");
-    rt.register_function(0x08977714u, pes6_resume_08977714, "pes6_resume_08977714");
-    rt.register_function(0x08977750u, pes6_resume_08977750, "pes6_resume_08977750");
-    rt.register_function(0x08977764u, pes6_resume_08977764, "pes6_resume_08977764");
     rt.register_function(0x08977778u, pes6_resume_08977778, "pes6_resume_08977778");
     rt.register_function(0x08977784u, pes6_resume_08977784, "pes6_resume_08977784");
     rt.register_function(0x08977798u, pes6_resume_08977798, "pes6_resume_08977798");
@@ -306156,14 +300517,12 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08977CC0u, pes6_resume_08977CC0, "pes6_resume_08977CC0");
     rt.register_function(0x08977CE0u, pes6_resume_08977CE0, "pes6_resume_08977CE0");
     rt.register_function(0x08977CF4u, pes6_resume_08977CF4, "pes6_resume_08977CF4");
-    rt.register_function(0x08977D08u, pes6_resume_08977D08, "pes6_resume_08977D08");
     rt.register_function(0x08977D24u, pes6_resume_08977D24, "pes6_resume_08977D24");
     rt.register_function(0x08977D64u, pes6_resume_08977D64, "pes6_resume_08977D64");
     rt.register_function(0x08977DA4u, pes6_resume_08977DA4, "pes6_resume_08977DA4");
     rt.register_function(0x08977DB0u, pes6_resume_08977DB0, "pes6_resume_08977DB0");
     rt.register_function(0x08977DC0u, pes6_resume_08977DC0, "pes6_resume_08977DC0");
     rt.register_function(0x08977DD4u, pes6_resume_08977DD4, "pes6_resume_08977DD4");
-    rt.register_function(0x08977DF4u, pes6_resume_08977DF4, "pes6_resume_08977DF4");
     rt.register_function(0x08977EC0u, pes6_resume_08977EC0, "pes6_resume_08977EC0");
     rt.register_function(0x08977EECu, pes6_resume_08977EEC, "pes6_resume_08977EEC");
     rt.register_function(0x08977EF0u, pes6_resume_08977EF0, "pes6_resume_08977EF0");
@@ -306180,19 +300539,10 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089780D8u, pes6_resume_089780D8, "pes6_resume_089780D8");
     rt.register_function(0x08978178u, pes6_resume_08978178, "pes6_resume_08978178");
     rt.register_function(0x089781D8u, pes6_resume_089781D8, "pes6_resume_089781D8");
-    rt.register_function(0x089781ECu, pes6_resume_089781EC, "pes6_resume_089781EC");
-    rt.register_function(0x08978244u, pes6_resume_08978244, "pes6_resume_08978244");
-    rt.register_function(0x08978274u, pes6_resume_08978274, "pes6_resume_08978274");
-    rt.register_function(0x08978298u, pes6_resume_08978298, "pes6_resume_08978298");
-    rt.register_function(0x089782B0u, pes6_resume_089782B0, "pes6_resume_089782B0");
     rt.register_function(0x08978354u, pes6_resume_08978354, "pes6_resume_08978354");
     rt.register_function(0x0897836Cu, pes6_resume_0897836C, "pes6_resume_0897836C");
     rt.register_function(0x089783A4u, pes6_resume_089783A4, "pes6_resume_089783A4");
     rt.register_function(0x089783C0u, pes6_resume_089783C0, "pes6_resume_089783C0");
-    rt.register_function(0x089783E0u, pes6_resume_089783E0, "pes6_resume_089783E0");
-    rt.register_function(0x089783ECu, pes6_resume_089783EC, "pes6_resume_089783EC");
-    rt.register_function(0x08978424u, pes6_resume_08978424, "pes6_resume_08978424");
-    rt.register_function(0x0897842Cu, pes6_resume_0897842C, "pes6_resume_0897842C");
     rt.register_function(0x08978498u, pes6_resume_08978498, "pes6_resume_08978498");
     rt.register_function(0x08978528u, pes6_resume_08978528, "pes6_resume_08978528");
     rt.register_function(0x08978530u, pes6_resume_08978530, "pes6_resume_08978530");
@@ -306202,27 +300552,9 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897856Cu, pes6_resume_0897856C, "pes6_resume_0897856C");
     rt.register_function(0x08978584u, pes6_resume_08978584, "pes6_resume_08978584");
     rt.register_function(0x089785A4u, pes6_resume_089785A4, "pes6_resume_089785A4");
-    rt.register_function(0x089785D8u, pes6_resume_089785D8, "pes6_resume_089785D8");
-    rt.register_function(0x089785ECu, pes6_resume_089785EC, "pes6_resume_089785EC");
-    rt.register_function(0x089785F8u, pes6_resume_089785F8, "pes6_resume_089785F8");
     rt.register_function(0x08978608u, pes6_resume_08978608, "pes6_resume_08978608");
     rt.register_function(0x08978634u, pes6_resume_08978634, "pes6_resume_08978634");
     rt.register_function(0x08978648u, pes6_resume_08978648, "pes6_resume_08978648");
-    rt.register_function(0x08978664u, pes6_resume_08978664, "pes6_resume_08978664");
-    rt.register_function(0x08978668u, pes6_resume_08978668, "pes6_resume_08978668");
-    rt.register_function(0x0897868Cu, pes6_resume_0897868C, "pes6_resume_0897868C");
-    rt.register_function(0x08978698u, pes6_resume_08978698, "pes6_resume_08978698");
-    rt.register_function(0x089786ACu, pes6_resume_089786AC, "pes6_resume_089786AC");
-    rt.register_function(0x089786D0u, pes6_resume_089786D0, "pes6_resume_089786D0");
-    rt.register_function(0x0897870Cu, pes6_resume_0897870C, "pes6_resume_0897870C");
-    rt.register_function(0x0897871Cu, pes6_resume_0897871C, "pes6_resume_0897871C");
-    rt.register_function(0x08978724u, pes6_resume_08978724, "pes6_resume_08978724");
-    rt.register_function(0x0897873Cu, pes6_resume_0897873C, "pes6_resume_0897873C");
-    rt.register_function(0x08978744u, pes6_resume_08978744, "pes6_resume_08978744");
-    rt.register_function(0x08978758u, pes6_resume_08978758, "pes6_resume_08978758");
-    rt.register_function(0x08978768u, pes6_resume_08978768, "pes6_resume_08978768");
-    rt.register_function(0x08978774u, pes6_resume_08978774, "pes6_resume_08978774");
-    rt.register_function(0x08978784u, pes6_resume_08978784, "pes6_resume_08978784");
     rt.register_function(0x089787DCu, pes6_resume_089787DC, "pes6_resume_089787DC");
     rt.register_function(0x089788F4u, pes6_resume_089788F4, "pes6_resume_089788F4");
     rt.register_function(0x08978904u, pes6_resume_08978904, "pes6_resume_08978904");
@@ -306243,9 +300575,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08978B2Cu, pes6_resume_08978B2C, "pes6_resume_08978B2C");
     rt.register_function(0x08978B34u, pes6_resume_08978B34, "pes6_resume_08978B34");
     rt.register_function(0x08978B70u, pes6_resume_08978B70, "pes6_resume_08978B70");
-    rt.register_function(0x08978C00u, pes6_resume_08978C00, "pes6_resume_08978C00");
-    rt.register_function(0x08978C14u, pes6_resume_08978C14, "pes6_resume_08978C14");
-    rt.register_function(0x08978C24u, pes6_resume_08978C24, "pes6_resume_08978C24");
     rt.register_function(0x08978C54u, pes6_resume_08978C54, "pes6_resume_08978C54");
     rt.register_function(0x08978C60u, pes6_resume_08978C60, "pes6_resume_08978C60");
     rt.register_function(0x08978C70u, pes6_resume_08978C70, "pes6_resume_08978C70");
@@ -306257,14 +300586,11 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08978D60u, pes6_resume_08978D60, "pes6_resume_08978D60");
     rt.register_function(0x08978DE0u, pes6_resume_08978DE0, "pes6_resume_08978DE0");
     rt.register_function(0x08978DE8u, pes6_resume_08978DE8, "pes6_resume_08978DE8");
-    rt.register_function(0x08978E34u, pes6_resume_08978E34, "pes6_resume_08978E34");
-    rt.register_function(0x08978E38u, pes6_resume_08978E38, "pes6_resume_08978E38");
     rt.register_function(0x08978E7Cu, pes6_resume_08978E7C, "pes6_resume_08978E7C");
     rt.register_function(0x08978E9Cu, pes6_resume_08978E9C, "pes6_resume_08978E9C");
     rt.register_function(0x08978EF0u, pes6_resume_08978EF0, "pes6_resume_08978EF0");
     rt.register_function(0x08978FE4u, pes6_resume_08978FE4, "pes6_resume_08978FE4");
     rt.register_function(0x0897903Cu, pes6_resume_0897903C, "pes6_resume_0897903C");
-    rt.register_function(0x08979060u, pes6_resume_08979060, "pes6_resume_08979060");
     rt.register_function(0x089790B4u, pes6_resume_089790B4, "pes6_resume_089790B4");
     rt.register_function(0x08979100u, pes6_resume_08979100, "pes6_resume_08979100");
     rt.register_function(0x08979154u, pes6_resume_08979154, "pes6_resume_08979154");
@@ -306282,12 +300608,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08979298u, pes6_resume_08979298, "pes6_resume_08979298");
     rt.register_function(0x089792BCu, pes6_resume_089792BC, "pes6_resume_089792BC");
     rt.register_function(0x089792C4u, pes6_resume_089792C4, "pes6_resume_089792C4");
-    rt.register_function(0x089792CCu, pes6_resume_089792CC, "pes6_resume_089792CC");
-    rt.register_function(0x089792E0u, pes6_resume_089792E0, "pes6_resume_089792E0");
-    rt.register_function(0x08979300u, pes6_resume_08979300, "pes6_resume_08979300");
-    rt.register_function(0x08979344u, pes6_resume_08979344, "pes6_resume_08979344");
-    rt.register_function(0x0897939Cu, pes6_resume_0897939C, "pes6_resume_0897939C");
-    rt.register_function(0x089793CCu, pes6_resume_089793CC, "pes6_resume_089793CC");
     rt.register_function(0x08979504u, pes6_resume_08979504, "pes6_resume_08979504");
     rt.register_function(0x08979530u, pes6_resume_08979530, "pes6_resume_08979530");
     rt.register_function(0x0897955Cu, pes6_resume_0897955C, "pes6_resume_0897955C");
@@ -306305,7 +300625,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089796ACu, pes6_resume_089796AC, "pes6_resume_089796AC");
     rt.register_function(0x089796C4u, pes6_resume_089796C4, "pes6_resume_089796C4");
     rt.register_function(0x089796D0u, pes6_resume_089796D0, "pes6_resume_089796D0");
-    rt.register_function(0x089796F0u, pes6_resume_089796F0, "pes6_resume_089796F0");
     rt.register_function(0x089797E4u, pes6_resume_089797E4, "pes6_resume_089797E4");
     rt.register_function(0x089797F4u, pes6_resume_089797F4, "pes6_resume_089797F4");
     rt.register_function(0x08979824u, pes6_resume_08979824, "pes6_resume_08979824");
@@ -306314,16 +300633,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08979850u, pes6_resume_08979850, "pes6_resume_08979850");
     rt.register_function(0x08979880u, pes6_resume_08979880, "pes6_resume_08979880");
     rt.register_function(0x08979898u, pes6_resume_08979898, "pes6_resume_08979898");
-    rt.register_function(0x089798A0u, pes6_resume_089798A0, "pes6_resume_089798A0");
-    rt.register_function(0x089798C4u, pes6_resume_089798C4, "pes6_resume_089798C4");
-    rt.register_function(0x089798ECu, pes6_resume_089798EC, "pes6_resume_089798EC");
-    rt.register_function(0x089798F0u, pes6_resume_089798F0, "pes6_resume_089798F0");
-    rt.register_function(0x08979934u, pes6_resume_08979934, "pes6_resume_08979934");
-    rt.register_function(0x08979980u, pes6_resume_08979980, "pes6_resume_08979980");
-    rt.register_function(0x089799B0u, pes6_resume_089799B0, "pes6_resume_089799B0");
-    rt.register_function(0x089799C0u, pes6_resume_089799C0, "pes6_resume_089799C0");
-    rt.register_function(0x089799D8u, pes6_resume_089799D8, "pes6_resume_089799D8");
-    rt.register_function(0x089799E0u, pes6_resume_089799E0, "pes6_resume_089799E0");
     rt.register_function(0x08979A00u, pes6_resume_08979A00, "pes6_resume_08979A00");
     rt.register_function(0x08979A18u, pes6_resume_08979A18, "pes6_resume_08979A18");
     rt.register_function(0x08979AA4u, pes6_resume_08979AA4, "pes6_resume_08979AA4");
@@ -306337,22 +300646,11 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08979B30u, pes6_resume_08979B30, "pes6_resume_08979B30");
     rt.register_function(0x08979BFCu, pes6_resume_08979BFC, "pes6_resume_08979BFC");
     rt.register_function(0x08979C00u, pes6_resume_08979C00, "pes6_resume_08979C00");
-    rt.register_function(0x08979C38u, pes6_resume_08979C38, "pes6_resume_08979C38");
     rt.register_function(0x08979C50u, pes6_resume_08979C50, "pes6_resume_08979C50");
     rt.register_function(0x08979CD8u, pes6_resume_08979CD8, "pes6_resume_08979CD8");
     rt.register_function(0x08979CE4u, pes6_resume_08979CE4, "pes6_resume_08979CE4");
     rt.register_function(0x08979CE8u, pes6_resume_08979CE8, "pes6_resume_08979CE8");
-    rt.register_function(0x08979D04u, pes6_resume_08979D04, "pes6_resume_08979D04");
-    rt.register_function(0x08979D18u, pes6_resume_08979D18, "pes6_resume_08979D18");
-    rt.register_function(0x08979D30u, pes6_resume_08979D30, "pes6_resume_08979D30");
-    rt.register_function(0x08979D40u, pes6_resume_08979D40, "pes6_resume_08979D40");
     rt.register_function(0x08979D58u, pes6_resume_08979D58, "pes6_resume_08979D58");
-    rt.register_function(0x08979D6Cu, pes6_resume_08979D6C, "pes6_resume_08979D6C");
-    rt.register_function(0x08979DD8u, pes6_resume_08979DD8, "pes6_resume_08979DD8");
-    rt.register_function(0x08979DE0u, pes6_resume_08979DE0, "pes6_resume_08979DE0");
-    rt.register_function(0x08979DE8u, pes6_resume_08979DE8, "pes6_resume_08979DE8");
-    rt.register_function(0x08979E28u, pes6_resume_08979E28, "pes6_resume_08979E28");
-    rt.register_function(0x08979E30u, pes6_resume_08979E30, "pes6_resume_08979E30");
     rt.register_function(0x08979F08u, pes6_resume_08979F08, "pes6_resume_08979F08");
     rt.register_function(0x08979FD4u, pes6_resume_08979FD4, "pes6_resume_08979FD4");
     rt.register_function(0x0897A00Cu, pes6_resume_0897A00C, "pes6_resume_0897A00C");
@@ -306370,25 +300668,8 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897A4A8u, pes6_resume_0897A4A8, "pes6_resume_0897A4A8");
     rt.register_function(0x0897A500u, pes6_resume_0897A500, "pes6_resume_0897A500");
     rt.register_function(0x0897A534u, pes6_resume_0897A534, "pes6_resume_0897A534");
-    rt.register_function(0x0897A560u, pes6_resume_0897A560, "pes6_resume_0897A560");
-    rt.register_function(0x0897A568u, pes6_resume_0897A568, "pes6_resume_0897A568");
-    rt.register_function(0x0897A590u, pes6_resume_0897A590, "pes6_resume_0897A590");
-    rt.register_function(0x0897A59Cu, pes6_resume_0897A59C, "pes6_resume_0897A59C");
-    rt.register_function(0x0897A5D4u, pes6_resume_0897A5D4, "pes6_resume_0897A5D4");
-    rt.register_function(0x0897A68Cu, pes6_resume_0897A68C, "pes6_resume_0897A68C");
-    rt.register_function(0x0897A6B0u, pes6_resume_0897A6B0, "pes6_resume_0897A6B0");
     rt.register_function(0x0897A6E0u, pes6_resume_0897A6E0, "pes6_resume_0897A6E0");
     rt.register_function(0x0897A730u, pes6_resume_0897A730, "pes6_resume_0897A730");
-    rt.register_function(0x0897A738u, pes6_resume_0897A738, "pes6_resume_0897A738");
-    rt.register_function(0x0897A750u, pes6_resume_0897A750, "pes6_resume_0897A750");
-    rt.register_function(0x0897A7B4u, pes6_resume_0897A7B4, "pes6_resume_0897A7B4");
-    rt.register_function(0x0897A804u, pes6_resume_0897A804, "pes6_resume_0897A804");
-    rt.register_function(0x0897A834u, pes6_resume_0897A834, "pes6_resume_0897A834");
-    rt.register_function(0x0897A838u, pes6_resume_0897A838, "pes6_resume_0897A838");
-    rt.register_function(0x0897A840u, pes6_resume_0897A840, "pes6_resume_0897A840");
-    rt.register_function(0x0897A84Cu, pes6_resume_0897A84C, "pes6_resume_0897A84C");
-    rt.register_function(0x0897A868u, pes6_resume_0897A868, "pes6_resume_0897A868");
-    rt.register_function(0x0897A87Cu, pes6_resume_0897A87C, "pes6_resume_0897A87C");
     rt.register_function(0x0897AA60u, pes6_resume_0897AA60, "pes6_resume_0897AA60");
     rt.register_function(0x0897AA94u, pes6_resume_0897AA94, "pes6_resume_0897AA94");
     rt.register_function(0x0897AAACu, pes6_resume_0897AAAC, "pes6_resume_0897AAAC");
@@ -306397,11 +300678,8 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897AB04u, pes6_resume_0897AB04, "pes6_resume_0897AB04");
     rt.register_function(0x0897AB70u, pes6_resume_0897AB70, "pes6_resume_0897AB70");
     rt.register_function(0x0897ABD0u, pes6_resume_0897ABD0, "pes6_resume_0897ABD0");
-    rt.register_function(0x0897AC00u, pes6_resume_0897AC00, "pes6_resume_0897AC00");
-    rt.register_function(0x0897AC0Cu, pes6_resume_0897AC0C, "pes6_resume_0897AC0C");
     rt.register_function(0x0897AC70u, pes6_resume_0897AC70, "pes6_resume_0897AC70");
     rt.register_function(0x0897AC8Cu, pes6_resume_0897AC8C, "pes6_resume_0897AC8C");
-    rt.register_function(0x0897ACC4u, pes6_resume_0897ACC4, "pes6_resume_0897ACC4");
     rt.register_function(0x0897AD24u, pes6_resume_0897AD24, "pes6_resume_0897AD24");
     rt.register_function(0x0897AD54u, pes6_resume_0897AD54, "pes6_resume_0897AD54");
     rt.register_function(0x0897AD6Cu, pes6_resume_0897AD6C, "pes6_resume_0897AD6C");
@@ -306411,8 +300689,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897AE38u, pes6_resume_0897AE38, "pes6_resume_0897AE38");
     rt.register_function(0x0897AE68u, pes6_resume_0897AE68, "pes6_resume_0897AE68");
     rt.register_function(0x0897AE90u, pes6_resume_0897AE90, "pes6_resume_0897AE90");
-    rt.register_function(0x0897AEBCu, pes6_resume_0897AEBC, "pes6_resume_0897AEBC");
-    rt.register_function(0x0897AEC8u, pes6_resume_0897AEC8, "pes6_resume_0897AEC8");
     rt.register_function(0x0897AF30u, pes6_resume_0897AF30, "pes6_resume_0897AF30");
     rt.register_function(0x0897AF5Cu, pes6_resume_0897AF5C, "pes6_resume_0897AF5C");
     rt.register_function(0x0897AF74u, pes6_resume_0897AF74, "pes6_resume_0897AF74");
@@ -306420,14 +300696,9 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897B000u, pes6_resume_0897B000, "pes6_resume_0897B000");
     rt.register_function(0x0897B080u, pes6_resume_0897B080, "pes6_resume_0897B080");
     rt.register_function(0x0897B160u, pes6_resume_0897B160, "pes6_resume_0897B160");
-    rt.register_function(0x0897B1E4u, pes6_resume_0897B1E4, "pes6_resume_0897B1E4");
-    rt.register_function(0x0897B1FCu, pes6_resume_0897B1FC, "pes6_resume_0897B1FC");
-    rt.register_function(0x0897B204u, pes6_resume_0897B204, "pes6_resume_0897B204");
     rt.register_function(0x0897B25Cu, pes6_resume_0897B25C, "pes6_resume_0897B25C");
     rt.register_function(0x0897B29Cu, pes6_resume_0897B29C, "pes6_resume_0897B29C");
     rt.register_function(0x0897B318u, pes6_resume_0897B318, "pes6_resume_0897B318");
-    rt.register_function(0x0897B338u, pes6_resume_0897B338, "pes6_resume_0897B338");
-    rt.register_function(0x0897B344u, pes6_resume_0897B344, "pes6_resume_0897B344");
     rt.register_function(0x0897B3D4u, pes6_resume_0897B3D4, "pes6_resume_0897B3D4");
     rt.register_function(0x0897B3E4u, pes6_resume_0897B3E4, "pes6_resume_0897B3E4");
     rt.register_function(0x0897B3ECu, pes6_resume_0897B3EC, "pes6_resume_0897B3EC");
@@ -306441,11 +300712,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897B4E0u, pes6_resume_0897B4E0, "pes6_resume_0897B4E0");
     rt.register_function(0x0897B4F4u, pes6_resume_0897B4F4, "pes6_resume_0897B4F4");
     rt.register_function(0x0897B514u, pes6_resume_0897B514, "pes6_resume_0897B514");
-    rt.register_function(0x0897B558u, pes6_resume_0897B558, "pes6_resume_0897B558");
-    rt.register_function(0x0897B560u, pes6_resume_0897B560, "pes6_resume_0897B560");
-    rt.register_function(0x0897B570u, pes6_resume_0897B570, "pes6_resume_0897B570");
-    rt.register_function(0x0897B588u, pes6_resume_0897B588, "pes6_resume_0897B588");
-    rt.register_function(0x0897B59Cu, pes6_resume_0897B59C, "pes6_resume_0897B59C");
     rt.register_function(0x0897B5ECu, pes6_resume_0897B5EC, "pes6_resume_0897B5EC");
     rt.register_function(0x0897B650u, pes6_resume_0897B650, "pes6_resume_0897B650");
     rt.register_function(0x0897B668u, pes6_resume_0897B668, "pes6_resume_0897B668");
@@ -306460,12 +300726,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897B7E0u, pes6_resume_0897B7E0, "pes6_resume_0897B7E0");
     rt.register_function(0x0897B7F4u, pes6_resume_0897B7F4, "pes6_resume_0897B7F4");
     rt.register_function(0x0897B7F8u, pes6_resume_0897B7F8, "pes6_resume_0897B7F8");
-    rt.register_function(0x0897B8A4u, pes6_resume_0897B8A4, "pes6_resume_0897B8A4");
-    rt.register_function(0x0897B8ACu, pes6_resume_0897B8AC, "pes6_resume_0897B8AC");
-    rt.register_function(0x0897B8B8u, pes6_resume_0897B8B8, "pes6_resume_0897B8B8");
-    rt.register_function(0x0897B8BCu, pes6_resume_0897B8BC, "pes6_resume_0897B8BC");
-    rt.register_function(0x0897B8DCu, pes6_resume_0897B8DC, "pes6_resume_0897B8DC");
-    rt.register_function(0x0897B8E4u, pes6_resume_0897B8E4, "pes6_resume_0897B8E4");
     rt.register_function(0x0897B984u, pes6_resume_0897B984, "pes6_resume_0897B984");
     rt.register_function(0x0897B994u, pes6_resume_0897B994, "pes6_resume_0897B994");
     rt.register_function(0x0897B99Cu, pes6_resume_0897B99C, "pes6_resume_0897B99C");
@@ -306485,13 +300745,9 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897BD34u, pes6_resume_0897BD34, "pes6_resume_0897BD34");
     rt.register_function(0x0897BD70u, pes6_resume_0897BD70, "pes6_resume_0897BD70");
     rt.register_function(0x0897BD80u, pes6_resume_0897BD80, "pes6_resume_0897BD80");
-    rt.register_function(0x0897BDACu, pes6_resume_0897BDAC, "pes6_resume_0897BDAC");
     rt.register_function(0x0897BE24u, pes6_resume_0897BE24, "pes6_resume_0897BE24");
     rt.register_function(0x0897BE50u, pes6_resume_0897BE50, "pes6_resume_0897BE50");
     rt.register_function(0x0897BE60u, pes6_resume_0897BE60, "pes6_resume_0897BE60");
-    rt.register_function(0x0897BEF4u, pes6_resume_0897BEF4, "pes6_resume_0897BEF4");
-    rt.register_function(0x0897BF0Cu, pes6_resume_0897BF0C, "pes6_resume_0897BF0C");
-    rt.register_function(0x0897BF18u, pes6_resume_0897BF18, "pes6_resume_0897BF18");
     rt.register_function(0x0897BF74u, pes6_resume_0897BF74, "pes6_resume_0897BF74");
     rt.register_function(0x0897BF88u, pes6_resume_0897BF88, "pes6_resume_0897BF88");
     rt.register_function(0x0897BFC8u, pes6_resume_0897BFC8, "pes6_resume_0897BFC8");
@@ -306503,54 +300759,18 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897C1F4u, pes6_resume_0897C1F4, "pes6_resume_0897C1F4");
     rt.register_function(0x0897C204u, pes6_resume_0897C204, "pes6_resume_0897C204");
     rt.register_function(0x0897C210u, pes6_resume_0897C210, "pes6_resume_0897C210");
-    rt.register_function(0x0897C258u, pes6_resume_0897C258, "pes6_resume_0897C258");
     rt.register_function(0x0897C270u, pes6_resume_0897C270, "pes6_resume_0897C270");
     rt.register_function(0x0897C2A8u, pes6_resume_0897C2A8, "pes6_resume_0897C2A8");
-    rt.register_function(0x0897C2B0u, pes6_resume_0897C2B0, "pes6_resume_0897C2B0");
-    rt.register_function(0x0897C2C4u, pes6_resume_0897C2C4, "pes6_resume_0897C2C4");
-    rt.register_function(0x0897C2ECu, pes6_resume_0897C2EC, "pes6_resume_0897C2EC");
-    rt.register_function(0x0897C314u, pes6_resume_0897C314, "pes6_resume_0897C314");
-    rt.register_function(0x0897C340u, pes6_resume_0897C340, "pes6_resume_0897C340");
-    rt.register_function(0x0897C354u, pes6_resume_0897C354, "pes6_resume_0897C354");
-    rt.register_function(0x0897C37Cu, pes6_resume_0897C37C, "pes6_resume_0897C37C");
-    rt.register_function(0x0897C3A4u, pes6_resume_0897C3A4, "pes6_resume_0897C3A4");
-    rt.register_function(0x0897C3E8u, pes6_resume_0897C3E8, "pes6_resume_0897C3E8");
-    rt.register_function(0x0897C408u, pes6_resume_0897C408, "pes6_resume_0897C408");
     rt.register_function(0x0897C438u, pes6_resume_0897C438, "pes6_resume_0897C438");
     rt.register_function(0x0897C458u, pes6_resume_0897C458, "pes6_resume_0897C458");
     rt.register_function(0x0897C47Cu, pes6_resume_0897C47C, "pes6_resume_0897C47C");
     rt.register_function(0x0897C488u, pes6_resume_0897C488, "pes6_resume_0897C488");
-    rt.register_function(0x0897C4B8u, pes6_resume_0897C4B8, "pes6_resume_0897C4B8");
-    rt.register_function(0x0897C4CCu, pes6_resume_0897C4CC, "pes6_resume_0897C4CC");
-    rt.register_function(0x0897C4D8u, pes6_resume_0897C4D8, "pes6_resume_0897C4D8");
-    rt.register_function(0x0897C4E0u, pes6_resume_0897C4E0, "pes6_resume_0897C4E0");
-    rt.register_function(0x0897C4ECu, pes6_resume_0897C4EC, "pes6_resume_0897C4EC");
-    rt.register_function(0x0897C514u, pes6_resume_0897C514, "pes6_resume_0897C514");
-    rt.register_function(0x0897C520u, pes6_resume_0897C520, "pes6_resume_0897C520");
-    rt.register_function(0x0897C548u, pes6_resume_0897C548, "pes6_resume_0897C548");
     rt.register_function(0x0897C584u, pes6_resume_0897C584, "pes6_resume_0897C584");
     rt.register_function(0x0897C5ACu, pes6_resume_0897C5AC, "pes6_resume_0897C5AC");
     rt.register_function(0x0897C5C4u, pes6_resume_0897C5C4, "pes6_resume_0897C5C4");
     rt.register_function(0x0897C5ECu, pes6_resume_0897C5EC, "pes6_resume_0897C5EC");
     rt.register_function(0x0897C614u, pes6_resume_0897C614, "pes6_resume_0897C614");
     rt.register_function(0x0897C618u, pes6_resume_0897C618, "pes6_resume_0897C618");
-    rt.register_function(0x0897C62Cu, pes6_resume_0897C62C, "pes6_resume_0897C62C");
-    rt.register_function(0x0897C638u, pes6_resume_0897C638, "pes6_resume_0897C638");
-    rt.register_function(0x0897C674u, pes6_resume_0897C674, "pes6_resume_0897C674");
-    rt.register_function(0x0897C68Cu, pes6_resume_0897C68C, "pes6_resume_0897C68C");
-    rt.register_function(0x0897C6B4u, pes6_resume_0897C6B4, "pes6_resume_0897C6B4");
-    rt.register_function(0x0897C6DCu, pes6_resume_0897C6DC, "pes6_resume_0897C6DC");
-    rt.register_function(0x0897C6ECu, pes6_resume_0897C6EC, "pes6_resume_0897C6EC");
-    rt.register_function(0x0897C714u, pes6_resume_0897C714, "pes6_resume_0897C714");
-    rt.register_function(0x0897C71Cu, pes6_resume_0897C71C, "pes6_resume_0897C71C");
-    rt.register_function(0x0897C744u, pes6_resume_0897C744, "pes6_resume_0897C744");
-    rt.register_function(0x0897C750u, pes6_resume_0897C750, "pes6_resume_0897C750");
-    rt.register_function(0x0897C760u, pes6_resume_0897C760, "pes6_resume_0897C760");
-    rt.register_function(0x0897C768u, pes6_resume_0897C768, "pes6_resume_0897C768");
-    rt.register_function(0x0897C77Cu, pes6_resume_0897C77C, "pes6_resume_0897C77C");
-    rt.register_function(0x0897C78Cu, pes6_resume_0897C78C, "pes6_resume_0897C78C");
-    rt.register_function(0x0897C7ACu, pes6_resume_0897C7AC, "pes6_resume_0897C7AC");
-    rt.register_function(0x0897C7CCu, pes6_resume_0897C7CC, "pes6_resume_0897C7CC");
     rt.register_function(0x0897C7F0u, pes6_resume_0897C7F0, "pes6_resume_0897C7F0");
     rt.register_function(0x0897C808u, pes6_resume_0897C808, "pes6_resume_0897C808");
     rt.register_function(0x0897C830u, pes6_resume_0897C830, "pes6_resume_0897C830");
@@ -306575,20 +300795,10 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897CD14u, pes6_resume_0897CD14, "pes6_resume_0897CD14");
     rt.register_function(0x0897CD40u, pes6_resume_0897CD40, "pes6_resume_0897CD40");
     rt.register_function(0x0897CD4Cu, pes6_resume_0897CD4C, "pes6_resume_0897CD4C");
-    rt.register_function(0x0897CD80u, pes6_resume_0897CD80, "pes6_resume_0897CD80");
-    rt.register_function(0x0897CD8Cu, pes6_resume_0897CD8C, "pes6_resume_0897CD8C");
-    rt.register_function(0x0897CD94u, pes6_resume_0897CD94, "pes6_resume_0897CD94");
     rt.register_function(0x0897CDD8u, pes6_resume_0897CDD8, "pes6_resume_0897CDD8");
-    rt.register_function(0x0897CDE0u, pes6_resume_0897CDE0, "pes6_resume_0897CDE0");
-    rt.register_function(0x0897CE14u, pes6_resume_0897CE14, "pes6_resume_0897CE14");
-    rt.register_function(0x0897CE1Cu, pes6_resume_0897CE1C, "pes6_resume_0897CE1C");
-    rt.register_function(0x0897CE24u, pes6_resume_0897CE24, "pes6_resume_0897CE24");
-    rt.register_function(0x0897CE2Cu, pes6_resume_0897CE2C, "pes6_resume_0897CE2C");
     rt.register_function(0x0897CEB8u, pes6_resume_0897CEB8, "pes6_resume_0897CEB8");
     rt.register_function(0x0897CEDCu, pes6_resume_0897CEDC, "pes6_resume_0897CEDC");
     rt.register_function(0x0897CEE8u, pes6_resume_0897CEE8, "pes6_resume_0897CEE8");
-    rt.register_function(0x0897CEF0u, pes6_resume_0897CEF0, "pes6_resume_0897CEF0");
-    rt.register_function(0x0897CF20u, pes6_resume_0897CF20, "pes6_resume_0897CF20");
     rt.register_function(0x0897D0CCu, pes6_resume_0897D0CC, "pes6_resume_0897D0CC");
     rt.register_function(0x0897D118u, pes6_resume_0897D118, "pes6_resume_0897D118");
     rt.register_function(0x0897D124u, pes6_resume_0897D124, "pes6_resume_0897D124");
@@ -306601,12 +300811,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897D20Cu, pes6_resume_0897D20C, "pes6_resume_0897D20C");
     rt.register_function(0x0897D218u, pes6_resume_0897D218, "pes6_resume_0897D218");
     rt.register_function(0x0897D22Cu, pes6_resume_0897D22C, "pes6_resume_0897D22C");
-    rt.register_function(0x0897D244u, pes6_resume_0897D244, "pes6_resume_0897D244");
-    rt.register_function(0x0897D24Cu, pes6_resume_0897D24C, "pes6_resume_0897D24C");
-    rt.register_function(0x0897D254u, pes6_resume_0897D254, "pes6_resume_0897D254");
-    rt.register_function(0x0897D268u, pes6_resume_0897D268, "pes6_resume_0897D268");
-    rt.register_function(0x0897D270u, pes6_resume_0897D270, "pes6_resume_0897D270");
-    rt.register_function(0x0897D278u, pes6_resume_0897D278, "pes6_resume_0897D278");
     rt.register_function(0x0897D298u, pes6_resume_0897D298, "pes6_resume_0897D298");
     rt.register_function(0x0897D2A4u, pes6_resume_0897D2A4, "pes6_resume_0897D2A4");
     rt.register_function(0x0897D2B0u, pes6_resume_0897D2B0, "pes6_resume_0897D2B0");
@@ -306619,20 +300823,11 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897D364u, pes6_resume_0897D364, "pes6_resume_0897D364");
     rt.register_function(0x0897D484u, pes6_resume_0897D484, "pes6_resume_0897D484");
     rt.register_function(0x0897D4D8u, pes6_resume_0897D4D8, "pes6_resume_0897D4D8");
-    rt.register_function(0x0897D4F4u, pes6_resume_0897D4F4, "pes6_resume_0897D4F4");
-    rt.register_function(0x0897D524u, pes6_resume_0897D524, "pes6_resume_0897D524");
-    rt.register_function(0x0897D540u, pes6_resume_0897D540, "pes6_resume_0897D540");
     rt.register_function(0x0897D564u, pes6_resume_0897D564, "pes6_resume_0897D564");
-    rt.register_function(0x0897D578u, pes6_resume_0897D578, "pes6_resume_0897D578");
     rt.register_function(0x0897D5F8u, pes6_resume_0897D5F8, "pes6_resume_0897D5F8");
     rt.register_function(0x0897D6D0u, pes6_resume_0897D6D0, "pes6_resume_0897D6D0");
     rt.register_function(0x0897D6E0u, pes6_resume_0897D6E0, "pes6_resume_0897D6E0");
     rt.register_function(0x0897D6ECu, pes6_resume_0897D6EC, "pes6_resume_0897D6EC");
-    rt.register_function(0x0897D738u, pes6_resume_0897D738, "pes6_resume_0897D738");
-    rt.register_function(0x0897D744u, pes6_resume_0897D744, "pes6_resume_0897D744");
-    rt.register_function(0x0897D78Cu, pes6_resume_0897D78C, "pes6_resume_0897D78C");
-    rt.register_function(0x0897D790u, pes6_resume_0897D790, "pes6_resume_0897D790");
-    rt.register_function(0x0897D7D0u, pes6_resume_0897D7D0, "pes6_resume_0897D7D0");
     rt.register_function(0x0897D7E4u, pes6_resume_0897D7E4, "pes6_resume_0897D7E4");
     rt.register_function(0x0897D864u, pes6_resume_0897D864, "pes6_resume_0897D864");
     rt.register_function(0x0897D8CCu, pes6_resume_0897D8CC, "pes6_resume_0897D8CC");
@@ -306641,7 +300836,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897D930u, pes6_resume_0897D930, "pes6_resume_0897D930");
     rt.register_function(0x0897D9ACu, pes6_resume_0897D9AC, "pes6_resume_0897D9AC");
     rt.register_function(0x0897D9C0u, pes6_resume_0897D9C0, "pes6_resume_0897D9C0");
-    rt.register_function(0x0897D9D8u, pes6_resume_0897D9D8, "pes6_resume_0897D9D8");
     rt.register_function(0x0897DA20u, pes6_resume_0897DA20, "pes6_resume_0897DA20");
     rt.register_function(0x0897DA34u, pes6_resume_0897DA34, "pes6_resume_0897DA34");
     rt.register_function(0x0897DA88u, pes6_resume_0897DA88, "pes6_resume_0897DA88");
@@ -306660,7 +300854,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897DC44u, pes6_resume_0897DC44, "pes6_resume_0897DC44");
     rt.register_function(0x0897DC60u, pes6_resume_0897DC60, "pes6_resume_0897DC60");
     rt.register_function(0x0897DC88u, pes6_resume_0897DC88, "pes6_resume_0897DC88");
-    rt.register_function(0x0897DC9Cu, pes6_resume_0897DC9C, "pes6_resume_0897DC9C");
     rt.register_function(0x0897DD14u, pes6_resume_0897DD14, "pes6_resume_0897DD14");
     rt.register_function(0x0897DD3Cu, pes6_resume_0897DD3C, "pes6_resume_0897DD3C");
     rt.register_function(0x0897DD40u, pes6_resume_0897DD40, "pes6_resume_0897DD40");
@@ -306668,8 +300861,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897DF80u, pes6_resume_0897DF80, "pes6_resume_0897DF80");
     rt.register_function(0x0897DFC4u, pes6_resume_0897DFC4, "pes6_resume_0897DFC4");
     rt.register_function(0x0897DFD4u, pes6_resume_0897DFD4, "pes6_resume_0897DFD4");
-    rt.register_function(0x0897DFF4u, pes6_resume_0897DFF4, "pes6_resume_0897DFF4");
-    rt.register_function(0x0897E000u, pes6_resume_0897E000, "pes6_resume_0897E000");
     rt.register_function(0x0897E030u, pes6_resume_0897E030, "pes6_resume_0897E030");
     rt.register_function(0x0897E048u, pes6_resume_0897E048, "pes6_resume_0897E048");
     rt.register_function(0x0897E04Cu, pes6_resume_0897E04C, "pes6_resume_0897E04C");
@@ -306708,10 +300899,13 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897E720u, pes6_resume_0897E720, "pes6_resume_0897E720");
     rt.register_function(0x0897E748u, pes6_resume_0897E748, "pes6_resume_0897E748");
     rt.register_function(0x0897E78Cu, pes6_resume_0897E78C, "pes6_resume_0897E78C");
+    rt.register_function(0x0897E858u, pes6_resume_0897E858, "pes6_resume_0897E858");
     rt.register_function(0x0897E864u, pes6_resume_0897E864, "pes6_resume_0897E864");
     rt.register_function(0x0897E8BCu, pes6_resume_0897E8BC, "pes6_resume_0897E8BC");
     rt.register_function(0x0897E8F4u, pes6_resume_0897E8F4, "pes6_resume_0897E8F4");
     rt.register_function(0x0897E930u, pes6_resume_0897E930, "pes6_resume_0897E930");
+    rt.register_function(0x0897E96Cu, pes6_resume_0897E96C, "pes6_resume_0897E96C");
+    rt.register_function(0x0897E978u, pes6_resume_0897E978, "pes6_resume_0897E978");
     rt.register_function(0x0897E99Cu, pes6_resume_0897E99C, "pes6_resume_0897E99C");
     rt.register_function(0x0897E9D4u, pes6_resume_0897E9D4, "pes6_resume_0897E9D4");
     rt.register_function(0x0897EA04u, pes6_resume_0897EA04, "pes6_resume_0897EA04");
@@ -306720,8 +300914,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897EAB4u, pes6_resume_0897EAB4, "pes6_resume_0897EAB4");
     rt.register_function(0x0897EAE4u, pes6_resume_0897EAE4, "pes6_resume_0897EAE4");
     rt.register_function(0x0897EAE8u, pes6_resume_0897EAE8, "pes6_resume_0897EAE8");
-    rt.register_function(0x0897EB08u, pes6_resume_0897EB08, "pes6_resume_0897EB08");
-    rt.register_function(0x0897EB1Cu, pes6_resume_0897EB1C, "pes6_resume_0897EB1C");
     rt.register_function(0x0897EB30u, pes6_resume_0897EB30, "pes6_resume_0897EB30");
     rt.register_function(0x0897EB4Cu, pes6_resume_0897EB4C, "pes6_resume_0897EB4C");
     rt.register_function(0x0897EB50u, pes6_resume_0897EB50, "pes6_resume_0897EB50");
@@ -306751,7 +300943,9 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897F118u, pes6_resume_0897F118, "pes6_resume_0897F118");
     rt.register_function(0x0897F134u, pes6_resume_0897F134, "pes6_resume_0897F134");
     rt.register_function(0x0897F150u, pes6_resume_0897F150, "pes6_resume_0897F150");
+    rt.register_function(0x0897F170u, pes6_resume_0897F170, "pes6_resume_0897F170");
     rt.register_function(0x0897F1C8u, pes6_resume_0897F1C8, "pes6_resume_0897F1C8");
+    rt.register_function(0x0897F208u, pes6_resume_0897F208, "pes6_resume_0897F208");
     rt.register_function(0x0897F248u, pes6_resume_0897F248, "pes6_resume_0897F248");
     rt.register_function(0x0897F268u, pes6_resume_0897F268, "pes6_resume_0897F268");
     rt.register_function(0x0897F298u, pes6_resume_0897F298, "pes6_resume_0897F298");
@@ -306769,6 +300963,8 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0897F500u, pes6_resume_0897F500, "pes6_resume_0897F500");
     rt.register_function(0x0897F51Cu, pes6_resume_0897F51C, "pes6_resume_0897F51C");
     rt.register_function(0x0897F538u, pes6_resume_0897F538, "pes6_resume_0897F538");
+    rt.register_function(0x0897F564u, pes6_resume_0897F564, "pes6_resume_0897F564");
+    rt.register_function(0x0897F594u, pes6_resume_0897F594, "pes6_resume_0897F594");
     rt.register_function(0x0897F5A4u, pes6_resume_0897F5A4, "pes6_resume_0897F5A4");
     rt.register_function(0x0897F5FCu, pes6_resume_0897F5FC, "pes6_resume_0897F5FC");
     rt.register_function(0x0897F600u, pes6_resume_0897F600, "pes6_resume_0897F600");
@@ -306793,12 +300989,10 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08980024u, pes6_resume_08980024, "pes6_resume_08980024");
     rt.register_function(0x089800F8u, pes6_resume_089800F8, "pes6_resume_089800F8");
     rt.register_function(0x08980148u, pes6_resume_08980148, "pes6_resume_08980148");
-    rt.register_function(0x0898016Cu, pes6_resume_0898016C, "pes6_resume_0898016C");
     rt.register_function(0x089801E0u, pes6_resume_089801E0, "pes6_resume_089801E0");
     rt.register_function(0x089801F4u, pes6_resume_089801F4, "pes6_resume_089801F4");
     rt.register_function(0x0898024Cu, pes6_resume_0898024C, "pes6_resume_0898024C");
     rt.register_function(0x08980284u, pes6_resume_08980284, "pes6_resume_08980284");
-    rt.register_function(0x089802B0u, pes6_resume_089802B0, "pes6_resume_089802B0");
     rt.register_function(0x089802F0u, pes6_resume_089802F0, "pes6_resume_089802F0");
     rt.register_function(0x08980304u, pes6_resume_08980304, "pes6_resume_08980304");
     rt.register_function(0x08980378u, pes6_resume_08980378, "pes6_resume_08980378");
@@ -306810,21 +301004,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089804A0u, pes6_resume_089804A0, "pes6_resume_089804A0");
     rt.register_function(0x089804B8u, pes6_resume_089804B8, "pes6_resume_089804B8");
     rt.register_function(0x08980508u, pes6_resume_08980508, "pes6_resume_08980508");
-    rt.register_function(0x08980514u, pes6_resume_08980514, "pes6_resume_08980514");
-    rt.register_function(0x08980544u, pes6_resume_08980544, "pes6_resume_08980544");
-    rt.register_function(0x08980550u, pes6_resume_08980550, "pes6_resume_08980550");
-    rt.register_function(0x08980578u, pes6_resume_08980578, "pes6_resume_08980578");
-    rt.register_function(0x089805E4u, pes6_resume_089805E4, "pes6_resume_089805E4");
-    rt.register_function(0x08980690u, pes6_resume_08980690, "pes6_resume_08980690");
-    rt.register_function(0x089806DCu, pes6_resume_089806DC, "pes6_resume_089806DC");
-    rt.register_function(0x0898071Cu, pes6_resume_0898071C, "pes6_resume_0898071C");
-    rt.register_function(0x08980744u, pes6_resume_08980744, "pes6_resume_08980744");
-    rt.register_function(0x08980750u, pes6_resume_08980750, "pes6_resume_08980750");
-    rt.register_function(0x089807A8u, pes6_resume_089807A8, "pes6_resume_089807A8");
-    rt.register_function(0x089807BCu, pes6_resume_089807BC, "pes6_resume_089807BC");
-    rt.register_function(0x089807CCu, pes6_resume_089807CC, "pes6_resume_089807CC");
-    rt.register_function(0x08980820u, pes6_resume_08980820, "pes6_resume_08980820");
-    rt.register_function(0x08980830u, pes6_resume_08980830, "pes6_resume_08980830");
     rt.register_function(0x08980924u, pes6_resume_08980924, "pes6_resume_08980924");
     rt.register_function(0x08980970u, pes6_resume_08980970, "pes6_resume_08980970");
     rt.register_function(0x089809C8u, pes6_resume_089809C8, "pes6_resume_089809C8");
@@ -306859,7 +301038,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08980E84u, pes6_resume_08980E84, "pes6_resume_08980E84");
     rt.register_function(0x08980E9Cu, pes6_resume_08980E9C, "pes6_resume_08980E9C");
     rt.register_function(0x08980EB8u, pes6_resume_08980EB8, "pes6_resume_08980EB8");
-    rt.register_function(0x08980EDCu, pes6_resume_08980EDC, "pes6_resume_08980EDC");
     rt.register_function(0x08980F50u, pes6_resume_08980F50, "pes6_resume_08980F50");
     rt.register_function(0x08980FF0u, pes6_resume_08980FF0, "pes6_resume_08980FF0");
     rt.register_function(0x08981034u, pes6_resume_08981034, "pes6_resume_08981034");
@@ -306894,26 +301072,11 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08981C74u, pes6_resume_08981C74, "pes6_resume_08981C74");
     rt.register_function(0x08981C84u, pes6_resume_08981C84, "pes6_resume_08981C84");
     rt.register_function(0x08981CC8u, pes6_resume_08981CC8, "pes6_resume_08981CC8");
-    rt.register_function(0x08981CECu, pes6_resume_08981CEC, "pes6_resume_08981CEC");
-    rt.register_function(0x08981D04u, pes6_resume_08981D04, "pes6_resume_08981D04");
-    rt.register_function(0x08981D10u, pes6_resume_08981D10, "pes6_resume_08981D10");
-    rt.register_function(0x08981D40u, pes6_resume_08981D40, "pes6_resume_08981D40");
     rt.register_function(0x08981D88u, pes6_resume_08981D88, "pes6_resume_08981D88");
     rt.register_function(0x08981DD4u, pes6_resume_08981DD4, "pes6_resume_08981DD4");
     rt.register_function(0x08981DD8u, pes6_resume_08981DD8, "pes6_resume_08981DD8");
     rt.register_function(0x08981DE8u, pes6_resume_08981DE8, "pes6_resume_08981DE8");
     rt.register_function(0x08981E2Cu, pes6_resume_08981E2C, "pes6_resume_08981E2C");
-    rt.register_function(0x08981E38u, pes6_resume_08981E38, "pes6_resume_08981E38");
-    rt.register_function(0x08981E68u, pes6_resume_08981E68, "pes6_resume_08981E68");
-    rt.register_function(0x08981EBCu, pes6_resume_08981EBC, "pes6_resume_08981EBC");
-    rt.register_function(0x08981EC0u, pes6_resume_08981EC0, "pes6_resume_08981EC0");
-    rt.register_function(0x08981ED0u, pes6_resume_08981ED0, "pes6_resume_08981ED0");
-    rt.register_function(0x08981F1Cu, pes6_resume_08981F1C, "pes6_resume_08981F1C");
-    rt.register_function(0x08981F20u, pes6_resume_08981F20, "pes6_resume_08981F20");
-    rt.register_function(0x08981F2Cu, pes6_resume_08981F2C, "pes6_resume_08981F2C");
-    rt.register_function(0x08981F74u, pes6_resume_08981F74, "pes6_resume_08981F74");
-    rt.register_function(0x08981FB4u, pes6_resume_08981FB4, "pes6_resume_08981FB4");
-    rt.register_function(0x08981FF0u, pes6_resume_08981FF0, "pes6_resume_08981FF0");
     rt.register_function(0x0898214Cu, pes6_resume_0898214C, "pes6_resume_0898214C");
     rt.register_function(0x08982190u, pes6_resume_08982190, "pes6_resume_08982190");
     rt.register_function(0x089821A4u, pes6_resume_089821A4, "pes6_resume_089821A4");
@@ -306921,64 +301084,16 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089821E8u, pes6_resume_089821E8, "pes6_resume_089821E8");
     rt.register_function(0x089821F8u, pes6_resume_089821F8, "pes6_resume_089821F8");
     rt.register_function(0x08982238u, pes6_resume_08982238, "pes6_resume_08982238");
-    rt.register_function(0x08982274u, pes6_resume_08982274, "pes6_resume_08982274");
-    rt.register_function(0x0898228Cu, pes6_resume_0898228C, "pes6_resume_0898228C");
-    rt.register_function(0x08982298u, pes6_resume_08982298, "pes6_resume_08982298");
-    rt.register_function(0x089822C8u, pes6_resume_089822C8, "pes6_resume_089822C8");
     rt.register_function(0x0898230Cu, pes6_resume_0898230C, "pes6_resume_0898230C");
     rt.register_function(0x0898234Cu, pes6_resume_0898234C, "pes6_resume_0898234C");
     rt.register_function(0x08982350u, pes6_resume_08982350, "pes6_resume_08982350");
     rt.register_function(0x08982360u, pes6_resume_08982360, "pes6_resume_08982360");
     rt.register_function(0x089823A0u, pes6_resume_089823A0, "pes6_resume_089823A0");
-    rt.register_function(0x089823A8u, pes6_resume_089823A8, "pes6_resume_089823A8");
-    rt.register_function(0x089823D4u, pes6_resume_089823D4, "pes6_resume_089823D4");
-    rt.register_function(0x08982420u, pes6_resume_08982420, "pes6_resume_08982420");
-    rt.register_function(0x08982424u, pes6_resume_08982424, "pes6_resume_08982424");
-    rt.register_function(0x08982434u, pes6_resume_08982434, "pes6_resume_08982434");
-    rt.register_function(0x08982474u, pes6_resume_08982474, "pes6_resume_08982474");
-    rt.register_function(0x0898247Cu, pes6_resume_0898247C, "pes6_resume_0898247C");
-    rt.register_function(0x0898249Cu, pes6_resume_0898249C, "pes6_resume_0898249C");
-    rt.register_function(0x089824D0u, pes6_resume_089824D0, "pes6_resume_089824D0");
-    rt.register_function(0x08982528u, pes6_resume_08982528, "pes6_resume_08982528");
-    rt.register_function(0x08982530u, pes6_resume_08982530, "pes6_resume_08982530");
-    rt.register_function(0x08982564u, pes6_resume_08982564, "pes6_resume_08982564");
-    rt.register_function(0x089825B8u, pes6_resume_089825B8, "pes6_resume_089825B8");
-    rt.register_function(0x089825BCu, pes6_resume_089825BC, "pes6_resume_089825BC");
-    rt.register_function(0x089826B8u, pes6_resume_089826B8, "pes6_resume_089826B8");
-    rt.register_function(0x089826CCu, pes6_resume_089826CC, "pes6_resume_089826CC");
-    rt.register_function(0x08982728u, pes6_resume_08982728, "pes6_resume_08982728");
-    rt.register_function(0x08982744u, pes6_resume_08982744, "pes6_resume_08982744");
-    rt.register_function(0x08982754u, pes6_resume_08982754, "pes6_resume_08982754");
     rt.register_function(0x0898280Cu, pes6_resume_0898280C, "pes6_resume_0898280C");
-    rt.register_function(0x08982830u, pes6_resume_08982830, "pes6_resume_08982830");
     rt.register_function(0x089828A4u, pes6_resume_089828A4, "pes6_resume_089828A4");
     rt.register_function(0x089828C8u, pes6_resume_089828C8, "pes6_resume_089828C8");
     rt.register_function(0x089828F0u, pes6_resume_089828F0, "pes6_resume_089828F0");
-    rt.register_function(0x08982958u, pes6_resume_08982958, "pes6_resume_08982958");
-    rt.register_function(0x089829C4u, pes6_resume_089829C4, "pes6_resume_089829C4");
-    rt.register_function(0x089829D0u, pes6_resume_089829D0, "pes6_resume_089829D0");
-    rt.register_function(0x089829F4u, pes6_resume_089829F4, "pes6_resume_089829F4");
-    rt.register_function(0x08982A24u, pes6_resume_08982A24, "pes6_resume_08982A24");
-    rt.register_function(0x08982A44u, pes6_resume_08982A44, "pes6_resume_08982A44");
-    rt.register_function(0x08982A58u, pes6_resume_08982A58, "pes6_resume_08982A58");
-    rt.register_function(0x08982A5Cu, pes6_resume_08982A5C, "pes6_resume_08982A5C");
-    rt.register_function(0x08982A90u, pes6_resume_08982A90, "pes6_resume_08982A90");
-    rt.register_function(0x08982AA4u, pes6_resume_08982AA4, "pes6_resume_08982AA4");
-    rt.register_function(0x08982AA8u, pes6_resume_08982AA8, "pes6_resume_08982AA8");
-    rt.register_function(0x08982ABCu, pes6_resume_08982ABC, "pes6_resume_08982ABC");
-    rt.register_function(0x08982AC4u, pes6_resume_08982AC4, "pes6_resume_08982AC4");
-    rt.register_function(0x08982AD4u, pes6_resume_08982AD4, "pes6_resume_08982AD4");
     rt.register_function(0x08982B28u, pes6_resume_08982B28, "pes6_resume_08982B28");
-    rt.register_function(0x08982BA0u, pes6_resume_08982BA0, "pes6_resume_08982BA0");
-    rt.register_function(0x08982BD8u, pes6_resume_08982BD8, "pes6_resume_08982BD8");
-    rt.register_function(0x08982C04u, pes6_resume_08982C04, "pes6_resume_08982C04");
-    rt.register_function(0x08982C44u, pes6_resume_08982C44, "pes6_resume_08982C44");
-    rt.register_function(0x08982CD4u, pes6_resume_08982CD4, "pes6_resume_08982CD4");
-    rt.register_function(0x08982CDCu, pes6_resume_08982CDC, "pes6_resume_08982CDC");
-    rt.register_function(0x08982D3Cu, pes6_resume_08982D3C, "pes6_resume_08982D3C");
-    rt.register_function(0x08982D88u, pes6_resume_08982D88, "pes6_resume_08982D88");
-    rt.register_function(0x08982DB8u, pes6_resume_08982DB8, "pes6_resume_08982DB8");
-    rt.register_function(0x08982DCCu, pes6_resume_08982DCC, "pes6_resume_08982DCC");
     rt.register_function(0x08982E28u, pes6_resume_08982E28, "pes6_resume_08982E28");
     rt.register_function(0x08982E78u, pes6_resume_08982E78, "pes6_resume_08982E78");
     rt.register_function(0x08982E7Cu, pes6_resume_08982E7C, "pes6_resume_08982E7C");
@@ -306995,11 +301110,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089830E0u, pes6_resume_089830E0, "pes6_resume_089830E0");
     rt.register_function(0x089830ECu, pes6_resume_089830EC, "pes6_resume_089830EC");
     rt.register_function(0x0898312Cu, pes6_resume_0898312C, "pes6_resume_0898312C");
-    rt.register_function(0x08983130u, pes6_resume_08983130, "pes6_resume_08983130");
     rt.register_function(0x0898314Cu, pes6_resume_0898314C, "pes6_resume_0898314C");
-    rt.register_function(0x0898316Cu, pes6_resume_0898316C, "pes6_resume_0898316C");
-    rt.register_function(0x08983188u, pes6_resume_08983188, "pes6_resume_08983188");
-    rt.register_function(0x089831A0u, pes6_resume_089831A0, "pes6_resume_089831A0");
     rt.register_function(0x089832CCu, pes6_resume_089832CC, "pes6_resume_089832CC");
     rt.register_function(0x08983308u, pes6_resume_08983308, "pes6_resume_08983308");
     rt.register_function(0x08983310u, pes6_resume_08983310, "pes6_resume_08983310");
@@ -307009,19 +301120,9 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08983454u, pes6_resume_08983454, "pes6_resume_08983454");
     rt.register_function(0x0898349Cu, pes6_resume_0898349C, "pes6_resume_0898349C");
     rt.register_function(0x089834B4u, pes6_resume_089834B4, "pes6_resume_089834B4");
-    rt.register_function(0x089834C4u, pes6_resume_089834C4, "pes6_resume_089834C4");
-    rt.register_function(0x089834E8u, pes6_resume_089834E8, "pes6_resume_089834E8");
-    rt.register_function(0x08983500u, pes6_resume_08983500, "pes6_resume_08983500");
     rt.register_function(0x0898353Cu, pes6_resume_0898353C, "pes6_resume_0898353C");
     rt.register_function(0x08983568u, pes6_resume_08983568, "pes6_resume_08983568");
-    rt.register_function(0x089835C0u, pes6_resume_089835C0, "pes6_resume_089835C0");
     rt.register_function(0x08983658u, pes6_resume_08983658, "pes6_resume_08983658");
-    rt.register_function(0x08983664u, pes6_resume_08983664, "pes6_resume_08983664");
-    rt.register_function(0x08983688u, pes6_resume_08983688, "pes6_resume_08983688");
-    rt.register_function(0x089836C0u, pes6_resume_089836C0, "pes6_resume_089836C0");
-    rt.register_function(0x089836D0u, pes6_resume_089836D0, "pes6_resume_089836D0");
-    rt.register_function(0x089836DCu, pes6_resume_089836DC, "pes6_resume_089836DC");
-    rt.register_function(0x089836E8u, pes6_resume_089836E8, "pes6_resume_089836E8");
     rt.register_function(0x089837D0u, pes6_resume_089837D0, "pes6_resume_089837D0");
     rt.register_function(0x089837DCu, pes6_resume_089837DC, "pes6_resume_089837DC");
     rt.register_function(0x08983858u, pes6_resume_08983858, "pes6_resume_08983858");
@@ -307035,11 +301136,9 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08983A78u, pes6_resume_08983A78, "pes6_resume_08983A78");
     rt.register_function(0x08983A84u, pes6_resume_08983A84, "pes6_resume_08983A84");
     rt.register_function(0x08983AF8u, pes6_resume_08983AF8, "pes6_resume_08983AF8");
-    rt.register_function(0x08983B04u, pes6_resume_08983B04, "pes6_resume_08983B04");
     rt.register_function(0x08983B4Cu, pes6_resume_08983B4C, "pes6_resume_08983B4C");
     rt.register_function(0x08983BCCu, pes6_resume_08983BCC, "pes6_resume_08983BCC");
     rt.register_function(0x08983C10u, pes6_resume_08983C10, "pes6_resume_08983C10");
-    rt.register_function(0x08983C2Cu, pes6_resume_08983C2C, "pes6_resume_08983C2C");
     rt.register_function(0x08983CA0u, pes6_resume_08983CA0, "pes6_resume_08983CA0");
     rt.register_function(0x08983CB4u, pes6_resume_08983CB4, "pes6_resume_08983CB4");
     rt.register_function(0x08983CE8u, pes6_resume_08983CE8, "pes6_resume_08983CE8");
@@ -307055,34 +301154,21 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08983EECu, pes6_resume_08983EEC, "pes6_resume_08983EEC");
     rt.register_function(0x08983F24u, pes6_resume_08983F24, "pes6_resume_08983F24");
     rt.register_function(0x08983FF4u, pes6_resume_08983FF4, "pes6_resume_08983FF4");
-    rt.register_function(0x08984018u, pes6_resume_08984018, "pes6_resume_08984018");
-    rt.register_function(0x08984020u, pes6_resume_08984020, "pes6_resume_08984020");
-    rt.register_function(0x0898402Cu, pes6_resume_0898402C, "pes6_resume_0898402C");
-    rt.register_function(0x08984034u, pes6_resume_08984034, "pes6_resume_08984034");
-    rt.register_function(0x08984044u, pes6_resume_08984044, "pes6_resume_08984044");
-    rt.register_function(0x08984050u, pes6_resume_08984050, "pes6_resume_08984050");
-    rt.register_function(0x0898405Cu, pes6_resume_0898405C, "pes6_resume_0898405C");
-    rt.register_function(0x0898407Cu, pes6_resume_0898407C, "pes6_resume_0898407C");
-    rt.register_function(0x0898408Cu, pes6_resume_0898408C, "pes6_resume_0898408C");
     rt.register_function(0x089840DCu, pes6_resume_089840DC, "pes6_resume_089840DC");
     rt.register_function(0x089840E4u, pes6_resume_089840E4, "pes6_resume_089840E4");
     rt.register_function(0x089841C0u, pes6_resume_089841C0, "pes6_resume_089841C0");
     rt.register_function(0x0898420Cu, pes6_resume_0898420C, "pes6_resume_0898420C");
+    rt.register_function(0x08984210u, pes6_resume_08984210, "pes6_resume_08984210");
     rt.register_function(0x089842DCu, pes6_resume_089842DC, "pes6_resume_089842DC");
     rt.register_function(0x089842E8u, pes6_resume_089842E8, "pes6_resume_089842E8");
     rt.register_function(0x0898430Cu, pes6_resume_0898430C, "pes6_resume_0898430C");
     rt.register_function(0x08984328u, pes6_resume_08984328, "pes6_resume_08984328");
     rt.register_function(0x0898433Cu, pes6_resume_0898433C, "pes6_resume_0898433C");
     rt.register_function(0x08984348u, pes6_resume_08984348, "pes6_resume_08984348");
-    rt.register_function(0x089843ECu, pes6_resume_089843EC, "pes6_resume_089843EC");
     rt.register_function(0x08984488u, pes6_resume_08984488, "pes6_resume_08984488");
     rt.register_function(0x0898449Cu, pes6_resume_0898449C, "pes6_resume_0898449C");
     rt.register_function(0x08984528u, pes6_resume_08984528, "pes6_resume_08984528");
     rt.register_function(0x08984538u, pes6_resume_08984538, "pes6_resume_08984538");
-    rt.register_function(0x08984574u, pes6_resume_08984574, "pes6_resume_08984574");
-    rt.register_function(0x08984614u, pes6_resume_08984614, "pes6_resume_08984614");
-    rt.register_function(0x08984620u, pes6_resume_08984620, "pes6_resume_08984620");
-    rt.register_function(0x08984628u, pes6_resume_08984628, "pes6_resume_08984628");
     rt.register_function(0x089846ECu, pes6_resume_089846EC, "pes6_resume_089846EC");
     rt.register_function(0x08984744u, pes6_resume_08984744, "pes6_resume_08984744");
     rt.register_function(0x08984748u, pes6_resume_08984748, "pes6_resume_08984748");
@@ -307098,7 +301184,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08984BA8u, pes6_resume_08984BA8, "pes6_resume_08984BA8");
     rt.register_function(0x08984CE4u, pes6_resume_08984CE4, "pes6_resume_08984CE4");
     rt.register_function(0x08984CECu, pes6_resume_08984CEC, "pes6_resume_08984CEC");
-    rt.register_function(0x08984D1Cu, pes6_resume_08984D1C, "pes6_resume_08984D1C");
     rt.register_function(0x08984D48u, pes6_resume_08984D48, "pes6_resume_08984D48");
     rt.register_function(0x08984D64u, pes6_resume_08984D64, "pes6_resume_08984D64");
     rt.register_function(0x08984E18u, pes6_resume_08984E18, "pes6_resume_08984E18");
@@ -307149,22 +301234,12 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0898643Cu, pes6_resume_0898643C, "pes6_resume_0898643C");
     rt.register_function(0x0898646Cu, pes6_resume_0898646C, "pes6_resume_0898646C");
     rt.register_function(0x089866C4u, pes6_resume_089866C4, "pes6_resume_089866C4");
-    rt.register_function(0x08986768u, pes6_resume_08986768, "pes6_resume_08986768");
-    rt.register_function(0x08986810u, pes6_resume_08986810, "pes6_resume_08986810");
-    rt.register_function(0x08986820u, pes6_resume_08986820, "pes6_resume_08986820");
-    rt.register_function(0x089868F4u, pes6_resume_089868F4, "pes6_resume_089868F4");
     rt.register_function(0x08986A34u, pes6_resume_08986A34, "pes6_resume_08986A34");
     rt.register_function(0x08986A4Cu, pes6_resume_08986A4C, "pes6_resume_08986A4C");
     rt.register_function(0x08986A74u, pes6_resume_08986A74, "pes6_resume_08986A74");
     rt.register_function(0x08986AB8u, pes6_resume_08986AB8, "pes6_resume_08986AB8");
-    rt.register_function(0x08986AD4u, pes6_resume_08986AD4, "pes6_resume_08986AD4");
-    rt.register_function(0x08986AE4u, pes6_resume_08986AE4, "pes6_resume_08986AE4");
     rt.register_function(0x08986BBCu, pes6_resume_08986BBC, "pes6_resume_08986BBC");
     rt.register_function(0x08986C74u, pes6_resume_08986C74, "pes6_resume_08986C74");
-    rt.register_function(0x08986CACu, pes6_resume_08986CAC, "pes6_resume_08986CAC");
-    rt.register_function(0x08986CF0u, pes6_resume_08986CF0, "pes6_resume_08986CF0");
-    rt.register_function(0x08986D40u, pes6_resume_08986D40, "pes6_resume_08986D40");
-    rt.register_function(0x08986D48u, pes6_resume_08986D48, "pes6_resume_08986D48");
     rt.register_function(0x08986E60u, pes6_resume_08986E60, "pes6_resume_08986E60");
     rt.register_function(0x08986ED4u, pes6_resume_08986ED4, "pes6_resume_08986ED4");
     rt.register_function(0x08986F98u, pes6_resume_08986F98, "pes6_resume_08986F98");
@@ -307181,30 +301256,11 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089875CCu, pes6_resume_089875CC, "pes6_resume_089875CC");
     rt.register_function(0x08987694u, pes6_resume_08987694, "pes6_resume_08987694");
     rt.register_function(0x089876A8u, pes6_resume_089876A8, "pes6_resume_089876A8");
-    rt.register_function(0x089876D8u, pes6_resume_089876D8, "pes6_resume_089876D8");
     rt.register_function(0x08987714u, pes6_resume_08987714, "pes6_resume_08987714");
     rt.register_function(0x0898771Cu, pes6_resume_0898771C, "pes6_resume_0898771C");
     rt.register_function(0x08987750u, pes6_resume_08987750, "pes6_resume_08987750");
     rt.register_function(0x08987778u, pes6_resume_08987778, "pes6_resume_08987778");
     rt.register_function(0x08987790u, pes6_resume_08987790, "pes6_resume_08987790");
-    rt.register_function(0x08987798u, pes6_resume_08987798, "pes6_resume_08987798");
-    rt.register_function(0x089877C8u, pes6_resume_089877C8, "pes6_resume_089877C8");
-    rt.register_function(0x089877D8u, pes6_resume_089877D8, "pes6_resume_089877D8");
-    rt.register_function(0x089877F0u, pes6_resume_089877F0, "pes6_resume_089877F0");
-    rt.register_function(0x08987804u, pes6_resume_08987804, "pes6_resume_08987804");
-    rt.register_function(0x0898783Cu, pes6_resume_0898783C, "pes6_resume_0898783C");
-    rt.register_function(0x08987858u, pes6_resume_08987858, "pes6_resume_08987858");
-    rt.register_function(0x0898787Cu, pes6_resume_0898787C, "pes6_resume_0898787C");
-    rt.register_function(0x08987898u, pes6_resume_08987898, "pes6_resume_08987898");
-    rt.register_function(0x089878ACu, pes6_resume_089878AC, "pes6_resume_089878AC");
-    rt.register_function(0x089878C8u, pes6_resume_089878C8, "pes6_resume_089878C8");
-    rt.register_function(0x089878DCu, pes6_resume_089878DC, "pes6_resume_089878DC");
-    rt.register_function(0x08987900u, pes6_resume_08987900, "pes6_resume_08987900");
-    rt.register_function(0x08987928u, pes6_resume_08987928, "pes6_resume_08987928");
-    rt.register_function(0x0898794Cu, pes6_resume_0898794C, "pes6_resume_0898794C");
-    rt.register_function(0x08987960u, pes6_resume_08987960, "pes6_resume_08987960");
-    rt.register_function(0x0898797Cu, pes6_resume_0898797C, "pes6_resume_0898797C");
-    rt.register_function(0x0898799Cu, pes6_resume_0898799C, "pes6_resume_0898799C");
     rt.register_function(0x089879B0u, pes6_resume_089879B0, "pes6_resume_089879B0");
     rt.register_function(0x08987A04u, pes6_resume_08987A04, "pes6_resume_08987A04");
     rt.register_function(0x08987A2Cu, pes6_resume_08987A2C, "pes6_resume_08987A2C");
@@ -307220,139 +301276,22 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08987B54u, pes6_resume_08987B54, "pes6_resume_08987B54");
     rt.register_function(0x08987B5Cu, pes6_resume_08987B5C, "pes6_resume_08987B5C");
     rt.register_function(0x08987B6Cu, pes6_resume_08987B6C, "pes6_resume_08987B6C");
-    rt.register_function(0x08987B74u, pes6_resume_08987B74, "pes6_resume_08987B74");
-    rt.register_function(0x08987B7Cu, pes6_resume_08987B7C, "pes6_resume_08987B7C");
-    rt.register_function(0x08987C10u, pes6_resume_08987C10, "pes6_resume_08987C10");
-    rt.register_function(0x08987C18u, pes6_resume_08987C18, "pes6_resume_08987C18");
-    rt.register_function(0x08987C2Cu, pes6_resume_08987C2C, "pes6_resume_08987C2C");
-    rt.register_function(0x08987C54u, pes6_resume_08987C54, "pes6_resume_08987C54");
-    rt.register_function(0x08987C70u, pes6_resume_08987C70, "pes6_resume_08987C70");
-    rt.register_function(0x08987C84u, pes6_resume_08987C84, "pes6_resume_08987C84");
-    rt.register_function(0x08987CA0u, pes6_resume_08987CA0, "pes6_resume_08987CA0");
-    rt.register_function(0x08987CC4u, pes6_resume_08987CC4, "pes6_resume_08987CC4");
-    rt.register_function(0x08987CD8u, pes6_resume_08987CD8, "pes6_resume_08987CD8");
-    rt.register_function(0x08987CF4u, pes6_resume_08987CF4, "pes6_resume_08987CF4");
-    rt.register_function(0x08987D10u, pes6_resume_08987D10, "pes6_resume_08987D10");
-    rt.register_function(0x08987D24u, pes6_resume_08987D24, "pes6_resume_08987D24");
-    rt.register_function(0x08987D40u, pes6_resume_08987D40, "pes6_resume_08987D40");
-    rt.register_function(0x08987D64u, pes6_resume_08987D64, "pes6_resume_08987D64");
-    rt.register_function(0x08987D80u, pes6_resume_08987D80, "pes6_resume_08987D80");
-    rt.register_function(0x08987D94u, pes6_resume_08987D94, "pes6_resume_08987D94");
-    rt.register_function(0x08987DB0u, pes6_resume_08987DB0, "pes6_resume_08987DB0");
-    rt.register_function(0x08987DC4u, pes6_resume_08987DC4, "pes6_resume_08987DC4");
-    rt.register_function(0x08987DE0u, pes6_resume_08987DE0, "pes6_resume_08987DE0");
-    rt.register_function(0x08987DF4u, pes6_resume_08987DF4, "pes6_resume_08987DF4");
-    rt.register_function(0x08987E10u, pes6_resume_08987E10, "pes6_resume_08987E10");
-    rt.register_function(0x08987E24u, pes6_resume_08987E24, "pes6_resume_08987E24");
-    rt.register_function(0x08987E38u, pes6_resume_08987E38, "pes6_resume_08987E38");
-    rt.register_function(0x08987E54u, pes6_resume_08987E54, "pes6_resume_08987E54");
-    rt.register_function(0x08987E78u, pes6_resume_08987E78, "pes6_resume_08987E78");
-    rt.register_function(0x08987E8Cu, pes6_resume_08987E8C, "pes6_resume_08987E8C");
-    rt.register_function(0x08987EA8u, pes6_resume_08987EA8, "pes6_resume_08987EA8");
-    rt.register_function(0x08987EBCu, pes6_resume_08987EBC, "pes6_resume_08987EBC");
-    rt.register_function(0x08987ED0u, pes6_resume_08987ED0, "pes6_resume_08987ED0");
-    rt.register_function(0x08987EECu, pes6_resume_08987EEC, "pes6_resume_08987EEC");
-    rt.register_function(0x08987F08u, pes6_resume_08987F08, "pes6_resume_08987F08");
-    rt.register_function(0x08987F50u, pes6_resume_08987F50, "pes6_resume_08987F50");
-    rt.register_function(0x08987F5Cu, pes6_resume_08987F5C, "pes6_resume_08987F5C");
-    rt.register_function(0x08987F64u, pes6_resume_08987F64, "pes6_resume_08987F64");
-    rt.register_function(0x08987FACu, pes6_resume_08987FAC, "pes6_resume_08987FAC");
-    rt.register_function(0x08987FBCu, pes6_resume_08987FBC, "pes6_resume_08987FBC");
-    rt.register_function(0x08987FD0u, pes6_resume_08987FD0, "pes6_resume_08987FD0");
-    rt.register_function(0x08987FE0u, pes6_resume_08987FE0, "pes6_resume_08987FE0");
-    rt.register_function(0x08988014u, pes6_resume_08988014, "pes6_resume_08988014");
-    rt.register_function(0x08988020u, pes6_resume_08988020, "pes6_resume_08988020");
-    rt.register_function(0x08988080u, pes6_resume_08988080, "pes6_resume_08988080");
-    rt.register_function(0x089880C0u, pes6_resume_089880C0, "pes6_resume_089880C0");
-    rt.register_function(0x089880DCu, pes6_resume_089880DC, "pes6_resume_089880DC");
-    rt.register_function(0x089880F8u, pes6_resume_089880F8, "pes6_resume_089880F8");
-    rt.register_function(0x08988114u, pes6_resume_08988114, "pes6_resume_08988114");
-    rt.register_function(0x08988170u, pes6_resume_08988170, "pes6_resume_08988170");
-    rt.register_function(0x08988184u, pes6_resume_08988184, "pes6_resume_08988184");
-    rt.register_function(0x089881A0u, pes6_resume_089881A0, "pes6_resume_089881A0");
-    rt.register_function(0x089881B4u, pes6_resume_089881B4, "pes6_resume_089881B4");
-    rt.register_function(0x089881D0u, pes6_resume_089881D0, "pes6_resume_089881D0");
-    rt.register_function(0x089881E4u, pes6_resume_089881E4, "pes6_resume_089881E4");
-    rt.register_function(0x089881F8u, pes6_resume_089881F8, "pes6_resume_089881F8");
-    rt.register_function(0x08988214u, pes6_resume_08988214, "pes6_resume_08988214");
-    rt.register_function(0x08988230u, pes6_resume_08988230, "pes6_resume_08988230");
-    rt.register_function(0x08988254u, pes6_resume_08988254, "pes6_resume_08988254");
-    rt.register_function(0x08988270u, pes6_resume_08988270, "pes6_resume_08988270");
-    rt.register_function(0x08988284u, pes6_resume_08988284, "pes6_resume_08988284");
-    rt.register_function(0x089882A0u, pes6_resume_089882A0, "pes6_resume_089882A0");
-    rt.register_function(0x089882B4u, pes6_resume_089882B4, "pes6_resume_089882B4");
-    rt.register_function(0x089882D0u, pes6_resume_089882D0, "pes6_resume_089882D0");
-    rt.register_function(0x089882E4u, pes6_resume_089882E4, "pes6_resume_089882E4");
-    rt.register_function(0x08988300u, pes6_resume_08988300, "pes6_resume_08988300");
-    rt.register_function(0x08988314u, pes6_resume_08988314, "pes6_resume_08988314");
-    rt.register_function(0x08988330u, pes6_resume_08988330, "pes6_resume_08988330");
-    rt.register_function(0x08988344u, pes6_resume_08988344, "pes6_resume_08988344");
-    rt.register_function(0x08988360u, pes6_resume_08988360, "pes6_resume_08988360");
-    rt.register_function(0x08988374u, pes6_resume_08988374, "pes6_resume_08988374");
-    rt.register_function(0x08988388u, pes6_resume_08988388, "pes6_resume_08988388");
-    rt.register_function(0x089883A4u, pes6_resume_089883A4, "pes6_resume_089883A4");
-    rt.register_function(0x089883D0u, pes6_resume_089883D0, "pes6_resume_089883D0");
-    rt.register_function(0x089883E4u, pes6_resume_089883E4, "pes6_resume_089883E4");
-    rt.register_function(0x08988400u, pes6_resume_08988400, "pes6_resume_08988400");
-    rt.register_function(0x08988414u, pes6_resume_08988414, "pes6_resume_08988414");
-    rt.register_function(0x08988428u, pes6_resume_08988428, "pes6_resume_08988428");
-    rt.register_function(0x08988444u, pes6_resume_08988444, "pes6_resume_08988444");
-    rt.register_function(0x08988464u, pes6_resume_08988464, "pes6_resume_08988464");
-    rt.register_function(0x08988480u, pes6_resume_08988480, "pes6_resume_08988480");
-    rt.register_function(0x08988494u, pes6_resume_08988494, "pes6_resume_08988494");
-    rt.register_function(0x089884B0u, pes6_resume_089884B0, "pes6_resume_089884B0");
-    rt.register_function(0x089884D0u, pes6_resume_089884D0, "pes6_resume_089884D0");
-    rt.register_function(0x089884E4u, pes6_resume_089884E4, "pes6_resume_089884E4");
-    rt.register_function(0x08988508u, pes6_resume_08988508, "pes6_resume_08988508");
-    rt.register_function(0x0898852Cu, pes6_resume_0898852C, "pes6_resume_0898852C");
-    rt.register_function(0x08988550u, pes6_resume_08988550, "pes6_resume_08988550");
-    rt.register_function(0x08988904u, pes6_resume_08988904, "pes6_resume_08988904");
-    rt.register_function(0x08988934u, pes6_resume_08988934, "pes6_resume_08988934");
     rt.register_function(0x0898896Cu, pes6_resume_0898896C, "pes6_resume_0898896C");
     rt.register_function(0x08988988u, pes6_resume_08988988, "pes6_resume_08988988");
     rt.register_function(0x0898899Cu, pes6_resume_0898899C, "pes6_resume_0898899C");
-    rt.register_function(0x089889A4u, pes6_resume_089889A4, "pes6_resume_089889A4");
-    rt.register_function(0x089889C0u, pes6_resume_089889C0, "pes6_resume_089889C0");
-    rt.register_function(0x089889DCu, pes6_resume_089889DC, "pes6_resume_089889DC");
-    rt.register_function(0x089889F0u, pes6_resume_089889F0, "pes6_resume_089889F0");
     rt.register_function(0x08988A28u, pes6_resume_08988A28, "pes6_resume_08988A28");
     rt.register_function(0x08988A44u, pes6_resume_08988A44, "pes6_resume_08988A44");
     rt.register_function(0x08988A58u, pes6_resume_08988A58, "pes6_resume_08988A58");
-    rt.register_function(0x08988A60u, pes6_resume_08988A60, "pes6_resume_08988A60");
-    rt.register_function(0x08988A7Cu, pes6_resume_08988A7C, "pes6_resume_08988A7C");
-    rt.register_function(0x08988A98u, pes6_resume_08988A98, "pes6_resume_08988A98");
-    rt.register_function(0x08988AC4u, pes6_resume_08988AC4, "pes6_resume_08988AC4");
-    rt.register_function(0x08988AD4u, pes6_resume_08988AD4, "pes6_resume_08988AD4");
-    rt.register_function(0x08988B00u, pes6_resume_08988B00, "pes6_resume_08988B00");
-    rt.register_function(0x08988B0Cu, pes6_resume_08988B0C, "pes6_resume_08988B0C");
-    rt.register_function(0x08988B14u, pes6_resume_08988B14, "pes6_resume_08988B14");
-    rt.register_function(0x08988B30u, pes6_resume_08988B30, "pes6_resume_08988B30");
-    rt.register_function(0x08988B44u, pes6_resume_08988B44, "pes6_resume_08988B44");
     rt.register_function(0x08988B80u, pes6_resume_08988B80, "pes6_resume_08988B80");
     rt.register_function(0x08988B90u, pes6_resume_08988B90, "pes6_resume_08988B90");
     rt.register_function(0x08988BACu, pes6_resume_08988BAC, "pes6_resume_08988BAC");
     rt.register_function(0x08988BC4u, pes6_resume_08988BC4, "pes6_resume_08988BC4");
     rt.register_function(0x08988BD8u, pes6_resume_08988BD8, "pes6_resume_08988BD8");
-    rt.register_function(0x08988BE8u, pes6_resume_08988BE8, "pes6_resume_08988BE8");
-    rt.register_function(0x08988BF0u, pes6_resume_08988BF0, "pes6_resume_08988BF0");
-    rt.register_function(0x08988C14u, pes6_resume_08988C14, "pes6_resume_08988C14");
-    rt.register_function(0x08988C30u, pes6_resume_08988C30, "pes6_resume_08988C30");
-    rt.register_function(0x08988C3Cu, pes6_resume_08988C3C, "pes6_resume_08988C3C");
-    rt.register_function(0x08988C48u, pes6_resume_08988C48, "pes6_resume_08988C48");
-    rt.register_function(0x08988C6Cu, pes6_resume_08988C6C, "pes6_resume_08988C6C");
-    rt.register_function(0x08988C80u, pes6_resume_08988C80, "pes6_resume_08988C80");
-    rt.register_function(0x08988CA8u, pes6_resume_08988CA8, "pes6_resume_08988CA8");
     rt.register_function(0x08988CE8u, pes6_resume_08988CE8, "pes6_resume_08988CE8");
-    rt.register_function(0x08988CF0u, pes6_resume_08988CF0, "pes6_resume_08988CF0");
     rt.register_function(0x08988D0Cu, pes6_resume_08988D0C, "pes6_resume_08988D0C");
     rt.register_function(0x08988D20u, pes6_resume_08988D20, "pes6_resume_08988D20");
     rt.register_function(0x08988D44u, pes6_resume_08988D44, "pes6_resume_08988D44");
     rt.register_function(0x08988D58u, pes6_resume_08988D58, "pes6_resume_08988D58");
-    rt.register_function(0x08988D60u, pes6_resume_08988D60, "pes6_resume_08988D60");
-    rt.register_function(0x08988D74u, pes6_resume_08988D74, "pes6_resume_08988D74");
-    rt.register_function(0x08988DC0u, pes6_resume_08988DC0, "pes6_resume_08988DC0");
-    rt.register_function(0x08988DDCu, pes6_resume_08988DDC, "pes6_resume_08988DDC");
-    rt.register_function(0x08988E0Cu, pes6_resume_08988E0C, "pes6_resume_08988E0C");
     rt.register_function(0x08988FA0u, pes6_resume_08988FA0, "pes6_resume_08988FA0");
     rt.register_function(0x08988FB8u, pes6_resume_08988FB8, "pes6_resume_08988FB8");
     rt.register_function(0x08988FC8u, pes6_resume_08988FC8, "pes6_resume_08988FC8");
@@ -307367,34 +301306,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08989118u, pes6_resume_08989118, "pes6_resume_08989118");
     rt.register_function(0x08989138u, pes6_resume_08989138, "pes6_resume_08989138");
     rt.register_function(0x08989154u, pes6_resume_08989154, "pes6_resume_08989154");
-    rt.register_function(0x089891B4u, pes6_resume_089891B4, "pes6_resume_089891B4");
-    rt.register_function(0x089891C0u, pes6_resume_089891C0, "pes6_resume_089891C0");
-    rt.register_function(0x089891CCu, pes6_resume_089891CC, "pes6_resume_089891CC");
-    rt.register_function(0x089891D4u, pes6_resume_089891D4, "pes6_resume_089891D4");
-    rt.register_function(0x089892B0u, pes6_resume_089892B0, "pes6_resume_089892B0");
-    rt.register_function(0x08989398u, pes6_resume_08989398, "pes6_resume_08989398");
-    rt.register_function(0x089893A4u, pes6_resume_089893A4, "pes6_resume_089893A4");
-    rt.register_function(0x089893C8u, pes6_resume_089893C8, "pes6_resume_089893C8");
-    rt.register_function(0x0898949Cu, pes6_resume_0898949C, "pes6_resume_0898949C");
-    rt.register_function(0x08989554u, pes6_resume_08989554, "pes6_resume_08989554");
-    rt.register_function(0x08989604u, pes6_resume_08989604, "pes6_resume_08989604");
-    rt.register_function(0x08989648u, pes6_resume_08989648, "pes6_resume_08989648");
-    rt.register_function(0x08989650u, pes6_resume_08989650, "pes6_resume_08989650");
-    rt.register_function(0x08989708u, pes6_resume_08989708, "pes6_resume_08989708");
-    rt.register_function(0x08989754u, pes6_resume_08989754, "pes6_resume_08989754");
-    rt.register_function(0x089897ACu, pes6_resume_089897AC, "pes6_resume_089897AC");
-    rt.register_function(0x089898D0u, pes6_resume_089898D0, "pes6_resume_089898D0");
-    rt.register_function(0x08989908u, pes6_resume_08989908, "pes6_resume_08989908");
-    rt.register_function(0x0898993Cu, pes6_resume_0898993C, "pes6_resume_0898993C");
-    rt.register_function(0x0898996Cu, pes6_resume_0898996C, "pes6_resume_0898996C");
-    rt.register_function(0x08989984u, pes6_resume_08989984, "pes6_resume_08989984");
-    rt.register_function(0x08989994u, pes6_resume_08989994, "pes6_resume_08989994");
-    rt.register_function(0x089899ACu, pes6_resume_089899AC, "pes6_resume_089899AC");
-    rt.register_function(0x089899C8u, pes6_resume_089899C8, "pes6_resume_089899C8");
-    rt.register_function(0x089899D0u, pes6_resume_089899D0, "pes6_resume_089899D0");
-    rt.register_function(0x089899D8u, pes6_resume_089899D8, "pes6_resume_089899D8");
-    rt.register_function(0x089899E8u, pes6_resume_089899E8, "pes6_resume_089899E8");
-    rt.register_function(0x089899F4u, pes6_resume_089899F4, "pes6_resume_089899F4");
     rt.register_function(0x08989B08u, pes6_resume_08989B08, "pes6_resume_08989B08");
     rt.register_function(0x08989B14u, pes6_resume_08989B14, "pes6_resume_08989B14");
     rt.register_function(0x08989B44u, pes6_resume_08989B44, "pes6_resume_08989B44");
@@ -307406,49 +301317,19 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08989BE8u, pes6_resume_08989BE8, "pes6_resume_08989BE8");
     rt.register_function(0x08989C14u, pes6_resume_08989C14, "pes6_resume_08989C14");
     rt.register_function(0x08989C28u, pes6_resume_08989C28, "pes6_resume_08989C28");
+    rt.register_function(0x08989C4Cu, pes6_resume_08989C4C, "pes6_resume_08989C4C");
     rt.register_function(0x08989CC8u, pes6_resume_08989CC8, "pes6_resume_08989CC8");
     rt.register_function(0x08989CECu, pes6_resume_08989CEC, "pes6_resume_08989CEC");
     rt.register_function(0x08989D80u, pes6_resume_08989D80, "pes6_resume_08989D80");
     rt.register_function(0x08989DB0u, pes6_resume_08989DB0, "pes6_resume_08989DB0");
     rt.register_function(0x08989DE0u, pes6_resume_08989DE0, "pes6_resume_08989DE0");
-    rt.register_function(0x08989EB4u, pes6_resume_08989EB4, "pes6_resume_08989EB4");
-    rt.register_function(0x08989EE8u, pes6_resume_08989EE8, "pes6_resume_08989EE8");
-    rt.register_function(0x08989FA0u, pes6_resume_08989FA0, "pes6_resume_08989FA0");
-    rt.register_function(0x08989FC0u, pes6_resume_08989FC0, "pes6_resume_08989FC0");
-    rt.register_function(0x08989FFCu, pes6_resume_08989FFC, "pes6_resume_08989FFC");
-    rt.register_function(0x0898A0CCu, pes6_resume_0898A0CC, "pes6_resume_0898A0CC");
     rt.register_function(0x0898A100u, pes6_resume_0898A100, "pes6_resume_0898A100");
     rt.register_function(0x0898A144u, pes6_resume_0898A144, "pes6_resume_0898A144");
     rt.register_function(0x0898A174u, pes6_resume_0898A174, "pes6_resume_0898A174");
     rt.register_function(0x0898A17Cu, pes6_resume_0898A17C, "pes6_resume_0898A17C");
     rt.register_function(0x0898A1A0u, pes6_resume_0898A1A0, "pes6_resume_0898A1A0");
     rt.register_function(0x0898A234u, pes6_resume_0898A234, "pes6_resume_0898A234");
-    rt.register_function(0x0898A288u, pes6_resume_0898A288, "pes6_resume_0898A288");
     rt.register_function(0x0898A2F0u, pes6_resume_0898A2F0, "pes6_resume_0898A2F0");
-    rt.register_function(0x0898A3DCu, pes6_resume_0898A3DC, "pes6_resume_0898A3DC");
-    rt.register_function(0x0898A3E4u, pes6_resume_0898A3E4, "pes6_resume_0898A3E4");
-    rt.register_function(0x0898A3ECu, pes6_resume_0898A3EC, "pes6_resume_0898A3EC");
-    rt.register_function(0x0898A40Cu, pes6_resume_0898A40C, "pes6_resume_0898A40C");
-    rt.register_function(0x0898A41Cu, pes6_resume_0898A41C, "pes6_resume_0898A41C");
-    rt.register_function(0x0898A44Cu, pes6_resume_0898A44C, "pes6_resume_0898A44C");
-    rt.register_function(0x0898A454u, pes6_resume_0898A454, "pes6_resume_0898A454");
-    rt.register_function(0x0898A478u, pes6_resume_0898A478, "pes6_resume_0898A478");
-    rt.register_function(0x0898A4C8u, pes6_resume_0898A4C8, "pes6_resume_0898A4C8");
-    rt.register_function(0x0898A684u, pes6_resume_0898A684, "pes6_resume_0898A684");
-    rt.register_function(0x0898A69Cu, pes6_resume_0898A69C, "pes6_resume_0898A69C");
-    rt.register_function(0x0898A7F0u, pes6_resume_0898A7F0, "pes6_resume_0898A7F0");
-    rt.register_function(0x0898A804u, pes6_resume_0898A804, "pes6_resume_0898A804");
-    rt.register_function(0x0898A860u, pes6_resume_0898A860, "pes6_resume_0898A860");
-    rt.register_function(0x0898A878u, pes6_resume_0898A878, "pes6_resume_0898A878");
-    rt.register_function(0x0898A8B4u, pes6_resume_0898A8B4, "pes6_resume_0898A8B4");
-    rt.register_function(0x0898A8CCu, pes6_resume_0898A8CC, "pes6_resume_0898A8CC");
-    rt.register_function(0x0898A900u, pes6_resume_0898A900, "pes6_resume_0898A900");
-    rt.register_function(0x0898A920u, pes6_resume_0898A920, "pes6_resume_0898A920");
-    rt.register_function(0x0898A98Cu, pes6_resume_0898A98C, "pes6_resume_0898A98C");
-    rt.register_function(0x0898A9B4u, pes6_resume_0898A9B4, "pes6_resume_0898A9B4");
-    rt.register_function(0x0898A9BCu, pes6_resume_0898A9BC, "pes6_resume_0898A9BC");
-    rt.register_function(0x0898AA5Cu, pes6_resume_0898AA5C, "pes6_resume_0898AA5C");
-    rt.register_function(0x0898AA60u, pes6_resume_0898AA60, "pes6_resume_0898AA60");
     rt.register_function(0x0898AB28u, pes6_resume_0898AB28, "pes6_resume_0898AB28");
     rt.register_function(0x0898AB5Cu, pes6_resume_0898AB5C, "pes6_resume_0898AB5C");
     rt.register_function(0x0898AB6Cu, pes6_resume_0898AB6C, "pes6_resume_0898AB6C");
@@ -307478,7 +301359,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0898AE28u, pes6_resume_0898AE28, "pes6_resume_0898AE28");
     rt.register_function(0x0898AE3Cu, pes6_resume_0898AE3C, "pes6_resume_0898AE3C");
     rt.register_function(0x0898AE58u, pes6_resume_0898AE58, "pes6_resume_0898AE58");
-    rt.register_function(0x0898AE84u, pes6_resume_0898AE84, "pes6_resume_0898AE84");
     rt.register_function(0x0898AEBCu, pes6_resume_0898AEBC, "pes6_resume_0898AEBC");
     rt.register_function(0x0898AED0u, pes6_resume_0898AED0, "pes6_resume_0898AED0");
     rt.register_function(0x0898AEF4u, pes6_resume_0898AEF4, "pes6_resume_0898AEF4");
@@ -307486,15 +301366,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0898AF2Cu, pes6_resume_0898AF2C, "pes6_resume_0898AF2C");
     rt.register_function(0x0898AF40u, pes6_resume_0898AF40, "pes6_resume_0898AF40");
     rt.register_function(0x0898AF54u, pes6_resume_0898AF54, "pes6_resume_0898AF54");
-    rt.register_function(0x0898B054u, pes6_resume_0898B054, "pes6_resume_0898B054");
-    rt.register_function(0x0898B06Cu, pes6_resume_0898B06C, "pes6_resume_0898B06C");
-    rt.register_function(0x0898B084u, pes6_resume_0898B084, "pes6_resume_0898B084");
-    rt.register_function(0x0898B0B0u, pes6_resume_0898B0B0, "pes6_resume_0898B0B0");
-    rt.register_function(0x0898B0D0u, pes6_resume_0898B0D0, "pes6_resume_0898B0D0");
-    rt.register_function(0x0898B0ECu, pes6_resume_0898B0EC, "pes6_resume_0898B0EC");
-    rt.register_function(0x0898B100u, pes6_resume_0898B100, "pes6_resume_0898B100");
-    rt.register_function(0x0898B110u, pes6_resume_0898B110, "pes6_resume_0898B110");
-    rt.register_function(0x0898B130u, pes6_resume_0898B130, "pes6_resume_0898B130");
     rt.register_function(0x0898B15Cu, pes6_resume_0898B15C, "pes6_resume_0898B15C");
     rt.register_function(0x0898B178u, pes6_resume_0898B178, "pes6_resume_0898B178");
     rt.register_function(0x0898B184u, pes6_resume_0898B184, "pes6_resume_0898B184");
@@ -307552,27 +301423,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0898B7A4u, pes6_resume_0898B7A4, "pes6_resume_0898B7A4");
     rt.register_function(0x0898B7B8u, pes6_resume_0898B7B8, "pes6_resume_0898B7B8");
     rt.register_function(0x0898B7D4u, pes6_resume_0898B7D4, "pes6_resume_0898B7D4");
-    rt.register_function(0x0898B818u, pes6_resume_0898B818, "pes6_resume_0898B818");
-    rt.register_function(0x0898B83Cu, pes6_resume_0898B83C, "pes6_resume_0898B83C");
-    rt.register_function(0x0898B850u, pes6_resume_0898B850, "pes6_resume_0898B850");
-    rt.register_function(0x0898B864u, pes6_resume_0898B864, "pes6_resume_0898B864");
-    rt.register_function(0x0898B880u, pes6_resume_0898B880, "pes6_resume_0898B880");
-    rt.register_function(0x0898B894u, pes6_resume_0898B894, "pes6_resume_0898B894");
-    rt.register_function(0x0898B8B0u, pes6_resume_0898B8B0, "pes6_resume_0898B8B0");
-    rt.register_function(0x0898B8D8u, pes6_resume_0898B8D8, "pes6_resume_0898B8D8");
-    rt.register_function(0x0898B8F4u, pes6_resume_0898B8F4, "pes6_resume_0898B8F4");
-    rt.register_function(0x0898B908u, pes6_resume_0898B908, "pes6_resume_0898B908");
-    rt.register_function(0x0898B924u, pes6_resume_0898B924, "pes6_resume_0898B924");
-    rt.register_function(0x0898B934u, pes6_resume_0898B934, "pes6_resume_0898B934");
-    rt.register_function(0x0898B95Cu, pes6_resume_0898B95C, "pes6_resume_0898B95C");
-    rt.register_function(0x0898B978u, pes6_resume_0898B978, "pes6_resume_0898B978");
-    rt.register_function(0x0898B98Cu, pes6_resume_0898B98C, "pes6_resume_0898B98C");
-    rt.register_function(0x0898B9A8u, pes6_resume_0898B9A8, "pes6_resume_0898B9A8");
-    rt.register_function(0x0898B9C4u, pes6_resume_0898B9C4, "pes6_resume_0898B9C4");
-    rt.register_function(0x0898B9D8u, pes6_resume_0898B9D8, "pes6_resume_0898B9D8");
-    rt.register_function(0x0898B9F0u, pes6_resume_0898B9F0, "pes6_resume_0898B9F0");
-    rt.register_function(0x0898BA2Cu, pes6_resume_0898BA2C, "pes6_resume_0898BA2C");
-    rt.register_function(0x0898BA38u, pes6_resume_0898BA38, "pes6_resume_0898BA38");
     rt.register_function(0x0898BB6Cu, pes6_resume_0898BB6C, "pes6_resume_0898BB6C");
     rt.register_function(0x0898BCB8u, pes6_resume_0898BCB8, "pes6_resume_0898BCB8");
     rt.register_function(0x0898BCC4u, pes6_resume_0898BCC4, "pes6_resume_0898BCC4");
@@ -307591,21 +301441,10 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0898BE14u, pes6_resume_0898BE14, "pes6_resume_0898BE14");
     rt.register_function(0x0898BE28u, pes6_resume_0898BE28, "pes6_resume_0898BE28");
     rt.register_function(0x0898BE30u, pes6_resume_0898BE30, "pes6_resume_0898BE30");
-    rt.register_function(0x0898BE64u, pes6_resume_0898BE64, "pes6_resume_0898BE64");
-    rt.register_function(0x0898BE80u, pes6_resume_0898BE80, "pes6_resume_0898BE80");
-    rt.register_function(0x0898BE9Cu, pes6_resume_0898BE9C, "pes6_resume_0898BE9C");
-    rt.register_function(0x0898BEB0u, pes6_resume_0898BEB0, "pes6_resume_0898BEB0");
     rt.register_function(0x0898BF60u, pes6_resume_0898BF60, "pes6_resume_0898BF60");
     rt.register_function(0x0898C004u, pes6_resume_0898C004, "pes6_resume_0898C004");
     rt.register_function(0x0898C024u, pes6_resume_0898C024, "pes6_resume_0898C024");
     rt.register_function(0x0898C044u, pes6_resume_0898C044, "pes6_resume_0898C044");
-    rt.register_function(0x0898C0ECu, pes6_resume_0898C0EC, "pes6_resume_0898C0EC");
-    rt.register_function(0x0898C100u, pes6_resume_0898C100, "pes6_resume_0898C100");
-    rt.register_function(0x0898C114u, pes6_resume_0898C114, "pes6_resume_0898C114");
-    rt.register_function(0x0898C134u, pes6_resume_0898C134, "pes6_resume_0898C134");
-    rt.register_function(0x0898C148u, pes6_resume_0898C148, "pes6_resume_0898C148");
-    rt.register_function(0x0898C168u, pes6_resume_0898C168, "pes6_resume_0898C168");
-    rt.register_function(0x0898C180u, pes6_resume_0898C180, "pes6_resume_0898C180");
     rt.register_function(0x0898C1B0u, pes6_resume_0898C1B0, "pes6_resume_0898C1B0");
     rt.register_function(0x0898C1E4u, pes6_resume_0898C1E4, "pes6_resume_0898C1E4");
     rt.register_function(0x0898C1F0u, pes6_resume_0898C1F0, "pes6_resume_0898C1F0");
@@ -307636,23 +301475,7 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0898C580u, pes6_resume_0898C580, "pes6_resume_0898C580");
     rt.register_function(0x0898C594u, pes6_resume_0898C594, "pes6_resume_0898C594");
     rt.register_function(0x0898C5A0u, pes6_resume_0898C5A0, "pes6_resume_0898C5A0");
-    rt.register_function(0x0898C5ACu, pes6_resume_0898C5AC, "pes6_resume_0898C5AC");
-    rt.register_function(0x0898C5E0u, pes6_resume_0898C5E0, "pes6_resume_0898C5E0");
-    rt.register_function(0x0898C600u, pes6_resume_0898C600, "pes6_resume_0898C600");
-    rt.register_function(0x0898C614u, pes6_resume_0898C614, "pes6_resume_0898C614");
-    rt.register_function(0x0898C620u, pes6_resume_0898C620, "pes6_resume_0898C620");
-    rt.register_function(0x0898C62Cu, pes6_resume_0898C62C, "pes6_resume_0898C62C");
-    rt.register_function(0x0898C648u, pes6_resume_0898C648, "pes6_resume_0898C648");
-    rt.register_function(0x0898C670u, pes6_resume_0898C670, "pes6_resume_0898C670");
-    rt.register_function(0x0898C684u, pes6_resume_0898C684, "pes6_resume_0898C684");
-    rt.register_function(0x0898C6B0u, pes6_resume_0898C6B0, "pes6_resume_0898C6B0");
     rt.register_function(0x0898C83Cu, pes6_resume_0898C83C, "pes6_resume_0898C83C");
-    rt.register_function(0x0898C8ACu, pes6_resume_0898C8AC, "pes6_resume_0898C8AC");
-    rt.register_function(0x0898C948u, pes6_resume_0898C948, "pes6_resume_0898C948");
-    rt.register_function(0x0898C950u, pes6_resume_0898C950, "pes6_resume_0898C950");
-    rt.register_function(0x0898C960u, pes6_resume_0898C960, "pes6_resume_0898C960");
-    rt.register_function(0x0898C964u, pes6_resume_0898C964, "pes6_resume_0898C964");
-    rt.register_function(0x0898C9A0u, pes6_resume_0898C9A0, "pes6_resume_0898C9A0");
     rt.register_function(0x0898CAD8u, pes6_resume_0898CAD8, "pes6_resume_0898CAD8");
     rt.register_function(0x0898CBACu, pes6_resume_0898CBAC, "pes6_resume_0898CBAC");
     rt.register_function(0x0898CBC0u, pes6_resume_0898CBC0, "pes6_resume_0898CBC0");
@@ -307661,122 +301484,46 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0898CDA0u, pes6_resume_0898CDA0, "pes6_resume_0898CDA0");
     rt.register_function(0x0898CDB4u, pes6_resume_0898CDB4, "pes6_resume_0898CDB4");
     rt.register_function(0x0898CDD4u, pes6_resume_0898CDD4, "pes6_resume_0898CDD4");
-    rt.register_function(0x0898CE04u, pes6_resume_0898CE04, "pes6_resume_0898CE04");
-    rt.register_function(0x0898CE10u, pes6_resume_0898CE10, "pes6_resume_0898CE10");
-    rt.register_function(0x0898CE24u, pes6_resume_0898CE24, "pes6_resume_0898CE24");
-    rt.register_function(0x0898CE38u, pes6_resume_0898CE38, "pes6_resume_0898CE38");
-    rt.register_function(0x0898CE54u, pes6_resume_0898CE54, "pes6_resume_0898CE54");
-    rt.register_function(0x0898CE6Cu, pes6_resume_0898CE6C, "pes6_resume_0898CE6C");
-    rt.register_function(0x0898CE94u, pes6_resume_0898CE94, "pes6_resume_0898CE94");
-    rt.register_function(0x0898CEA0u, pes6_resume_0898CEA0, "pes6_resume_0898CEA0");
     rt.register_function(0x0898CFC4u, pes6_resume_0898CFC4, "pes6_resume_0898CFC4");
     rt.register_function(0x0898CFECu, pes6_resume_0898CFEC, "pes6_resume_0898CFEC");
     rt.register_function(0x0898D008u, pes6_resume_0898D008, "pes6_resume_0898D008");
-    rt.register_function(0x0898D030u, pes6_resume_0898D030, "pes6_resume_0898D030");
-    rt.register_function(0x0898D038u, pes6_resume_0898D038, "pes6_resume_0898D038");
-    rt.register_function(0x0898D0A4u, pes6_resume_0898D0A4, "pes6_resume_0898D0A4");
-    rt.register_function(0x0898D0C0u, pes6_resume_0898D0C0, "pes6_resume_0898D0C0");
-    rt.register_function(0x0898D0D8u, pes6_resume_0898D0D8, "pes6_resume_0898D0D8");
     rt.register_function(0x0898D180u, pes6_resume_0898D180, "pes6_resume_0898D180");
     rt.register_function(0x0898D1D8u, pes6_resume_0898D1D8, "pes6_resume_0898D1D8");
     rt.register_function(0x0898D220u, pes6_resume_0898D220, "pes6_resume_0898D220");
-    rt.register_function(0x0898D2ACu, pes6_resume_0898D2AC, "pes6_resume_0898D2AC");
-    rt.register_function(0x0898D2C8u, pes6_resume_0898D2C8, "pes6_resume_0898D2C8");
-    rt.register_function(0x0898D2E0u, pes6_resume_0898D2E0, "pes6_resume_0898D2E0");
     rt.register_function(0x0898D428u, pes6_resume_0898D428, "pes6_resume_0898D428");
-    rt.register_function(0x0898D438u, pes6_resume_0898D438, "pes6_resume_0898D438");
-    rt.register_function(0x0898D440u, pes6_resume_0898D440, "pes6_resume_0898D440");
-    rt.register_function(0x0898D48Cu, pes6_resume_0898D48C, "pes6_resume_0898D48C");
-    rt.register_function(0x0898D538u, pes6_resume_0898D538, "pes6_resume_0898D538");
-    rt.register_function(0x0898D540u, pes6_resume_0898D540, "pes6_resume_0898D540");
-    rt.register_function(0x0898D56Cu, pes6_resume_0898D56C, "pes6_resume_0898D56C");
-    rt.register_function(0x0898D574u, pes6_resume_0898D574, "pes6_resume_0898D574");
     rt.register_function(0x0898D63Cu, pes6_resume_0898D63C, "pes6_resume_0898D63C");
-    rt.register_function(0x0898D644u, pes6_resume_0898D644, "pes6_resume_0898D644");
-    rt.register_function(0x0898D650u, pes6_resume_0898D650, "pes6_resume_0898D650");
-    rt.register_function(0x0898D6F4u, pes6_resume_0898D6F4, "pes6_resume_0898D6F4");
-    rt.register_function(0x0898D6FCu, pes6_resume_0898D6FC, "pes6_resume_0898D6FC");
-    rt.register_function(0x0898D724u, pes6_resume_0898D724, "pes6_resume_0898D724");
-    rt.register_function(0x0898D72Cu, pes6_resume_0898D72C, "pes6_resume_0898D72C");
-    rt.register_function(0x0898D7C0u, pes6_resume_0898D7C0, "pes6_resume_0898D7C0");
-    rt.register_function(0x0898D7C8u, pes6_resume_0898D7C8, "pes6_resume_0898D7C8");
     rt.register_function(0x0898D830u, pes6_resume_0898D830, "pes6_resume_0898D830");
     rt.register_function(0x0898D850u, pes6_resume_0898D850, "pes6_resume_0898D850");
     rt.register_function(0x0898D858u, pes6_resume_0898D858, "pes6_resume_0898D858");
-    rt.register_function(0x0898D85Cu, pes6_resume_0898D85C, "pes6_resume_0898D85C");
-    rt.register_function(0x0898D860u, pes6_resume_0898D860, "pes6_resume_0898D860");
-    rt.register_function(0x0898D894u, pes6_resume_0898D894, "pes6_resume_0898D894");
-    rt.register_function(0x0898D89Cu, pes6_resume_0898D89C, "pes6_resume_0898D89C");
-    rt.register_function(0x0898D8B8u, pes6_resume_0898D8B8, "pes6_resume_0898D8B8");
-    rt.register_function(0x0898D910u, pes6_resume_0898D910, "pes6_resume_0898D910");
     rt.register_function(0x0898D92Cu, pes6_resume_0898D92C, "pes6_resume_0898D92C");
-    rt.register_function(0x0898D944u, pes6_resume_0898D944, "pes6_resume_0898D944");
-    rt.register_function(0x0898D94Cu, pes6_resume_0898D94C, "pes6_resume_0898D94C");
     rt.register_function(0x0898D960u, pes6_resume_0898D960, "pes6_resume_0898D960");
     rt.register_function(0x0898D970u, pes6_resume_0898D970, "pes6_resume_0898D970");
-    rt.register_function(0x0898D97Cu, pes6_resume_0898D97C, "pes6_resume_0898D97C");
-    rt.register_function(0x0898D98Cu, pes6_resume_0898D98C, "pes6_resume_0898D98C");
-    rt.register_function(0x0898D9A4u, pes6_resume_0898D9A4, "pes6_resume_0898D9A4");
-    rt.register_function(0x0898D9ECu, pes6_resume_0898D9EC, "pes6_resume_0898D9EC");
-    rt.register_function(0x0898D9F8u, pes6_resume_0898D9F8, "pes6_resume_0898D9F8");
-    rt.register_function(0x0898DA14u, pes6_resume_0898DA14, "pes6_resume_0898DA14");
-    rt.register_function(0x0898DA70u, pes6_resume_0898DA70, "pes6_resume_0898DA70");
-    rt.register_function(0x0898DA94u, pes6_resume_0898DA94, "pes6_resume_0898DA94");
-    rt.register_function(0x0898DAA0u, pes6_resume_0898DAA0, "pes6_resume_0898DAA0");
-    rt.register_function(0x0898DAACu, pes6_resume_0898DAAC, "pes6_resume_0898DAAC");
-    rt.register_function(0x0898DABCu, pes6_resume_0898DABC, "pes6_resume_0898DABC");
-    rt.register_function(0x0898DAD0u, pes6_resume_0898DAD0, "pes6_resume_0898DAD0");
-    rt.register_function(0x0898DAE4u, pes6_resume_0898DAE4, "pes6_resume_0898DAE4");
     rt.register_function(0x0898DB3Cu, pes6_resume_0898DB3C, "pes6_resume_0898DB3C");
     rt.register_function(0x0898DB44u, pes6_resume_0898DB44, "pes6_resume_0898DB44");
     rt.register_function(0x0898DB4Cu, pes6_resume_0898DB4C, "pes6_resume_0898DB4C");
-    rt.register_function(0x0898DB54u, pes6_resume_0898DB54, "pes6_resume_0898DB54");
-    rt.register_function(0x0898DB5Cu, pes6_resume_0898DB5C, "pes6_resume_0898DB5C");
-    rt.register_function(0x0898DB70u, pes6_resume_0898DB70, "pes6_resume_0898DB70");
-    rt.register_function(0x0898DB80u, pes6_resume_0898DB80, "pes6_resume_0898DB80");
-    rt.register_function(0x0898DBCCu, pes6_resume_0898DBCC, "pes6_resume_0898DBCC");
     rt.register_function(0x0898DD4Cu, pes6_resume_0898DD4C, "pes6_resume_0898DD4C");
     rt.register_function(0x0898DD68u, pes6_resume_0898DD68, "pes6_resume_0898DD68");
     rt.register_function(0x0898DD70u, pes6_resume_0898DD70, "pes6_resume_0898DD70");
-    rt.register_function(0x0898DD8Cu, pes6_resume_0898DD8C, "pes6_resume_0898DD8C");
-    rt.register_function(0x0898DD94u, pes6_resume_0898DD94, "pes6_resume_0898DD94");
-    rt.register_function(0x0898DDCCu, pes6_resume_0898DDCC, "pes6_resume_0898DDCC");
-    rt.register_function(0x0898DE00u, pes6_resume_0898DE00, "pes6_resume_0898DE00");
     rt.register_function(0x0898DE20u, pes6_resume_0898DE20, "pes6_resume_0898DE20");
     rt.register_function(0x0898DE6Cu, pes6_resume_0898DE6C, "pes6_resume_0898DE6C");
     rt.register_function(0x0898DE88u, pes6_resume_0898DE88, "pes6_resume_0898DE88");
     rt.register_function(0x0898DE90u, pes6_resume_0898DE90, "pes6_resume_0898DE90");
-    rt.register_function(0x0898DEACu, pes6_resume_0898DEAC, "pes6_resume_0898DEAC");
-    rt.register_function(0x0898DEB4u, pes6_resume_0898DEB4, "pes6_resume_0898DEB4");
-    rt.register_function(0x0898DEECu, pes6_resume_0898DEEC, "pes6_resume_0898DEEC");
-    rt.register_function(0x0898DF20u, pes6_resume_0898DF20, "pes6_resume_0898DF20");
     rt.register_function(0x0898DF40u, pes6_resume_0898DF40, "pes6_resume_0898DF40");
     rt.register_function(0x0898DF94u, pes6_resume_0898DF94, "pes6_resume_0898DF94");
     rt.register_function(0x0898DFB0u, pes6_resume_0898DFB0, "pes6_resume_0898DFB0");
     rt.register_function(0x0898DFB8u, pes6_resume_0898DFB8, "pes6_resume_0898DFB8");
-    rt.register_function(0x0898DFBCu, pes6_resume_0898DFBC, "pes6_resume_0898DFBC");
-    rt.register_function(0x0898DFD8u, pes6_resume_0898DFD8, "pes6_resume_0898DFD8");
-    rt.register_function(0x0898DFE0u, pes6_resume_0898DFE0, "pes6_resume_0898DFE0");
-    rt.register_function(0x0898E014u, pes6_resume_0898E014, "pes6_resume_0898E014");
-    rt.register_function(0x0898E024u, pes6_resume_0898E024, "pes6_resume_0898E024");
     rt.register_function(0x0898E084u, pes6_resume_0898E084, "pes6_resume_0898E084");
     rt.register_function(0x0898E0E8u, pes6_resume_0898E0E8, "pes6_resume_0898E0E8");
     rt.register_function(0x0898E100u, pes6_resume_0898E100, "pes6_resume_0898E100");
     rt.register_function(0x0898E108u, pes6_resume_0898E108, "pes6_resume_0898E108");
-    rt.register_function(0x0898E138u, pes6_resume_0898E138, "pes6_resume_0898E138");
-    rt.register_function(0x0898E140u, pes6_resume_0898E140, "pes6_resume_0898E140");
-    rt.register_function(0x0898E17Cu, pes6_resume_0898E17C, "pes6_resume_0898E17C");
-    rt.register_function(0x0898E194u, pes6_resume_0898E194, "pes6_resume_0898E194");
     rt.register_function(0x0898E1C4u, pes6_resume_0898E1C4, "pes6_resume_0898E1C4");
     rt.register_function(0x0898E1E4u, pes6_resume_0898E1E4, "pes6_resume_0898E1E4");
     rt.register_function(0x0898E258u, pes6_resume_0898E258, "pes6_resume_0898E258");
     rt.register_function(0x0898E270u, pes6_resume_0898E270, "pes6_resume_0898E270");
     rt.register_function(0x0898E28Cu, pes6_resume_0898E28C, "pes6_resume_0898E28C");
     rt.register_function(0x0898E290u, pes6_resume_0898E290, "pes6_resume_0898E290");
-    rt.register_function(0x0898E2C0u, pes6_resume_0898E2C0, "pes6_resume_0898E2C0");
     rt.register_function(0x0898E31Cu, pes6_resume_0898E31C, "pes6_resume_0898E31C");
     rt.register_function(0x0898E33Cu, pes6_resume_0898E33C, "pes6_resume_0898E33C");
-    rt.register_function(0x0898E344u, pes6_resume_0898E344, "pes6_resume_0898E344");
     rt.register_function(0x0898E360u, pes6_resume_0898E360, "pes6_resume_0898E360");
     rt.register_function(0x0898E3D4u, pes6_resume_0898E3D4, "pes6_resume_0898E3D4");
     rt.register_function(0x0898E3ECu, pes6_resume_0898E3EC, "pes6_resume_0898E3EC");
@@ -307786,53 +301533,16 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0898E564u, pes6_resume_0898E564, "pes6_resume_0898E564");
     rt.register_function(0x0898E57Cu, pes6_resume_0898E57C, "pes6_resume_0898E57C");
     rt.register_function(0x0898E584u, pes6_resume_0898E584, "pes6_resume_0898E584");
-    rt.register_function(0x0898E5B8u, pes6_resume_0898E5B8, "pes6_resume_0898E5B8");
-    rt.register_function(0x0898E5C0u, pes6_resume_0898E5C0, "pes6_resume_0898E5C0");
-    rt.register_function(0x0898E5FCu, pes6_resume_0898E5FC, "pes6_resume_0898E5FC");
-    rt.register_function(0x0898E614u, pes6_resume_0898E614, "pes6_resume_0898E614");
-    rt.register_function(0x0898E640u, pes6_resume_0898E640, "pes6_resume_0898E640");
     rt.register_function(0x0898E65Cu, pes6_resume_0898E65C, "pes6_resume_0898E65C");
     rt.register_function(0x0898E670u, pes6_resume_0898E670, "pes6_resume_0898E670");
-    rt.register_function(0x0898E678u, pes6_resume_0898E678, "pes6_resume_0898E678");
-    rt.register_function(0x0898E680u, pes6_resume_0898E680, "pes6_resume_0898E680");
     rt.register_function(0x0898E694u, pes6_resume_0898E694, "pes6_resume_0898E694");
     rt.register_function(0x0898E6A4u, pes6_resume_0898E6A4, "pes6_resume_0898E6A4");
-    rt.register_function(0x0898E6B0u, pes6_resume_0898E6B0, "pes6_resume_0898E6B0");
-    rt.register_function(0x0898E6F0u, pes6_resume_0898E6F0, "pes6_resume_0898E6F0");
-    rt.register_function(0x0898E700u, pes6_resume_0898E700, "pes6_resume_0898E700");
-    rt.register_function(0x0898E730u, pes6_resume_0898E730, "pes6_resume_0898E730");
-    rt.register_function(0x0898E768u, pes6_resume_0898E768, "pes6_resume_0898E768");
-    rt.register_function(0x0898E778u, pes6_resume_0898E778, "pes6_resume_0898E778");
-    rt.register_function(0x0898E7C8u, pes6_resume_0898E7C8, "pes6_resume_0898E7C8");
-    rt.register_function(0x0898E7D0u, pes6_resume_0898E7D0, "pes6_resume_0898E7D0");
-    rt.register_function(0x0898E7ECu, pes6_resume_0898E7EC, "pes6_resume_0898E7EC");
-    rt.register_function(0x0898E7FCu, pes6_resume_0898E7FC, "pes6_resume_0898E7FC");
-    rt.register_function(0x0898E824u, pes6_resume_0898E824, "pes6_resume_0898E824");
-    rt.register_function(0x0898E834u, pes6_resume_0898E834, "pes6_resume_0898E834");
-    rt.register_function(0x0898E864u, pes6_resume_0898E864, "pes6_resume_0898E864");
     rt.register_function(0x0898E874u, pes6_resume_0898E874, "pes6_resume_0898E874");
-    rt.register_function(0x0898E87Cu, pes6_resume_0898E87C, "pes6_resume_0898E87C");
-    rt.register_function(0x0898E884u, pes6_resume_0898E884, "pes6_resume_0898E884");
-    rt.register_function(0x0898E894u, pes6_resume_0898E894, "pes6_resume_0898E894");
-    rt.register_function(0x0898E8A4u, pes6_resume_0898E8A4, "pes6_resume_0898E8A4");
-    rt.register_function(0x0898E8C8u, pes6_resume_0898E8C8, "pes6_resume_0898E8C8");
-    rt.register_function(0x0898E8D8u, pes6_resume_0898E8D8, "pes6_resume_0898E8D8");
-    rt.register_function(0x0898E900u, pes6_resume_0898E900, "pes6_resume_0898E900");
-    rt.register_function(0x0898E914u, pes6_resume_0898E914, "pes6_resume_0898E914");
-    rt.register_function(0x0898E930u, pes6_resume_0898E930, "pes6_resume_0898E930");
-    rt.register_function(0x0898E948u, pes6_resume_0898E948, "pes6_resume_0898E948");
     rt.register_function(0x0898EAFCu, pes6_resume_0898EAFC, "pes6_resume_0898EAFC");
     rt.register_function(0x0898EB14u, pes6_resume_0898EB14, "pes6_resume_0898EB14");
     rt.register_function(0x0898EB50u, pes6_resume_0898EB50, "pes6_resume_0898EB50");
     rt.register_function(0x0898EB7Cu, pes6_resume_0898EB7C, "pes6_resume_0898EB7C");
     rt.register_function(0x0898EB9Cu, pes6_resume_0898EB9C, "pes6_resume_0898EB9C");
-    rt.register_function(0x0898F940u, pes6_resume_0898F940, "pes6_resume_0898F940");
-    rt.register_function(0x0898F99Cu, pes6_resume_0898F99C, "pes6_resume_0898F99C");
-    rt.register_function(0x0898F9F8u, pes6_resume_0898F9F8, "pes6_resume_0898F9F8");
-    rt.register_function(0x0898FA58u, pes6_resume_0898FA58, "pes6_resume_0898FA58");
-    rt.register_function(0x0898FAA8u, pes6_resume_0898FAA8, "pes6_resume_0898FAA8");
-    rt.register_function(0x0898FAF8u, pes6_resume_0898FAF8, "pes6_resume_0898FAF8");
-    rt.register_function(0x0899067Cu, pes6_resume_0899067C, "pes6_resume_0899067C");
     rt.register_function(0x089909B8u, pes6_resume_089909B8, "pes6_resume_089909B8");
     rt.register_function(0x089909C8u, pes6_resume_089909C8, "pes6_resume_089909C8");
     rt.register_function(0x089909D8u, pes6_resume_089909D8, "pes6_resume_089909D8");
@@ -307861,7 +301571,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08991B8Cu, pes6_resume_08991B8C, "pes6_resume_08991B8C");
     rt.register_function(0x08991DD8u, pes6_resume_08991DD8, "pes6_resume_08991DD8");
     rt.register_function(0x089920B0u, pes6_resume_089920B0, "pes6_resume_089920B0");
-    rt.register_function(0x089920B8u, pes6_resume_089920B8, "pes6_resume_089920B8");
     rt.register_function(0x0899212Cu, pes6_resume_0899212C, "pes6_resume_0899212C");
     rt.register_function(0x08992130u, pes6_resume_08992130, "pes6_resume_08992130");
     rt.register_function(0x08992194u, pes6_resume_08992194, "pes6_resume_08992194");
@@ -307900,74 +301609,30 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x0899270Cu, pes6_resume_0899270C, "pes6_resume_0899270C");
     rt.register_function(0x0899278Cu, pes6_resume_0899278C, "pes6_resume_0899278C");
     rt.register_function(0x089927BCu, pes6_resume_089927BC, "pes6_resume_089927BC");
-    rt.register_function(0x08992810u, pes6_resume_08992810, "pes6_resume_08992810");
     rt.register_function(0x08992848u, pes6_resume_08992848, "pes6_resume_08992848");
-    rt.register_function(0x08992850u, pes6_resume_08992850, "pes6_resume_08992850");
-    rt.register_function(0x0899285Cu, pes6_resume_0899285C, "pes6_resume_0899285C");
-    rt.register_function(0x08992864u, pes6_resume_08992864, "pes6_resume_08992864");
-    rt.register_function(0x0899287Cu, pes6_resume_0899287C, "pes6_resume_0899287C");
-    rt.register_function(0x08992884u, pes6_resume_08992884, "pes6_resume_08992884");
-    rt.register_function(0x0899289Cu, pes6_resume_0899289C, "pes6_resume_0899289C");
     rt.register_function(0x089929ACu, pes6_resume_089929AC, "pes6_resume_089929AC");
     rt.register_function(0x08992A54u, pes6_resume_08992A54, "pes6_resume_08992A54");
     rt.register_function(0x08992AA8u, pes6_resume_08992AA8, "pes6_resume_08992AA8");
-    rt.register_function(0x08992B08u, pes6_resume_08992B08, "pes6_resume_08992B08");
-    rt.register_function(0x08992B38u, pes6_resume_08992B38, "pes6_resume_08992B38");
     rt.register_function(0x08992B80u, pes6_resume_08992B80, "pes6_resume_08992B80");
     rt.register_function(0x08992BA8u, pes6_resume_08992BA8, "pes6_resume_08992BA8");
     rt.register_function(0x08992BC4u, pes6_resume_08992BC4, "pes6_resume_08992BC4");
-    rt.register_function(0x08992BE0u, pes6_resume_08992BE0, "pes6_resume_08992BE0");
-    rt.register_function(0x08992BE8u, pes6_resume_08992BE8, "pes6_resume_08992BE8");
-    rt.register_function(0x08992C18u, pes6_resume_08992C18, "pes6_resume_08992C18");
-    rt.register_function(0x08992C70u, pes6_resume_08992C70, "pes6_resume_08992C70");
-    rt.register_function(0x08992C78u, pes6_resume_08992C78, "pes6_resume_08992C78");
     rt.register_function(0x08992D78u, pes6_resume_08992D78, "pes6_resume_08992D78");
-    rt.register_function(0x08992DB8u, pes6_resume_08992DB8, "pes6_resume_08992DB8");
-    rt.register_function(0x08992DFCu, pes6_resume_08992DFC, "pes6_resume_08992DFC");
-    rt.register_function(0x08992E18u, pes6_resume_08992E18, "pes6_resume_08992E18");
-    rt.register_function(0x08992E38u, pes6_resume_08992E38, "pes6_resume_08992E38");
-    rt.register_function(0x08992E58u, pes6_resume_08992E58, "pes6_resume_08992E58");
-    rt.register_function(0x08992E94u, pes6_resume_08992E94, "pes6_resume_08992E94");
-    rt.register_function(0x08992ED8u, pes6_resume_08992ED8, "pes6_resume_08992ED8");
-    rt.register_function(0x08992EFCu, pes6_resume_08992EFC, "pes6_resume_08992EFC");
-    rt.register_function(0x08992F38u, pes6_resume_08992F38, "pes6_resume_08992F38");
-    rt.register_function(0x08992F5Cu, pes6_resume_08992F5C, "pes6_resume_08992F5C");
-    rt.register_function(0x08992F6Cu, pes6_resume_08992F6C, "pes6_resume_08992F6C");
-    rt.register_function(0x08992F88u, pes6_resume_08992F88, "pes6_resume_08992F88");
-    rt.register_function(0x08992FB8u, pes6_resume_08992FB8, "pes6_resume_08992FB8");
-    rt.register_function(0x08992FD4u, pes6_resume_08992FD4, "pes6_resume_08992FD4");
-    rt.register_function(0x08992FF4u, pes6_resume_08992FF4, "pes6_resume_08992FF4");
-    rt.register_function(0x08993008u, pes6_resume_08993008, "pes6_resume_08993008");
-    rt.register_function(0x08993024u, pes6_resume_08993024, "pes6_resume_08993024");
     rt.register_function(0x08993064u, pes6_resume_08993064, "pes6_resume_08993064");
     rt.register_function(0x08993080u, pes6_resume_08993080, "pes6_resume_08993080");
     rt.register_function(0x08993090u, pes6_resume_08993090, "pes6_resume_08993090");
     rt.register_function(0x089930A0u, pes6_resume_089930A0, "pes6_resume_089930A0");
     rt.register_function(0x089930BCu, pes6_resume_089930BC, "pes6_resume_089930BC");
-    rt.register_function(0x089930CCu, pes6_resume_089930CC, "pes6_resume_089930CC");
-    rt.register_function(0x0899310Cu, pes6_resume_0899310C, "pes6_resume_0899310C");
-    rt.register_function(0x08993130u, pes6_resume_08993130, "pes6_resume_08993130");
-    rt.register_function(0x08993140u, pes6_resume_08993140, "pes6_resume_08993140");
-    rt.register_function(0x0899315Cu, pes6_resume_0899315C, "pes6_resume_0899315C");
-    rt.register_function(0x0899318Cu, pes6_resume_0899318C, "pes6_resume_0899318C");
-    rt.register_function(0x089931A8u, pes6_resume_089931A8, "pes6_resume_089931A8");
     rt.register_function(0x0899322Cu, pes6_resume_0899322C, "pes6_resume_0899322C");
     rt.register_function(0x08993248u, pes6_resume_08993248, "pes6_resume_08993248");
     rt.register_function(0x08993258u, pes6_resume_08993258, "pes6_resume_08993258");
     rt.register_function(0x08993268u, pes6_resume_08993268, "pes6_resume_08993268");
-    rt.register_function(0x089932E0u, pes6_resume_089932E0, "pes6_resume_089932E0");
     rt.register_function(0x08993300u, pes6_resume_08993300, "pes6_resume_08993300");
     rt.register_function(0x089933B4u, pes6_resume_089933B4, "pes6_resume_089933B4");
-    rt.register_function(0x08993498u, pes6_resume_08993498, "pes6_resume_08993498");
-    rt.register_function(0x08993524u, pes6_resume_08993524, "pes6_resume_08993524");
     rt.register_function(0x089935ECu, pes6_resume_089935EC, "pes6_resume_089935EC");
     rt.register_function(0x08993650u, pes6_resume_08993650, "pes6_resume_08993650");
     rt.register_function(0x089936A4u, pes6_resume_089936A4, "pes6_resume_089936A4");
     rt.register_function(0x089936B8u, pes6_resume_089936B8, "pes6_resume_089936B8");
-    rt.register_function(0x089936C8u, pes6_resume_089936C8, "pes6_resume_089936C8");
     rt.register_function(0x089936E4u, pes6_resume_089936E4, "pes6_resume_089936E4");
-    rt.register_function(0x08993704u, pes6_resume_08993704, "pes6_resume_08993704");
-    rt.register_function(0x0899370Cu, pes6_resume_0899370C, "pes6_resume_0899370C");
     rt.register_function(0x0899378Cu, pes6_resume_0899378C, "pes6_resume_0899378C");
     rt.register_function(0x089937C8u, pes6_resume_089937C8, "pes6_resume_089937C8");
     rt.register_function(0x08993820u, pes6_resume_08993820, "pes6_resume_08993820");
@@ -308000,8 +301665,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x08993D5Cu, pes6_resume_08993D5C, "pes6_resume_08993D5C");
     rt.register_function(0x08993DE8u, pes6_resume_08993DE8, "pes6_resume_08993DE8");
     rt.register_function(0x08993E94u, pes6_resume_08993E94, "pes6_resume_08993E94");
-    rt.register_function(0x08993EACu, pes6_resume_08993EAC, "pes6_resume_08993EAC");
-    rt.register_function(0x08993EB4u, pes6_resume_08993EB4, "pes6_resume_08993EB4");
     rt.register_function(0x08993F54u, pes6_resume_08993F54, "pes6_resume_08993F54");
     rt.register_function(0x08993F5Cu, pes6_resume_08993F5C, "pes6_resume_08993F5C");
     rt.register_function(0x08993F78u, pes6_resume_08993F78, "pes6_resume_08993F78");
@@ -308022,13 +301685,10 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089940D0u, pes6_resume_089940D0, "pes6_resume_089940D0");
     rt.register_function(0x08994134u, pes6_resume_08994134, "pes6_resume_08994134");
     rt.register_function(0x08994138u, pes6_resume_08994138, "pes6_resume_08994138");
-    rt.register_function(0x08994150u, pes6_resume_08994150, "pes6_resume_08994150");
     rt.register_function(0x089941D8u, pes6_resume_089941D8, "pes6_resume_089941D8");
     rt.register_function(0x089941DCu, pes6_resume_089941DC, "pes6_resume_089941DC");
-    rt.register_function(0x089941F4u, pes6_resume_089941F4, "pes6_resume_089941F4");
     rt.register_function(0x08994264u, pes6_resume_08994264, "pes6_resume_08994264");
     rt.register_function(0x08994268u, pes6_resume_08994268, "pes6_resume_08994268");
-    rt.register_function(0x08994278u, pes6_resume_08994278, "pes6_resume_08994278");
     rt.register_function(0x089942D8u, pes6_resume_089942D8, "pes6_resume_089942D8");
     rt.register_function(0x08994378u, pes6_resume_08994378, "pes6_resume_08994378");
     rt.register_function(0x08994394u, pes6_resume_08994394, "pes6_resume_08994394");
@@ -308054,9 +301714,6 @@ void register_pes6_resume(Runtime &rt) {
     rt.register_function(0x089945A4u, pes6_resume_089945A4, "pes6_resume_089945A4");
     rt.register_function(0x089945ACu, pes6_resume_089945AC, "pes6_resume_089945AC");
     rt.register_function(0x089945B4u, pes6_resume_089945B4, "pes6_resume_089945B4");
-    rt.register_function(0x089945DCu, pes6_resume_089945DC, "pes6_resume_089945DC");
-    rt.register_function(0x08994604u, pes6_resume_08994604, "pes6_resume_08994604");
-    rt.register_function(0x08994658u, pes6_resume_08994658, "pes6_resume_08994658");
     rt.register_function(0x08994760u, pes6_resume_08994760, "pes6_resume_08994760");
     rt.register_function(0x089947A0u, pes6_resume_089947A0, "pes6_resume_089947A0");
     rt.register_function(0x089947B8u, pes6_resume_089947B8, "pes6_resume_089947B8");

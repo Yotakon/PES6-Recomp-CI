@@ -274,18 +274,10 @@ void pes6_install_ge(Runtime &rt) {
         c.gpr[2] = 0u;
     });
 
-    // Parche temporal: 0x08984DEC es un caso de la tabla de salto de
-    // sub_08984DC0 (tabla 0x089AD7E4) que el generador no emite como bloque.
-    // Su cuerpo es solo `sceGeDrawSync(a1)` y el epilogo de la funcion, asi que
-    // se reimplementa aqui hasta que el codegen resuelva tablas.
-    // Se registra como funcion nativa porque el despachador solo mira
-    // `native_fast_paths_` en llamadas ya emitidas, no al resolver un PC suelto.
-    rt.register_function(0x08984DECu, [](Runtime &rt_, AllegrexContext &c) {
-        const std::uint32_t ra = rt_.memory().load32(c.gpr[29]);
-        c.gpr[29] += 16u;
-        c.gpr[2] = 0u;   // sceGeDrawSync
-        c.pc = ra;
-    }, "sub_08984DEC_drawsync_case");
+    // 0x08984DEC (caso `sceGeDrawSync` de la tabla 0x089AD7E4 en
+    // sub_08984DC0) ya no se parchea aqui: el bloque existe en el AOT y
+    // `tools/registro_aot.py --tablas` da de alta los destinos de tabla en el
+    // wrapper de la funcion que los contiene.
 }
 
 }  // namespace psprecomp

@@ -2,7 +2,10 @@
 // con contexto inicial (sp/gp/ra). Los hilos que el juego crea se ejecutan
 // secuencialmente con su propio stack.
 //
-//   pes6_native [EBOOT.ELF] [--run N]     (PES6_TRACE=N traza despachos)
+//   pes6_native [EBOOT.ELF] [--run N] [--probar 0xADDR]
+//                (PES6_TRACE=N traza despachos)
+//   --probar entra en un bloque AOT suelto con un stack sintetico (humo para
+//   destinos de tabla de salto).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -102,10 +105,13 @@ bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
 int main(int argc, char **argv) {
     const char *elf_path = "assets/pes6_EBOOT.ELF";
     std::uint64_t dispatches = 0;
+    std::uint32_t probar = 0;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--run") == 0 && i + 1 < argc) {
             dispatches = std::strtoull(argv[++i], nullptr, 0);
+        } else if (std::strcmp(argv[i], "--probar") == 0 && i + 1 < argc) {
+            probar = static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 0));
         } else if (argv[i][0] != '-') {
             elf_path = argv[i];
         }
@@ -130,9 +136,29 @@ int main(int argc, char **argv) {
         const auto entry = elf.runtime_entry();
         std::printf("entry 0x%08X  funciones %zu  imports %zu  relocs %u\n",
                     entry, runtime.function_count(), imports, relocs.total);
-        if (!dispatches) return 0;
+        if (!dispatches && !probar) return 0;
 
         g_gp = module ? module->gp : 0u;
+
+        // Prueba de humo de un bloque AOT suelto (p.ej. un destino de tabla):
+        // se entra en `probar` con un stack sintetico cuyo $ra guardado es
+        // 0xDEADBEE0; si el bloque se ejecuta, la parada es ese centinela.
+        if (probar) {
+            psprecomp::AllegrexContext c{};
+            c.pc = probar;
+            c.gpr[28] = g_gp;
+            c.gpr[29] = 0x09E80000u;
+            c.gpr[4] = 0u;
+            c.gpr[5] = 0u;
+            runtime.memory().store32(c.gpr[29], 0xDEADBEE0u);
+            runtime.context() = c;
+            runtime.run(probar, 2000);
+            std::printf("probar 0x%08X -> pc=0x%08X parada: %s\n", probar,
+                        runtime.context().pc, runtime.stop_reason().c_str());
+            psprecomp::report_counted_pcs();
+            return 0;
+        }
+
         if (const char *trace = std::getenv("PES6_TRACE")) {
             g_trace_left = std::strtoull(trace, nullptr, 0);
         }
@@ -256,6 +282,7 @@ int main(int argc, char **argv) {
                     static_cast<unsigned long long>(ejecutados), hilos.size());
         const auto dropped = psprecomp::pes6_dropped_threads();
         if (dropped) std::printf("hilos descartados por cola llena: %zu\n", dropped);
+        psprecomp::report_counted_pcs();  // PSPRECOMP_COUNT_PC=0x...,... al salir
     } catch (const std::exception &e) {
         std::fprintf(stderr, "error: %s\n", e.what());
         return 1;
