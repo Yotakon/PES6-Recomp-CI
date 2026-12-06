@@ -10,14 +10,14 @@
 // globales para resumir el arranque.
 //
 // HIPOTESIS medidas en este repositorio (capturas propias, sin tabla externa):
-//   0x04 PRIM  : imm&7 = tipo; (imm>>16)&0x7F = numero de vertices.
-//                Evidencia: 0x060002 y 0x060010 dan 6 vertices (tipo 2 y 0),
-//                coherente con un quad de dos triangulos. El campo no esta
-//                verificado contra hardware: solo se usa para medir.
+//   0x04 PRIM  : tipo en bits 16-18; numero de vertices en bits 0-15.
+//                Medido: 0x04060010 = tipo 6 (rectangulos), 16 vertices, y el
+//                hueco de datos siguiente mide 16x12 B.
 //   0x01 VADDR : carga de direccion de vertices; se cuenta cada comando, no se
 //                interpreta cada uno como un vertice.
-//   0x08 CALL  : destino = 0x08000000 | (imm & 0xFFFFFF) segun
-//                docs/GE_OPCODES.md; NO se sigue la sublista.
+//   0x08 JUMP  : salta por encima de los datos de vertices (0x089D78C0 ->
+//                0x089D7988). Las sublistas (0x0A/0x0B CALL, 0x0F RET) no se
+//                siguen en esta fase.
 //   0x0C/0x0D  : terminadores finish/end (los da ge_decode).
 //   0x0F RET   : retorno de sublista; solo se cuenta, no se sigue el flujo.
 //

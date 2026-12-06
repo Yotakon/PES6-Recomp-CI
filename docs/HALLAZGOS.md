@@ -597,3 +597,61 @@ que aparezcan cuando el juego dibuje con los overlays ya compilados.
   siguen sin papel (tamano confirmado).
 - `ge_opcodes_test` valida las entradas conocidas y comprueba sobre listas
   reales que todos los tamanos son 1. `ctest` 7/7.
+
+## GE paso 2: raster CPU y flujo real de la lista (2026-12-06)
+
+Objetivo: que el PPM deje de ser negro rasterizando en CPU los triangulos
+planos de las listas GE sobre la VRAM del guest, sin texturas, blending ni
+depth. Codigo: `src/ge/ge_raster.*`, enganchado en
+`profiles/pes6/host/ge_hle.cpp` tras aplicar el estado.
+
+### Flujo real medido (corrige la hipotesis anterior)
+
+La lista de dibujo del boot es `0x089D78C0` (58 palabras). No es una lista
+lineal con los vertices al final: es una cabecera que salta a una sublista.
+
+```
+0x089D78C0: 10080000 089D7988   ; BASE + JUMP a 0x089D7988
+0x089D78C8: <16 vertices x 12 B = 192 B, hasta 0x089D7987>
+0x089D7988: D3000701 1280011C 10080000 019D78C8 04060010 D3000000 0F000000 0C000000
+```
+
+Hechos:
+
+- **`0x08` es JUMP, no CALL**; `0x0A` es CALL, `0x0B` RET, `0x0C` END,
+  `0x0F` FINISH. Evidencia: la lista salta por encima del bloque de datos y la
+  sublista termina en `0F`/`0C`, sin retorno. `ge_state.cpp` sigue etiquetando
+  `0x08` como call y `0x0F` como ret (pendiente de corregir; el raster usa el
+  flujo real).
+- **PRIM `0x04`**: bits 16-18 = tipo, bits 0-15 = numero de vertices.
+  `0x04060010` = tipo **6** (rectangulos/sprites), **16** vertices. Con stride
+  12 son 192 B, exactamente el hueco de datos entre la cabecera y la sublista.
+  La hipotesis anterior de `ge_state` (tipo en `imm&7`, vertices en `imm>>16`)
+  es la inversa y daba "tipo 0, 6 vertices".
+- **VTYPE `0x12` = 0x0080011C**: bit 23 = through (coordenadas de pantalla),
+  `tc_type`=0 (sin UV), `color_type`=7 (8888 por vertice), `position_type`=2
+  (s16 XYZ). Layout: color u32 en +0, posicion s16 en +4/+6/+8, stride 12.
+  Las posiciones son pixeles directos: los 16 vertices forman 8 rectangulos de
+  64x272 que cubren 512x272 (el "clear" negro del juego).
+- Tipos del GE: 0 puntos, 1 lineas, 2 tira de lineas, 3 triangulos, 4 tira de
+  triangulos, 5 abanico, 6 rectangulos. El raster acepta ademas 0/1/2 como
+  triangulos/tira/abanico (alias de la hipotesis inicial; no aparecen en PES 6).
+
+### Raster y color
+
+- `ge_raster_list` sigue JUMP/CALL/RET, resuelve VADDR como `0x08xxxxxx` o
+  `0x04xxxxxx` segun donde sea legible, lee los vertices con un lector de
+  memoria del `Runtime` (`ge_raster_set_memory_reader`) y escribe RGB5551 (mas
+  565/4444/8888) en el framebuffer de `sceDisplaySetFrameBuf`, respetando
+  stride y recorte 512x272.
+- Color plano: primer `0xE2-0xE5` (RGBA4444) con alfa y RGB distintos de cero.
+  Si la lista solo escribe colores transparentes (el clear negro), se usa una
+  paleta de depuracion por triangulo para que el resultado sea visible;
+  `PES6_GE_RASTER_DEBUG=0` la desactiva y `PES6_GE_RASTER_FLAT=RRGGBB` fija el
+  color.
+- Log: `PES6_GE_RASTER_LOG=1` imprime por lista
+  `prims/verts/tris/pixels/jumps/debug_color/ended`; `PES6_GE_RASTER_TRACE=1`
+  traza los comandos del flujo ejecutado.
+- Medido con la lista real: **1 PRIM, 16 vertices, 16 triangulos, 139.264
+  pixeles** (512x272) y **8 colores distintos** en el framebuffer. `--run
+  3500000` termina con exit=0.

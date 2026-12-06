@@ -14,7 +14,7 @@ namespace {
 // juego). No se sigue ninguna sublista: solo se cuentan.
 constexpr std::uint8_t kOpVertexAddress = 0x01;
 constexpr std::uint8_t kOpPrim = 0x04;
-constexpr std::uint8_t kOpCall = 0x08;
+constexpr std::uint8_t kOpJump = 0x08;  // medido: salta por encima de datos
 constexpr std::uint8_t kOpFinish = 0x0C;
 constexpr std::uint8_t kOpEnd = 0x0D;
 constexpr std::uint8_t kOpRet = 0x0F;
@@ -83,9 +83,10 @@ void ge_state_apply_command(GeState &state, std::uint32_t word) {
         ++state.vaddr_commands;
         break;
     case kOpPrim: {
-        // Hipotesis medida (ver cabecera): tipo en imm&7, vertices en imm>>16.
-        const std::uint32_t type = imm & 0x7u;
-        const std::uint32_t count = (imm >> 16) & 0x7Fu;
+        // Medido en las listas del arranque: tipo en bits 16-18 y vertices en
+        // bits 0-15 (0x04060010 = tipo 6, 16 vertices = un rectangulo).
+        const std::uint32_t type = (imm >> 16) & 0x7u;
+        const std::uint32_t count = imm & 0xFFFFu;
         ++state.prim_count;
         state.prim_vertices += count;
         ++state.prim_types[type];
@@ -93,7 +94,7 @@ void ge_state_apply_command(GeState &state, std::uint32_t word) {
         g_global_vertices += count;
         break;
     }
-    case kOpCall:
+    case kOpJump:
         ++state.call_count;
         break;
     case kOpFinish:

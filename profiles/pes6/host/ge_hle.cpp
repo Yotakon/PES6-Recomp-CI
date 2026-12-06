@@ -10,6 +10,7 @@
 //   PES6_GE_DUMP=dir vuelca cada lista a dir/list_NNNN.bin
 //   PES6_GE_WORDS=N  imprime las N primeras palabras de cada lista
 //   PES6_GE_STATE_LOG=1 aplica el estado de cada lista y resume comandos/PRIM
+//   PES6_GE_RASTER_LOG=1 rasteriza en CPU y registra triangulos/pixeles por lista
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,8 @@
 
 #include "ge/ge_decode.hpp"
 #include "ge/ge_list.hpp"
+#include "ge/ge_present.hpp"
+#include "ge/ge_raster.hpp"
 #include "ge/ge_state.hpp"
 #include "psprecomp/runtime.hpp"
 
@@ -60,11 +63,64 @@ std::map<std::uint32_t, GeCallback> g_callbacks;
 // contadores se reinician con ge_state_begin_list en cada captura.
 pes6::ge::GeState g_ge_state;
 
+// Runtime para resolver direcciones de vertices (VADDR apunta a RAM/EDRAM del
+// guest, no al buffer de comandos). Se instala como lector en ge_raster.
+const std::uint8_t *ge_vertex_reader(void *user, std::uint32_t address,
+                                     std::size_t length) {
+    if (user == nullptr || length == 0u) return nullptr;
+    return static_cast<psprecomp::Runtime *>(user)->memory().raw_pointer(address, length);
+}
+
+bool raster_log_enabled() {
+    static const bool enabled = [] {
+        const char *env = std::getenv("PES6_GE_RASTER_LOG");
+        return env != nullptr && *env != '\0' && *env != '0';
+    }();
+    return enabled;
+}
+
+
 // Estructura de una lista ya leida de RAM del guest.
 struct CapturedList {
     const std::uint8_t *data = nullptr;
     std::size_t length = 0;
 };
+
+// Rasteriza la lista capturada en el framebuffer que dejo sceDisplaySetFrameBuf.
+void rasterize_captured(psprecomp::Runtime &rt, const CapturedList &captured,
+                        std::uint32_t id, std::uint32_t list) {
+    if (captured.data == nullptr || captured.length < 4u) return;
+    std::uint32_t address = 0, stride = 0, format = 0;
+    pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+    if (stride == 0u) return;
+    const std::uint32_t canon = address & 0x1FFFFFFFu;
+    std::uint8_t *base = nullptr;
+    std::size_t size = 0;
+    std::uint32_t offset = 0;
+    if (canon >= 0x08000000u && canon < 0x0A000000u) {
+        const auto &ram = rt.memory().bytes();
+        base = const_cast<std::uint8_t *>(ram.data());
+        size = ram.size();
+        offset = canon - 0x08000000u;
+    } else if (canon >= 0x04000000u && canon < 0x04400000u) {
+        const auto &vram = rt.memory().vram_bytes();
+        base = const_cast<std::uint8_t *>(vram.data());
+        size = vram.size();
+        offset = canon - 0x04000000u;
+    }
+    if (base == nullptr) return;
+    pes6::ge::ge_raster_list(g_ge_state, captured.data, captured.length, offset,
+                             stride, format, base, size);
+    if (raster_log_enabled()) {
+        const auto &stats = pes6::ge::ge_raster_last_stats();
+        std::fprintf(stderr,
+                     "[ge] raster id=%u list=0x%08X prims=%u verts=%u tris=%u "
+                     "pixels=%llu jumps=%u debug_color=%d ended=%d\n",
+                     id, list, stats.primitives, stats.vertices, stats.triangles,
+                     static_cast<unsigned long long>(stats.pixels), stats.jumps,
+                     stats.used_debug_color ? 1 : 0, stats.ended ? 1 : 0);
+    }
+}
 
 // El GE de verdad avisa al juego cuando termina una lista; PES 6 recicla sus
 // buffers de comandos desde ese callback. Sin invocarlo, el pool se agota, el
@@ -207,6 +263,7 @@ CapturedList capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
 void pes6_install_ge(Runtime &rt) {
     pes6::ge::ge_state_reset(g_ge_state);
     pes6::ge::ge_state_global_reset();
+    pes6::ge::ge_raster_set_memory_reader(&ge_vertex_reader, &rt);
     const bool verbose = log_event();
     if (verbose) std::fprintf(stderr, "[ge] HLE de sceGe_user instalado (G0)\n");
 
@@ -239,6 +296,9 @@ void pes6_install_ge(Runtime &rt) {
                     std::fprintf(stderr, "[ge] state id=%u list=0x%08X %s\n", id, list,
                                  pes6::ge::ge_state_summary(g_ge_state).c_str());
                 }
+                // Paso 2: rasterizar en CPU sobre el framebuffer actual (sin
+                // texturas, blending ni depth) para que el PPM deje de ser negro.
+                rasterize_captured(rt_, captured, id, list);
             }
             // El finish no se dispara aqui: en hardware llega cuando el GE
             // termina la lista, y el juego lo observa con ListSync/DrawSync.

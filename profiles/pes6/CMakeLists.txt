@@ -9,6 +9,7 @@ set(PES6_GE_SOURCES
     "${CMAKE_SOURCE_DIR}/src/ge/ge_list.cpp"
     "${CMAKE_SOURCE_DIR}/src/ge/ge_decode.cpp"
     "${CMAKE_SOURCE_DIR}/src/ge/ge_state.cpp"
+    "${CMAKE_SOURCE_DIR}/src/ge/ge_raster.cpp"
     "${CMAKE_SOURCE_DIR}/src/ge/ge_opcodes.cpp"
     "${CMAKE_SOURCE_DIR}/src/ge/ge_formats.cpp")
 set(PES6_GE_INCLUDES "${CMAKE_SOURCE_DIR}/src")
