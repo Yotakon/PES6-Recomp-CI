@@ -10,7 +10,12 @@
 #include <SDL3/SDL.h>
 
 #include <jni.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
 #include <unistd.h>
+#include <unwind.h>
 
 #include <android/log.h>
 
@@ -26,6 +31,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -35,6 +41,12 @@
 #include "psprecomp/allegrex_context.hpp"
 #include "psprecomp/elf32.hpp"
 #include "psprecomp/runtime.hpp"
+
+namespace psprecomp {
+using RuntimePreImportHook = void (*)(Runtime &, AllegrexContext &, std::string_view,
+                                      std::uint32_t);
+void set_runtime_pre_import_hook(RuntimePreImportHook hook) noexcept;
+}  // namespace psprecomp
 
 namespace psprecomp {
 void register_generated_functions(Runtime &runtime);
@@ -48,12 +60,14 @@ void pes6_hook_overlay_mount(Runtime &runtime, AllegrexContext &ctx,
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
+const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
 std::uint64_t pes6_now_us();
 std::uint64_t pes6_time_scale();
 bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
+void pes6_thread_ended(std::uint32_t uid);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
 
@@ -202,6 +216,69 @@ void pump_events(SDL_Window *window) {
     }
 }
 
+// ---- Traza de llamadas HLE (anillo de las ultimas) y detector de bloqueos ------
+namespace {
+struct TrazaHle {
+    std::uint64_t t_us;
+    std::int32_t hilo;
+    char lib[20];
+    std::uint32_t nid, a0, a1, a2, a3, ra;
+};
+constexpr std::size_t kTrazaHle = 256;
+TrazaHle g_traza[kTrazaHle];
+std::uint64_t g_traza_n = 0;
+struct CuentaHle { char lib[20]; std::uint64_t n; };
+std::map<std::uint32_t, CuentaHle> g_cuentas_hle;  // por NID
+
+void traza_hle_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &c, std::string_view lib,
+                    std::uint32_t nid) {
+    TrazaHle &e = g_traza[g_traza_n++ % kTrazaHle];
+    e.t_us = psprecomp::pes6_now_us();
+    e.hilo = psprecomp::runtime_thread_uid();
+    std::snprintf(e.lib, sizeof e.lib, "%.*s", static_cast<int>(lib.size()), lib.data());
+    e.nid = nid;
+    e.a0 = c.gpr[4];
+    e.a1 = c.gpr[5];
+    e.a2 = c.gpr[6];
+    e.a3 = c.gpr[7];
+    e.ra = c.gpr[31];
+    CuentaHle &cuenta = g_cuentas_hle[nid];
+    if (cuenta.n++ == 0) std::memcpy(cuenta.lib, e.lib, sizeof cuenta.lib);
+    // Arranque completo en el log (comparable con la traza de PPSSPP).
+    if (g_traza_n <= 600u) {
+        std::fprintf(stderr, "[hle-ini] #%llu t=%llums hilo=%d %s::%08X a0=%08X a1=%08X a2=%08X ra=%08X\n",
+                     static_cast<unsigned long long>(g_traza_n),
+                     static_cast<unsigned long long>(e.t_us / 1000u), e.hilo, e.lib, nid, e.a0,
+                     e.a1, e.a2, e.ra);
+    }
+}
+
+// Cuantas veces se llamo a cada import (cobertura de HLE en el juego real).
+void volcar_cuentas_hle() {
+    for (const auto &kv : g_cuentas_hle) {
+        std::fprintf(stderr, "[hle-cuentas] %s::%08X x%llu\n", kv.second.lib, kv.first,
+                     static_cast<unsigned long long>(kv.second.n));
+    }
+}
+
+// Vuelca las ultimas `n` llamadas (las mas antiguas primero). Los nombres de los
+// NID se resuelven fuera con tools/leer_log.py y psp_nids_ppsspp.csv.
+void volcar_traza_hle(const char *motivo, std::size_t n) {
+    std::fprintf(stderr, "[hle-traza] ---- %s (ultimas %zu de %llu llamadas) ----\n", motivo,
+                 std::min<std::uint64_t>(n, std::min<std::uint64_t>(g_traza_n, kTrazaHle)),
+                 static_cast<unsigned long long>(g_traza_n));
+    const std::uint64_t total = std::min<std::uint64_t>(g_traza_n, kTrazaHle);
+    const std::uint64_t cuantas = std::min<std::uint64_t>(n, total);
+    for (std::uint64_t i = g_traza_n - cuantas; i < g_traza_n; ++i) {
+        const TrazaHle &e = g_traza[i % kTrazaHle];
+        std::fprintf(stderr,
+                     "[hle-traza] t=%llums hilo=%d %s::%08X a0=%08X a1=%08X a2=%08X a3=%08X ra=%08X\n",
+                     static_cast<unsigned long long>(e.t_us / 1000u), e.hilo, e.lib, e.nid, e.a0,
+                     e.a1, e.a2, e.a3, e.ra);
+    }
+}
+}  // namespace
+
 struct HostThread {
     std::uint32_t uid{};
     std::uint32_t entry{};
@@ -232,10 +309,19 @@ void pre_dispatch(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx,
 
 bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
                std::uint32_t pc) {
-    if (g_miss_count < 8) {
+    if (pc == 0u) {
+        // Retorno a ra=0: fin normal de un hilo (p. ej. el de arranque uid 1).
+        // No es un error ni debe tapar el estado "Ejecutando".
+        std::fprintf(stderr, "[miss] pc=0 ra=0x%08X (fin de hilo)\n", ctx.gpr[31]);
+        return false;
+    }
+    // Todos los pc distintos al log (tools/misses_desde_log.py los resume).
+    if (g_miss_count < 256) {
         std::fprintf(stderr,
                      "[miss] pc=0x%08X ra=0x%08X sp=0x%08X (no recompilado)\n",
                      pc, ctx.gpr[31], ctx.gpr[29]);
+    }
+    if (g_miss_count < 8) {
         char buf[64];
         std::snprintf(buf, sizeof(buf), "PC sin recompilar: 0x%08X", pc);
         set_status(buf);
@@ -299,6 +385,7 @@ void start_game() {
     try {
         auto game = std::make_unique<Game>();
         game->runtime = std::make_unique<psprecomp::Runtime>();
+        psprecomp::set_runtime_pre_import_hook(traza_hle_hook);
         auto elf = psprecomp::Elf32Image::from_file("assets/pes6_EBOOT.ELF");
         const auto relocs = elf.load_and_relocate(game->runtime->memory());
         const auto module = elf.find_module_info(game->runtime->memory());
@@ -371,7 +458,17 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         const std::uint32_t sp =
             kThreadSpTop - kThreadSpStride * static_cast<std::uint32_t>(threads.size());
         if (sp <= kThreadSpFloor) break;
-        add_thread(game, tuid, te, sp, tl, tp);
+        std::uint32_t alen = 0;
+        const std::uint8_t *abytes = psprecomp::pes6_last_thread_args(&alen);
+        std::uint32_t sp_ini = sp, a1 = tp;
+        if (alen != 0u) {
+            // Copia de argp en la pila del hilo (semantica de StartThread).
+            sp_ini = sp - ((alen + 15u) & ~15u) - 16u;
+            for (std::uint32_t i = 0; i < alen; ++i)
+                runtime.memory().store8(sp_ini + 16u + i, abytes[i]);
+            a1 = sp_ini + 16u;
+        }
+        add_thread(game, tuid, te, sp_ini, tl, a1);
         ++alive;
     }
     if (alive == 0) {
@@ -380,6 +477,85 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         set_status("Juego terminado: no quedan hilos");
         game.done = true;
         return;
+    }
+
+    {
+        // Diagnostico para el log (stderr -> Descargas): maquina de estados de
+        // escenas del juego (0x0888D298, estado en 0x08A0C9A0, tabla en
+        // 0x089A168C) y las tres listas de tareas que esperan los estados 2/4
+        // (cabezas en 0x089F5E08/10/18, ver 0x08829C58). Una linea por segundo
+        // mas una por cada cambio de estado, con el PC de cada hilo.
+        static std::uint64_t last_diag_us = 0;
+        static std::uint32_t last_state = 0xFFFFFFFFu;
+        const std::uint64_t t_us = psprecomp::pes6_now_us();
+        const std::uint32_t state = runtime.memory().load8(0x08A0C9A0u);
+        // Detector de bloqueos: si el estado de escena no cambia en 10 s se vuelca
+        // el anillo de llamadas HLE (otra vez cada 30 s mientras siga igual).
+        static std::uint64_t estado_desde_us = 0, ultimo_volcado_us = 0;
+        if (state != last_state) {
+            estado_desde_us = t_us;
+            ultimo_volcado_us = 0;
+        } else if (t_us - estado_desde_us >= 10000000u &&
+                   (ultimo_volcado_us == 0 || t_us - ultimo_volcado_us >= 30000000u)) {
+            ultimo_volcado_us = t_us;
+            volcar_traza_hle("estado de escena sin cambios", 120);
+            volcar_cuentas_hle();
+            for (const auto &t : threads) {
+                if (t.dead || !t.blocked) continue;
+                std::fprintf(stderr, "[seq]   espera uid=%u pc=%08X %s sema=%u\n", t.uid, t.ctx.pc,
+                             t.is_delay ? "delay" : "semaforo/otro", t.sema);
+            }
+        }
+        if (state != last_state || t_us - last_diag_us >= 1000000u) {
+            last_state = state;
+            last_diag_us = t_us;
+            std::fprintf(stderr,
+                         "[seq] t=%llums estado=%u listas=%08X,%08X,%08X "
+                         "sceneflags=%02X/%08X\n",
+                         static_cast<unsigned long long>(t_us / 1000u), state,
+                         runtime.memory().load32(0x089F5E08u),
+                         runtime.memory().load32(0x089F5E10u),
+                         runtime.memory().load32(0x089F5E18u),
+                         runtime.memory().load8(0x08A0C998u),
+                         runtime.memory().load32(0x08A0C99Cu));
+            // Diagnostico de la cola de carga "kt" (hilos 0x0882CE90/60/14): estado
+            // de las colas, de las peticiones enlazadas y de cada hilo (3 volcados).
+            static int kt_volcados = 0;
+            if (kt_volcados < 3 && t_us >= 6000000u) {
+                ++kt_volcados;
+                auto &m = runtime.memory();
+                std::fprintf(stderr, "[kt] --- volcado %d: tabla 0x089F5E00..0x089F5E80\n", kt_volcados);
+                for (std::uint32_t a = 0x089F5E00u; a < 0x089F5E80u; a += 16u) {
+                    std::fprintf(stderr, "[kt] %08X: %08X %08X %08X %08X\n", a, m.load32(a),
+                                 m.load32(a + 4u), m.load32(a + 8u), m.load32(a + 12u));
+                }
+                for (std::uint32_t q = 1u; q <= 3u; ++q) {
+                    std::uint32_t req = m.load32(0x089F5E00u + q * 8u);
+                    for (int n = 0; n < 3 && req != 0u && req < 0x0A000000u; ++n) {
+                        std::fprintf(stderr, "[kt] cola%u req%d @%08X:", q, n, req);
+                        for (std::uint32_t o = 0; o < 0x90u; o += 4u) {
+                            if (o % 32u == 0u) std::fprintf(stderr, "\n[kt]   +%02X:", o);
+                            std::fprintf(stderr, " %08X", m.load32(req + o));
+                        }
+                        std::fprintf(stderr, "\n");
+                        req = m.load32(req);  // siguiente (+0)
+                    }
+                }
+                for (const auto &t : threads) {
+                    if (t.dead) continue;
+                    std::fprintf(stderr,
+                                 "[kt] hilo uid=%u pc=%08X ra=%08X sp=%08X a0=%08X v0=%08X s0=%08X %s sema=%u\n",
+                                 t.uid, t.ctx.pc, t.ctx.gpr[31], t.ctx.gpr[29], t.ctx.gpr[4],
+                                 t.ctx.gpr[2], t.ctx.gpr[16], t.blocked ? "bloq" : "listo", t.sema);
+                }
+            }
+            for (const auto &t : threads) {
+                if (t.dead) continue;
+                std::fprintf(stderr, "[seq]   hilo uid=%u pc=%08X %s%s\n", t.uid,
+                             t.ctx.pc, t.blocked ? "bloqueado" : "listo",
+                             t.blocked && t.is_delay ? "(delay)" : "");
+            }
+        }
     }
 
     std::uint32_t woken = 0;
@@ -435,7 +611,20 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
     runtime.context() = thread.ctx;
     psprecomp::set_runtime_thread_identity(static_cast<std::int32_t>(thread.uid),
                                            "android");
-    runtime.run(thread.ctx.pc, chunk);
+    try {
+        runtime.run(thread.ctx.pc, chunk);
+    } catch (const std::exception &e) {
+        // Un acceso fuera de RAM u otro error del guest llegaba sin capturar al
+        // hilo de SDL_main y abortaba la app (std::terminate) sin dejar estado.
+        // Ahora se registra completo en el log y se muestra la primera linea.
+        thread.ctx = runtime.context();
+        std::fprintf(stderr, "[play] excepcion en hilo uid=%u: %s\n", thread.uid, e.what());
+        std::string first = e.what();
+        first = first.substr(0, first.find('\n'));
+        set_status("Excepcion: " + first);
+        game.done = true;
+        return;
+    }
     thread.ctx = runtime.context();
 
     std::uint32_t buid = 0, bsema = 0;
@@ -448,6 +637,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         thread.wake_us = bdelay ? bwake : 0;
     } else if (thread.ctx.pc == 0) {
         thread.dead = true;
+        psprecomp::pes6_thread_ended(thread.uid);
         if (thread.uid == 4096u) {
             // user_main es el hilo principal del juego: si muere, se acaba.
             set_status("user_main termino");
@@ -468,6 +658,71 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
 
 }  // namespace
 
+// ---- Captura de cierres nativos -> <base_dir>/pes6_app.log --------------------
+namespace {
+char g_crash_path[512];
+struct BtState { int fd; int n; };
+_Unwind_Reason_Code crash_frame(struct _Unwind_Context *ctx, void *arg) {
+    auto *st = static_cast<BtState *>(arg);
+    const std::uintptr_t pc = _Unwind_GetIP(ctx);
+    if (pc == 0 || st->n >= 40) return _URC_END_OF_STACK;
+    Dl_info info;
+    char line[320];
+    int len;
+    if (dladdr(reinterpret_cast<void *>(pc), &info) && info.dli_fname) {
+        const char *base = std::strrchr(info.dli_fname, '/');
+        len = std::snprintf(line, sizeof line, "[crash]   #%d pc=%p %s+0x%lx %s\n", st->n,
+                            reinterpret_cast<void *>(pc), base ? base + 1 : info.dli_fname,
+                            static_cast<unsigned long>(pc - reinterpret_cast<std::uintptr_t>(info.dli_fbase)),
+                            info.dli_sname ? info.dli_sname : "");
+    } else {
+        len = std::snprintf(line, sizeof line, "[crash]   #%d pc=%p\n", st->n,
+                            reinterpret_cast<void *>(pc));
+    }
+    if (len > 0) (void)!write(st->fd, line, static_cast<size_t>(len));
+    ++st->n;
+    return _URC_NO_REASON;
+}
+void crash_handler(int sig, siginfo_t *info, void *) {
+    const int fd = open(g_crash_path, O_WRONLY | O_APPEND | O_CREAT, 0644);
+    if (fd >= 0) {
+        char line[200];
+        const int len = std::snprintf(line, sizeof line,
+                                      "[crash] senal %d codigo %d direccion %p hilo %d\n", sig,
+                                      info ? info->si_code : 0, info ? info->si_addr : nullptr,
+                                      static_cast<int>(gettid()));
+        if (len > 0) (void)!write(fd, line, static_cast<size_t>(len));
+        BtState st{fd, 0};
+        _Unwind_Backtrace(crash_frame, &st);
+        close(fd);
+    }
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+// sigaltstack es por hilo: sin esto un desbordamiento de pila no llega a escribir el [crash].
+void install_thread_altstack() {
+    static thread_local bool done = false;
+    if (done) return;
+    done = true;
+    stack_t ss{};
+    ss.ss_size = 64 * 1024;
+    ss.ss_sp = std::malloc(ss.ss_size);
+    if (ss.ss_sp != nullptr) sigaltstack(&ss, nullptr);
+}
+void install_crash_handler(const std::string &base_dir) {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    std::snprintf(g_crash_path, sizeof g_crash_path, "%s/pes6_app.log", base_dir.c_str());
+    install_thread_altstack();
+    struct sigaction sa{};
+    sa.sa_sigaction = crash_handler;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESETHAND;
+    sigemptyset(&sa.sa_mask);
+    for (int sig : {SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE}) sigaction(sig, &sa, nullptr);
+}
+}  // namespace
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_yotakon_pes6recomp_GameActivity_nativeStartGame(JNIEnv *env, jobject,
                                                          jstring base_dir) {
@@ -479,9 +734,10 @@ Java_com_yotakon_pes6recomp_GameActivity_nativeStartGame(JNIEnv *env, jobject,
         g_base_dir = text;
     }
     env->ReleaseStringUTFChars(base_dir, text);
+    install_crash_handler(g_base_dir);
     {
         // stderr (trazas del HLE y del host) va a un fichero que la app copia
-        // a Descargas/pes6_log.txt para poder enviarlo facilmente.
+        // a Descargas/PES6Recomp_log.txt para poder enviarlo facilmente.
         static bool log_open = false;
         if (!log_open) {
             const std::string path = g_base_dir + "/pes6.log";
@@ -515,7 +771,8 @@ Java_com_yotakon_pes6recomp_GameActivity_nativeStatus(JNIEnv *env, jobject) {
     return env->NewStringUTF(status_copy().c_str());
 }
 
-extern "C" int SDL_main(int, char **) {
+static int run_main() {
+    install_thread_altstack();
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "0");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD)) {
@@ -567,4 +824,29 @@ extern "C" int SDL_main(int, char **) {
     SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
+}
+
+// El hilo de SDL_main de Android tiene ~1 MiB de pila y el codigo AOT (-O0) encadena
+// llamadas entre unidades (hasta 48 niveles, marcos grandes): se desbordaba al arrancar
+// (SIGSEGV en recomp_unit_0037/0038). Todo el host corre en un hilo con pila grande.
+static void *main_thread_entry(void *arg) {
+    *static_cast<int *>(arg) = run_main();
+    return nullptr;
+}
+
+extern "C" int SDL_main(int, char **) {
+    int result = 1;
+    pthread_t thread;
+    for (std::size_t mb : {512u, 256u, 64u, 16u}) {
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, mb * 1024u * 1024u);
+        const int rc = pthread_create(&thread, &attr, main_thread_entry, &result);
+        pthread_attr_destroy(&attr);
+        if (rc == 0) {
+            pthread_join(thread, nullptr);
+            return result;
+        }
+    }
+    return run_main();
 }

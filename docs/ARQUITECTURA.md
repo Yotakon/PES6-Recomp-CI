@@ -1,7 +1,9 @@
 # Arquitectura
 
-Base: **PSPRecomp** (MIT), fork `Yotakon/PSPRecomp` fijado en
-`third_party/PSPRecomp` al commit `cd5dad6` (sobre `f6e7d415`). De ahí salen el
+Base: **PSPRecomp** (MIT), fork `Yotakon/PSPRecomp` como submódulo en
+`third_party/PSPRecomp`, hoy en el commit `72e0642` (rama `pes6-integrado`, con
+el dispatcher de overlays por `(overlay_id, pc)` y el hook previo a los imports;
+el análisis inicial se hizo sobre `cd5dad6`, base `f6e7d415`). De ahí salen el
 decodificador Allegrex, el emisor C++, el runtime
 (memoria, hilos, HLE) y `psp_analyze`/`psp_recomp`. Todo lo específico del
 juego es propio: `profiles/pes6` (config, análisis, bootstrap y host Android). No
@@ -18,7 +20,7 @@ se reutiliza ningún perfil de otro título ni código ya recompilado de tercero
 | 4 | `src/ge` | Comandos GE (display lists) → Vulkan/GLES; texturas, blending, vertex formats | Menú 2D |
 | 5 | `src/audio` | `sceSasCore`, `sceAudio`, ATRAC3+ (`sceAtrac3plus`), XA/RIFF | Música y efectos |
 | 6 | `src/video` | `sceMpeg` (PSMF/MPEG-2 + audio ATRAC3+) | Cinemáticas |
-| 7 | `src/host` | SDL3: ventana, mandos, touch, guardado | APK de debug |
+| 7 | `src/host` | SDL3: ventana, mandos, touch, guardado | App jugable (hoy: arranca, sin GE real) |
 
 ## Decisiones
 
@@ -32,8 +34,12 @@ se reutiliza ningún perfil de otro título ni código ya recompilado de tercero
   generada desde `.lib.stub` en tiempo de build.
 - **GE como backend**: el juego no escribe registros de GPU directamente: manda
   display lists. Se procesan en un hilo de render y se traducen a Vulkan.
-- **Overlays bajo demanda**: cargar desde `0_text.afs` por id y despachar por
-  nombre; las direcciones compartidas impiden usar la dirección como clave.
+- **Overlays bajo demanda**: los 36 `MWo3` viven en `over.afs` (no en
+  `0_text.afs`); el HLE de E/S registra el módulo cuando una lectura solapa su
+  cabecera y se despacha por `(overlay_id, pc)`; las direcciones compartidas
+  impiden usar la dirección como clave.
+- **Mods por VFS**: los `.afs` de bloques se abren a través de `vfs.cpp`
+  (tabla parcheada + entradas añadidas); `over.afs` queda fuera. Ver MODS.md.
 
 ## Rendimiento y legalidad
 

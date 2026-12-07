@@ -29,7 +29,7 @@ parada "esperada" no sustituyen a un gate que devuelva codigo 0.
 | 3 | Partido | Kickoff, reloj avanzando y 60 s de juego sin paradas no controladas |
 | 4 | Audio | PCM de juego no silencioso y dispositivo AAudio abierto |
 | 5 | Guardado | Opciones escritas, proceso reiniciado y opciones leidas |
-| 6 | App Android | Corpus generado en el telefono y APK release firmada que actualiza sobre la anterior |
+| 6 | App Android | Corpus verificado en CI y APK release firmada que actualiza sobre la anterior |
 
 ## 1. Primer frame
 
@@ -37,6 +37,10 @@ parada "esperada" no sustituyen a un gate que devuelva codigo 0.
 framebuffer como un PPM 512x272 comparable al oraculo de PPSSPP, cuya zona
 visible es 480x272. El oraculo es la pantalla de seleccion de idioma (primer
 menu de PES 6), no el primer frame negro del arranque.
+
+**Estado 2026-12-07:** sin cambios en el resultado del gate (el contenido sigue
+sin pasar); el juego ya corre en un moto g100 sin cerrarse y solo falta el GE
+real. Estado previo (2026-12-06, tarde):
 
 **Estado 2026-12-06 (tarde):** el arranque llama a `sceDisplaySetFrameBuf`
 (0x04044000, 512 px, formato 5551) y el Presenter Vulkan genera un PPM de
@@ -448,42 +452,34 @@ linea `[hle] savedata: leido`; o un directorio creado bajo `build/` en vez de
 
 ## 6. App Android
 
-### 6a. Corpus en el telefono
+### 6a. Corpus (CI; el telefono ya no lo genera)
+
+Desde 2026-12-06 la app no genera corpus: lo produce `build-corpus.yml`
+(`source=elf`) y lo compila `android.yml`. Este gate se comprueba sobre el run
+de CI; la generacion en el telefono queda como respaldo historico
+(`corpus-local`).
 
 ```sh
-gradle -p android assembleDebug --no-daemon
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-# En la app: elegir EBOOT.ELF, unidades 8 KB, Generar.
-adb logcat -d > build/evidencia/android/logcat.txt
-adb shell run-as com.yotakon.pes6recomp ls -l files/generated \
-  > build/evidencia/android/generated.txt
-adb shell run-as com.yotakon.pes6recomp cat files/pes6_semillas_auto.csv \
-  > build/evidencia/android/semillas.csv
+gh run view <run> --log | grep -E "unidades|semillas"
+gh release download corpus --pattern generated.zip --dir build/evidencia/android
 ```
 
 Comprobaciones:
 
-1. La app termina la generacion con el mensaje de unidades y MB, sin
-   `OutOfMemoryError`, `FATAL EXCEPTION` ni cierre forzado en `logcat.txt`.
-2. `files/generated/` contiene el mismo numero de unidades `.cpp` que el corpus
-   vigente para esas semillas (234 unidades en la version 0.5.2; se anota el
-   numero exacto y el commit). Ninguna unidad esta vacia.
-3. El zip exportado tiene el mismo numero de entradas que ficheros hay en
-   `files/generated/`; `unzip -l` no muestra rutas fuera de `generated/`.
-   `generated.zip` y `semillas.csv` se guardan con SHA-256.
-4. El recuento de semillas de la app coincide con
-   `profiles/pes6/analysis/pes6_semillas_auto.csv` del commit probado; si usa
-   el respaldo empaquetado, se anota y el hito no pasa hasta que coincida.
-5. La generacion se repite una vez tras borrar `files/generated` y la cache de
-   semillas, y vuelve a dar el mismo recuento y el mismo SHA-256 del zip
-   (salvo marcas de tiempo del zip; se compara el contenido).
+1. El job termina sin error y el registro `generated_registry.cpp` existe.
+2. Hay al menos 200 unidades `generated_unit_*.cpp` (el corpus vigente tiene
+   234) y ninguna esta vacia; se anota el numero exacto y el commit.
+3. El recuento de semillas coincide con
+   `profiles/pes6/analysis/pes6_semillas_auto.csv` del commit probado.
+4. Regenerar desde el mismo ELF y las mismas semillas da el mismo recuento de
+   unidades y el mismo contenido (se compara contenido, no marcas de tiempo).
+5. El AOT de overlays (23 modulos) se genera y se compila en el mismo run.
 
-Evidencia: `logcat.txt`, `generated.txt`, `semillas.csv`, el zip, su SHA-256,
-la lista de entradas y captura de la app con el recuento.
+Evidencia: log del run, `auto_codegen_report.json`, SHA-256 del
+`generated.zip` y recuento de unidades.
 
-**No cuenta como terminado:** generar el corpus en el host y copiarlo; usar un
-corpus cacheado de una version anterior; un zip vacio o con rutas absolutas;
-o que la app muestre "hecho" sin ficheros.
+**No cuenta como terminado:** un corpus cacheado de una version anterior, un
+zip vacio o con rutas absolutas, o un run verde que no compile el APK.
 
 ### 6b. APK firmada y actualizable
 

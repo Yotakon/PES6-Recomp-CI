@@ -1008,7 +1008,7 @@ struct AtracState {
     std::int32_t loop_count = 0;
     bool ended = false;
     // ATRAC3+ real. Si `decoded` es false el ID sigue en el modo de silencio
-    // anterior (RIFF que no es ATRAC3+ 44100/2/744).
+    // anterior (RIFF que no es ATRAC3/ATRAC3+ valido).
     bool decoded = false;
     atrac::Stream stream;
     std::vector<std::int16_t> pcm;  // 2048 frames estereo de respaldo
@@ -1062,7 +1062,7 @@ std::uint32_t atrac_set_data(Runtime &rt, AllegrexContext &ctx) {
                   info.first_sample_offset, info.first_valid_sample,
                   info.has_loop ? ", smpl loop" : "");
     } else {
-        audio_log("AtracSetDataAndGetID(0x%08X, %u) -> silencio (no es ATRAC3+ 44100/2/744)",
+        audio_log("AtracSetDataAndGetID(0x%08X, %u) -> silencio (no es ATRAC3/ATRAC3+ valido a 44100 Hz)",
                   address, size);
     }
 

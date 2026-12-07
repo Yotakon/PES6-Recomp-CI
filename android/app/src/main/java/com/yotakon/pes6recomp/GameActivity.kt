@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
  * almacenamiento privado y arranca el host nativo (libpes6play.so).
  *
  * SDLActivity crea la ventana; SDL_main abre la superficie Vulkan. Esta clase
- * no escribe nunca en almacenamiento compartido.
+ * solo escribe en Descargas el log (PES6Recomp_log.txt).
  */
 class GameActivity : SDLActivity() {
 
@@ -56,9 +56,18 @@ class GameActivity : SDLActivity() {
 
     override fun getMainFunction(): String = "SDL_main"
 
+    private val logExporter = LogExporter(this) {
+        try {
+            nativeStatus()
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        installCrashLogging()
         setupOverlay()
         handler.post(pollStatus)
         handler.postDelayed({ prepareOrStart() }, 500)
@@ -109,7 +118,20 @@ class GameActivity : SDLActivity() {
         statusView = status
     }
 
+    private fun installCrashLogging() {
+        logExporter.rotate()
+        logExporter.note("onCreate")
+        logExporter.start()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            logExporter.note("EXCEPCION no capturada en ${thread.name}: ${android.util.Log.getStackTraceString(error)}")
+            logExporter.flush()
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
     private fun setStatus(text: String) {
+        logExporter.note("estado: $text")
         handler.post {
             statusView?.text = text
             statusView?.visibility = View.VISIBLE
@@ -168,13 +190,14 @@ class GameActivity : SDLActivity() {
         }
         started = true
         setStatus("Iniciando juego...")
+        logExporter.note("nativeStartGame")
         nativeStartGame(filesDir.absolutePath)
     }
 
     private fun showDataDialog(message: String) {
         if (isFinishing || isDestroyed) return
         dialog?.dismiss()
-        dialog = AlertDialog.Builder(this)
+        dialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Datos de PES 6")
             .setMessage(message)
             .setCancelable(false)
@@ -182,6 +205,19 @@ class GameActivity : SDLActivity() {
             .setNeutralButton("Carpeta") { _, _ -> pickTree() }
             .setNegativeButton("Salir") { _, _ -> finish() }
             .show()
+        // Con el tema oscuro de la app los botones salian en negro sobre gris
+        // y no se veian: se fuerza un color claro y un area tactil amplia.
+        dialog?.let { d ->
+            for (which in intArrayOf(
+                AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE,
+            )) {
+                d.getButton(which)?.apply {
+                    setTextColor(0xFF80CBC4.toInt())
+                    textSize = 18f
+                    minHeight = 140
+                }
+            }
+        }
     }
 
     private fun pickTree() {
@@ -243,8 +279,9 @@ class GameActivity : SDLActivity() {
         worker.execute {
             val result = try {
                 block()
-            } catch (e: Exception) {
-                AssetPreparer.Result(false, e.message ?: "error preparando los datos")
+            } catch (e: Throwable) {
+                logExporter.note("ERROR preparando datos: ${android.util.Log.getStackTraceString(e)}")
+                AssetPreparer.Result(false, e.message ?: e.javaClass.simpleName)
             }
             runOnUiThread {
                 preparing = false
@@ -266,6 +303,7 @@ class GameActivity : SDLActivity() {
             nativeSetButtons(0)
         } catch (_: Throwable) {
         }
+        worker.execute { logExporter.flush() }
         super.onPause()
     }
 
@@ -276,6 +314,7 @@ class GameActivity : SDLActivity() {
             nativeStop()
         } catch (_: Throwable) {
         }
+        logExporter.stop()
         super.onDestroy()
     }
 }

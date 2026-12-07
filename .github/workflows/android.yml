@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - "android/**"
+      - "!android/**/*.md"
       - "src/ge/ge_vulkan.*"
       - "src/ge/ge_present.*"
       - "profiles/pes6/host/play.cpp"
@@ -15,12 +16,16 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - "!android/**/*.md"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
+# Un push nuevo cancela la compilacion en curso (y reemplaza a la pendiente):
+# cada cambio de codigo obliga a recompilar, asi que terminar un build ya
+# obsoleto solo retrasa el siguiente.
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -175,11 +180,48 @@ jobs:
               env.write(f"KEY_PASSWORD={key['password']}\n")
           PY
 
+      # Cache de objetos AOT (el 90 % del tiempo de compilacion). Clave = todo lo
+      # que determina esos objetos: ELF, over.afs, PSPRecomp, cabeceras y
+      # CMake. En acierto se retrofecha lo que la clave ya garantiza identico
+      # para que Ninja no recompile; el host (play.cpp, etc.) siempre se
+      # recompila porque no entra en la clave ni se retrofecha.
+      - name: Clave de cache de objetos AOT
+        id: aot-key
+        run: |
+          set -euo pipefail
+          h=$( { sha256sum corpus/pes6_EBOOT.ELF assets/pes6_over.afs
+                 git rev-parse HEAD:third_party/PSPRecomp
+                 git ls-files -s third_party/PSPRecomp
+                 find src profiles/pes6/host -name '*.h' -o -name '*.hpp' | sort | xargs sha256sum
+                 sha256sum android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
+                 sha256sum tools/extraer_overlays.py profiles/pes6/overlays/scripts/generar_aot.sh
+                 sha256sum profiles/pes6/analysis/pes6_semillas_auto.csv; } | sha256sum | cut -c1-32)
+          echo "key=aot-obj-v2-$h" >> "$GITHUB_OUTPUT"
+
+      - name: Cache objetos AOT
+        id: cache-aot
+        uses: actions/cache@v4
+        with:
+          path: android/app/.cxx
+          key: ${{ steps.aot-key.outputs.key }}
+
+      - name: Retrofechar fuentes AOT (solo en acierto de cache)
+        if: steps.cache-aot.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          old='2001-01-01 00:00:00'
+          find profiles/pes6/generated profiles/pes6/overlays/generated third_party/PSPRecomp \
+            -type f -exec touch -d "$old" {} +
+          find src profiles/pes6/host \( -name '*.h' -o -name '*.hpp' \) -exec touch -d "$old" {} +
+          touch -d "$old" android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
+
       - name: Compilar APK
         timeout-minutes: 30
         env:
           PES6_BUILD_NUMBER: ${{ env.BN }}
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
+          # versionCode = numero de run; versionName = 1.0.<run>
+          PES6_BUILD_NUMBER: ${{ github.run_number }}
           # El corpus AOT (233 unidades) puede agotar 7 GB con demasiados
           # procesos; -j2 igual que build-corpus.
           CMAKE_BUILD_PARALLEL_LEVEL: 2
@@ -209,7 +251,7 @@ jobs:
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
           badging=$("$aapt" dump badging "$apk")
           echo "$badging" | head -40
-          echo "$badging" | grep -q "package: name='com.yotakon.pes6recomp' versionCode='1' versionName='1.0.0'"
+          echo "$badging" | grep -q "package: name='com.yotakon.pes6recomp' versionCode='${{ github.run_number }}' versionName='1.0.${{ github.run_number }}'"
           echo "$badging" | grep -q "application-label:'PES 6 Recomp'"
           echo "$badging" | grep -q "launchable-activity: name='com.yotakon.pes6recomp.GameActivity'"
           icons=$(echo "$badging" | grep -c "^application-icon-")
@@ -234,3 +276,28 @@ jobs:
           name: pes6-apk-juego
           path: ${{ steps.verificar.outputs.apk }}
           if-no-files-found: error
+
+      # Un release por build, sin borrar los anteriores: tag app-v1.0.<run>,
+      # titulo "PES 6 Recomp - 1.0.<run>" y APK "PES6 Recomp - 1.0.<run>.apk"
+      # (etiqueta visible; GitHub cambia los espacios del nombre de fichero por
+      # puntos, asi que el fichero se sube como PES6-Recomp-1.0.<run>.apk). El
+      # release `corpus` no se toca.
+      - name: Publicar release versionado
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: 1.0.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          tag="app-v${VERSION}"
+          file="PES6-Recomp-${VERSION}.apk"
+          cp "${{ steps.verificar.outputs.apk }}" "$file"
+          # Reintento del mismo run: se rehace solo ese release.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --yes --cleanup-tag
+          fi
+          gh release create "$tag" "${file}#PES6 Recomp - ${VERSION}.apk" \
+            --title "PES 6 Recomp - ${VERSION}" \
+            --notes "APK Android ARM64 ${VERSION} (versionCode ${{ github.run_number }}) generado por CI desde ${GITHUB_SHA}." \
+            --target "${GITHUB_SHA}" \
+            --latest

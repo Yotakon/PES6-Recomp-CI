@@ -39,12 +39,14 @@ bool pes6_overlay_loader_probe(Runtime &runtime, std::uint32_t gp);
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
+const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
 std::uint64_t pes6_now_us();
 std::uint64_t pes6_time_scale();
 bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
+void pes6_thread_ended(std::uint32_t uid);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
 
@@ -366,7 +368,16 @@ int main(int argc, char **argv) {
                 const std::uint32_t sp = kThreadSpTop -
                     kThreadSpStride * static_cast<std::uint32_t>(hilos.size());
                 if (sp <= kThreadSpFloor) break;
-                nuevo_hilo(tuid, te, sp, tl, tp);
+                std::uint32_t alen = 0;
+                const std::uint8_t *abytes = psprecomp::pes6_last_thread_args(&alen);
+                std::uint32_t sp_ini = sp, a1 = tp;
+                if (alen != 0u) {
+                    sp_ini = sp - ((alen + 15u) & ~15u) - 16u;
+                    for (std::uint32_t i = 0; i < alen; ++i)
+                        runtime.memory().store8(sp_ini + 16u + i, abytes[i]);
+                    a1 = sp_ini + 16u;
+                }
+                nuevo_hilo(tuid, te, sp_ini, tl, a1);
             }
 
             std::uint32_t woken = 0;
@@ -462,6 +473,7 @@ int main(int argc, char **argv) {
                 t.wake_us = bdelay ? bwake : 0;
             } else if (t.ctx.pc == 0) {
                 t.dead = true;
+                psprecomp::pes6_thread_ended(t.uid);
             } else if (runtime.stop_reason() != "yield" &&
                        runtime.stop_reason().rfind("Dispatch limit", 0) != 0) {
                 std::printf("[hilo %u] parada: %s (pc=0x%08X)\n", t.uid,
@@ -475,6 +487,26 @@ int main(int argc, char **argv) {
             std::printf("  hilo %u pc=0x%08X ra=0x%08X %s%s\n", t.uid, t.ctx.pc,
                         t.ctx.gpr[31], t.dead ? "muerto" : "vivo",
                         t.blocked ? " bloqueado" : "");
+        }
+        if (std::getenv("PES6_KT_DUMP")) {
+            auto &m = runtime.memory();
+            for (std::uint32_t a = 0x089F5E00u; a < 0x089F5E80u; a += 16u)
+                std::printf("[kt] %08X: %08X %08X %08X %08X\n", a, m.load32(a), m.load32(a + 4u),
+                            m.load32(a + 8u), m.load32(a + 12u));
+            for (std::uint32_t q = 0u; q <= 3u; ++q) {
+                std::uint32_t req = m.load32(0x089F5E00u + q * 8u);
+                for (int n = 0; n < 3 && req != 0u && req < 0x0A000000u; ++n) {
+                    std::printf("[kt] cola%u req%d @%08X:", q, n, req);
+                    for (std::uint32_t o = 0; o < 0x90u; o += 4u) {
+                        if (o % 32u == 0u) std::printf("\n[kt]   +%02X:", o);
+                        std::printf(" %08X", m.load32(req + o));
+                    }
+                    std::printf("\n");
+                    req = m.load32(req);
+                }
+            }
+            for (const auto &t : hilos)
+                std::printf("[kt] hilo %u sema=%u blocked=%d\n", t.uid, t.sema, t.blocked ? 1 : 0);
         }
         const auto dropped = psprecomp::pes6_dropped_threads();
         if (dropped) std::printf("hilos descartados por cola llena: %zu\n", dropped);

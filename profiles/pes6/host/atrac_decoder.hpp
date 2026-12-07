@@ -22,6 +22,7 @@
 #include <cstdint>
 
 struct ATRAC3PContext;
+struct ATRAC3Context;
 
 namespace psprecomp::atrac {
 
@@ -38,6 +39,11 @@ struct StreamInfo {
     std::uint16_t channels = 0;
     std::uint32_t sample_rate = 0;
     std::uint16_t block_align = 0;
+    bool plus = true;                    // true = ATRAC3+, false = ATRAC3 (fmt 0x270)
+    std::uint32_t frames_per_block = 2048; // 2048 (ATRAC3+) o 1024 (ATRAC3)
+    std::int32_t codec_delay = 0x170;    // 0x170 (ATRAC3+) o 0x45 (ATRAC3)
+    std::uint8_t extra[14] = {};         // extradata del fmt de ATRAC3
+    std::uint16_t extra_size = 0;
 
     std::uint32_t data_offset = 0;  // bytes desde el inicio del RIFF al 1er bloque
     std::uint32_t data_size = 0;    // bytes del chunk `data`
@@ -51,8 +57,11 @@ struct StreamInfo {
     std::uint32_t loop_end = 0;    // smpl loop end + 0x170
 };
 
-// Lee y valida el RIFF de un buffer del guest. Devuelve false si no es
-// ATRAC3+ 44100 Hz estereo con bloques de 744 B (o si el RIFF esta truncado).
+// Lee y valida el RIFF de un buffer del guest. Acepta ATRAC3+ (WAVE_FORMAT_
+// EXTENSIBLE con el GUID de Sony) y ATRAC3 (fmt 0x270), mono o estereo, 44100 Hz
+// y cualquier block_align valido. Devuelve false si no es ninguno de ellos o si
+// el RIFF esta truncado. La salida de Stream::decode es siempre estereo s16
+// (el mono se duplica).
 // En caso de exito rellena `info`.
 bool parse_stream(const std::uint8_t *data, std::size_t size, StreamInfo &info);
 
@@ -70,7 +79,9 @@ public:
     // Parsea el RIFF y crea el decoder. `riff` debe apuntar al byte 'R'.
     [[nodiscard]] bool open(const std::uint8_t *riff, std::size_t riff_size);
     void close() noexcept;
-    [[nodiscard]] bool is_open() const noexcept { return decoder_ != nullptr; }
+    [[nodiscard]] bool is_open() const noexcept {
+        return decoder_ != nullptr || decoder3_ != nullptr;
+    }
     [[nodiscard]] const StreamInfo &info() const noexcept { return info_; }
 
     // Contador de loops de sceAtracSetLoopNum: 0 = sin loop, <0 = infinito,
@@ -99,6 +110,7 @@ private:
     void rewind_to_loop();
 
     ATRAC3PContext *decoder_ = nullptr;
+    ATRAC3Context *decoder3_ = nullptr;
     StreamInfo info_{};
     std::int32_t decode_pos_ = 0;   // proxima muestra a entregar
     std::int32_t valid_end_ = 0;    // fin exclusivo de la parte valida

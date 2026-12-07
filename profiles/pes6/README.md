@@ -1,8 +1,9 @@
 # Perfil `pes6` (PES 6 PSP, PAL ULES00476)
 
 Perfil propio sobre el framework **PSPRecomp** (MIT), fork `Yotakon/PSPRecomp`
-fijado en el submodulo `third_party/PSPRecomp` al commit `cd5dad6` (base
-`f6e7d415`). No se usa ningún perfil de otro
+fijado en el submodulo `third_party/PSPRecomp` al commit `72e0642` (rama
+`pes6-integrado`; el analisis inicial se hizo sobre `cd5dad6`, base `f6e7d415`).
+No se usa ningún perfil de otro
 juego ni código ya recompilado de terceros.
 
 ## Contenido
@@ -15,7 +16,7 @@ juego ni código ya recompilado de terceros.
 | `analysis/pes6_prologos_hueco.csv` | 1.109 prólogos fuera del corpus (con evidencia) |
 | `analysis/pes6_prologos_verificados.csv` | 233 de esos 1.109 con referencia estática |
 | `analysis/pes6_imports.csv` | 229 NID con nombre y dirección de stub |
-| `analysis/pes6_nids_resueltos.csv` | 120 NID con nombre extraídos de pspsdk |
+| `analysis/pes6_nids_resueltos.csv` | 225 NID con nombre extraídos de pspsdk |
 | `host/main.cpp` | Bootstrap: carga el ELF, registra el AOT y puede ejecutar |
 | `host/hle_audio.cpp` | HLE de sceAudio, sceSasCore y sceAtrac3plus; sink PCM |
 | `host/audio_device.cpp` | Salida AAudio del dispositivo (Android API 26+) |

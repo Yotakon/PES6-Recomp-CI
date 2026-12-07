@@ -55,9 +55,12 @@ vendorizado en `third_party/at3_standalone`; el wrapper esta en
 `profiles/pes6/host/atrac_decoder.{hpp,cpp}`.
 
 - `SetDataAndGetID` parsea el RIFF del buffer del guest y solo abre el decoder
-  si es `WAVE_FORMAT_EXTENSIBLE` con el GUID de ATRAC3+, 44100 Hz, 2 canales y
-  `block_align` 744 (el formato de `assets/0_sound.afs`). Cualquier otro flujo
-  conserva el comportamiento anterior: `samples=0`, `end=1`.
+  si es ATRAC3+ (`WAVE_FORMAT_EXTENSIBLE` con el GUID de Sony) o ATRAC3 (fmt
+  `0x270`, con su extradata), mono o estereo, a 44100 Hz y con cualquier
+  `block_align` hasta 2048 (el formato de `assets/0_sound.afs` es ATRAC3+
+  estereo con bloques de 744 B). La salida es siempre estereo s16 (el mono se
+  duplica). Cualquier otro flujo conserva el comportamiento anterior:
+  `samples=0`, `end=1`.
 - El chunk `data` se decodifica **in situ**: no se copia el stream. Cada bloque
   de 744 B produce 2048 frames s16 estereotrados (planar float del decoder,
   convertido y entrelazado).
@@ -77,7 +80,7 @@ vendorizado en `third_party/at3_standalone`; el wrapper esta en
   la pista.
 - Limitacion: se asume el modo "fichero entero en memoria", que es lo que hace
   PES 6 con `sceAtracSetDataAndGetID`. No hay soporte de buffer circular con
-  `AddStreamData` real ni de ATRAC3 (solo ATRAC3+ 744/44100/2).
+  `AddStreamData` real (ATRAC3 y ATRAC3+ se decodifican desde el fichero entero en memoria).
 
 ## Sink de host y volcado PCM
 
@@ -203,8 +206,9 @@ reemplazar porque su fuente esta en el repositorio.
 
 ### Limitaciones
 
-- Solo ATRAC3+ 44100 Hz, 2 canales, `block_align` 744. ATRAC3 (0x270) y otros
-  bitrates caen al modo silencio.
+- ATRAC3 (1024 muestras por bloque, retardo 0x45) y ATRAC3+ (2048, retardo
+  0x170), mono o estereo, 44100 Hz, `block_align` 1-2048. Lo demas cae al modo
+  silencio. Los caminos ATRAC3 y mono no se han probado con audio real.
 - Se asume que `DataAndGetID` recibe el fichero completo (estado
   `ALL_DATA_LOADED`). No se implementa el buffer circular de streaming, el
   segundo buffer ni `sceAtracLowLevelDecode`.

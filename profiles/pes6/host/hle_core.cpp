@@ -4,6 +4,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <cstring>
 #include <deque>
 #include <exception>
@@ -47,6 +48,20 @@ std::map<int, std::shared_ptr<VfsFile>> g_vfs;
 std::set<int> g_devices;  // fds de dispositivos (umd0:, ...) sin fichero host
 std::map<int, std::int64_t> g_async_res;
 std::map<int, std::string> g_fd_path;
+
+// El juego abre contenido de la UMD por sector ("disc0:/sce_lbn0x7f310_size0x4000",
+// ver traza de PPSSPP) y obtiene los sectores con sceIoGetstat (st_private[0]).
+// Tabla de la ISO ULES00476: nombre en assets/, sector inicial y tamano.
+struct LbnArchivo { const char *nombre; std::uint32_t lba; std::uint64_t tam; };
+constexpr LbnArchivo kLbnArchivos[] = {
+    {"0_sound.afs", 0x55E60u, 0x14A50000u}, {"0_text.afs", 0x5A60u, 0x28200000u},
+    {"e_text.afs", 0x80570u, 0x1938000u},   {"f_text.afs", 0x837E0u, 0x1938000u},
+    {"g_text.afs", 0x86A50u, 0x1938000u},   {"i_text.afs", 0x89CC0u, 0x1938000u},
+    {"j_text.afs", 0x8CF30u, 0x1958000u},   {"s_text.afs", 0x901E0u, 0x1938000u},
+    {"over.afs", 0x7F300u, 0x938000u},      {"pes6.pmf", 0x93450u, 0xC55000u},
+};
+struct VentanaLbn { std::uint64_t base = 0, tam = 0; };
+std::map<int, VentanaLbn> g_lbn_ventana;  // fd abierto por sector -> ventana en el fichero
 
 struct OverlayIndexEntry {
     long offset = 0;
@@ -207,7 +222,9 @@ bool procesar_modulo_overlay(Runtime &rt, const OverlayInfo &info, bool montar) 
     }
     g_overlay_base_registrado[id] = info.load;
 
-    const bool ya = g_overlay_aot_registrado.count(id) != 0;
+    // Modulos de datos/heap (texto de 0x40 B): no tienen AOT ni deben dar error.
+    const bool sin_codigo = info.text <= 0x40u;
+    const bool ya = sin_codigo || g_overlay_aot_registrado.count(id) != 0;
     bool ok = ya;
     if (!ya) {
         // Registrar fuera del mapa global del EBOOT: las entradas van a la
@@ -415,6 +432,18 @@ std::uint64_t siguiente_vblank() {
 struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
 std::map<std::uint32_t, ThreadInfo> g_threads;
 std::map<std::uint32_t, std::uint32_t> g_thread_priority;
+// Fin de hilos: sceKernelWaitThreadEnd bloquea hasta que el hilo termina.
+std::set<std::uint32_t> g_thread_started;
+std::set<std::uint32_t> g_thread_done;
+std::map<std::uint32_t, std::vector<std::uint32_t>> g_thread_end_waiters;
+void thread_finish(std::uint32_t uid) {
+    g_thread_started.erase(uid);
+    g_thread_done.insert(uid);
+    auto it = g_thread_end_waiters.find(uid);
+    if (it == g_thread_end_waiters.end()) return;
+    for (std::uint32_t w : it->second) g_woken.push_back(w);
+    g_thread_end_waiters.erase(it);
+}
 
 struct EventFlagState {
     std::uint32_t attr = 0;
@@ -427,8 +456,14 @@ struct EventFlagState {
 std::map<std::uint32_t, EventFlagState> g_events;
 std::uint32_t g_next_event = 0x4000u;
 
-struct CallbackState { std::uint32_t function = 0; std::uint32_t arg = 0; };
+struct CallbackState {
+    std::uint32_t function = 0;
+    std::uint32_t arg = 0;
+    std::vector<std::uint32_t> pending;  // notificaciones (arg2) por entregar
+};
 std::map<std::uint32_t, CallbackState> g_callbacks;
+std::uint32_t g_umd_callback = 0;  // uid del callback UMD registrado
+constexpr std::uint32_t kUmdReady = 0x32u;  // PRESENT|INITED|READY
 std::uint32_t g_next_callback = 0x4200u;
 struct AlarmState { std::uint32_t handler = 0; std::uint32_t arg = 0; std::uint32_t delay = 0; };
 std::map<std::uint32_t, AlarmState> g_alarms;
@@ -436,7 +471,16 @@ std::uint32_t g_next_alarm = 0x4400u;
 // Cola de hilos arrancados: el boot crea y arranca varios seguidos, asi que una
 // sola ranura perdia todos menos el ultimo.
 constexpr std::size_t kPendingMax = 16;
-struct PendingThread { std::uint32_t uid = 0, entry = 0, arglen = 0, argp = 0; };
+// sceKernelStartThread COPIA argp (arglen bytes) a la pila del hilo nuevo: el
+// juego suele pasar un puntero a una variable local que ya no vale cuando el
+// hilo arranca (At3 Sound Thread leia 0($a1) = 0 y caia en 0x10($zero)).
+constexpr std::uint32_t kArgMax = 256;
+struct PendingThread {
+    std::uint32_t uid = 0, entry = 0, arglen = 0, argp = 0;
+    std::uint8_t args[kArgMax] = {};
+};
+std::uint8_t g_last_args[kArgMax] = {};
+std::uint32_t g_last_args_len = 0;
 PendingThread g_pending[kPendingMax];
 std::size_t g_pending_head = 0, g_pending_tail = 0;
 std::size_t g_pending_dropped = 0;
@@ -484,7 +528,30 @@ int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
         std::fprintf(stderr, "[hle] open dispositivo '%s' fd=%d\n", path.c_str(), fd);
         return fd;
     }
-    const std::string host = translate(path);
+    // "disc0:/sce_lbn0xLBA_size0xTAM": lectura de TAM bytes desde el sector LBA.
+    VentanaLbn ventana;
+    std::string host;
+    {
+        const auto pos = path.find("sce_lbn0x");
+        unsigned long lba = 0, tam = 0;
+        if (pos != std::string::npos &&
+            std::sscanf(path.c_str() + pos, "sce_lbn0x%lx_size0x%lx", &lba, &tam) == 2) {
+            for (const auto &a : kLbnArchivos) {
+                if (lba >= a.lba && lba < a.lba + (a.tam + 2047u) / 2048u) {
+                    host = std::string("assets/") + a.nombre;
+                    ventana.base = static_cast<std::uint64_t>(lba - a.lba) * 2048u;
+                    ventana.tam = tam;
+                    break;
+                }
+            }
+            if (host.empty()) {
+                std::fprintf(stderr, "[hle] open sector FAIL '%s' (LBA fuera de los ficheros conocidos)\n",
+                             path.c_str());
+                return -1;
+            }
+        }
+    }
+    if (host.empty()) host = translate(path);
     const char *mode = (flags & 3) == 1 ? "rb" : (flags & 3) == 2 ? "wb" : "rb+";
     // Solo lectura: pasa por el VFS de mods (0_text.afs, 0_sound.afs...).
     std::shared_ptr<VfsFile> vf;
@@ -502,6 +569,11 @@ int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
     if (vf) g_vfs[fd] = std::move(vf);
     else g_files[fd] = f;
     g_fd_path[fd] = path;
+    if (ventana.tam != 0u) {
+        g_lbn_ventana[fd] = ventana;
+        if (vf == nullptr && f != nullptr) std::fseek(f, static_cast<long>(ventana.base), SEEK_SET);
+        else if (g_vfs.count(fd) != 0) g_vfs[fd]->seek(static_cast<std::int64_t>(ventana.base), SEEK_SET);
+    }
     std::fprintf(stderr, "[hle] open '%s' fd=%d\n", path.c_str(), fd);
     if (path.size() >= 8u && path.compare(path.size() - 8u, 8u, "over.afs") == 0) {
         construir_indice_overlays(fd, f);
@@ -522,6 +594,13 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
     if (it == g_files.end() && vit == g_vfs.end()) return -1;
     auto *dst = rt.memory().raw_pointer(dst_addr, len);
     if (dst == nullptr) return -1;
+    if (const auto lw = g_lbn_ventana.find(fd); lw != g_lbn_ventana.end()) {
+        const std::uint64_t pos = vit != g_vfs.end() ? vit->second->tell()
+                                                     : static_cast<std::uint64_t>(std::ftell(it->second));
+        const std::uint64_t fin_v = lw->second.base + lw->second.tam;
+        const std::uint64_t resto = pos < fin_v ? fin_v - pos : 0u;
+        if (len > resto) len = static_cast<std::uint32_t>(resto);
+    }
     long inicio = 0;
     std::size_t got = 0;
     if (vit != g_vfs.end()) {
@@ -564,11 +643,31 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
                      caller_ra,
                      g_fd_path.count(fd) ? g_fd_path[fd].c_str() : "?");
     }
-    if (got && !por_indice) registrar_overlay_desde_lectura(rt, dst, got);
+    // Solo over.afs contiene modulos MWo3: no escanear cada lectura de otros ficheros.
+    const auto ruta = g_fd_path.find(fd);
+    const bool es_over = ruta != g_fd_path.end() && ruta->second.size() >= 8u &&
+                         ruta->second.compare(ruta->second.size() - 8u, 8u, "over.afs") == 0;
+    if (got && !por_indice && es_over) registrar_overlay_desde_lectura(rt, dst, got);
     return static_cast<std::int64_t>(got);
 }
 
 std::int64_t buscar_archivo(int fd, std::int32_t off, int whence) {
+    if (const auto lw = g_lbn_ventana.find(fd); lw != g_lbn_ventana.end()) {
+        const auto vw = g_vfs.find(fd);
+        const auto fw = g_files.find(fd);
+        const std::int64_t base = static_cast<std::int64_t>(lw->second.base);
+        std::int64_t destino = whence == SEEK_SET ? base + off
+                             : whence == SEEK_END ? base + static_cast<std::int64_t>(lw->second.tam) + off
+                             : -1;
+        if (vw != g_vfs.end()) {
+            if (destino < 0) destino = static_cast<std::int64_t>(vw->second->tell()) + off;
+            return vw->second->seek(destino, SEEK_SET) - base;
+        }
+        if (fw == g_files.end()) return -1;
+        if (destino < 0) destino = std::ftell(fw->second) + off;
+        std::fseek(fw->second, static_cast<long>(destino), SEEK_SET);
+        return std::ftell(fw->second) - base;
+    }
     const auto vit = g_vfs.find(fd);
     if (vit != g_vfs.end()) {
         const std::int64_t pos = vit->second->seek(off, whence);
@@ -598,6 +697,7 @@ std::int64_t cerrar_archivo(int fd) {
     g_vfs.erase(fd);
     g_fd_path.erase(fd);
     g_devices.erase(fd);
+    g_lbn_ventana.erase(fd);
     // No borrar g_async_res: el juego hace sceIoCloseAsync y luego
     // sceIoWaitAsyncCB; si se borra la entrada, el wait devuelve -1 y el hilo
     // se queda girando (visto en 0x08998AA4 con 10 M de esperas).
@@ -1022,6 +1122,8 @@ bool pes6_overlay_loader_probe(Runtime &rt, std::uint32_t gp) {
     return ejecutado && (texto_en_load || texto_en_load80 || cabecera_en_load);
 }
 
+void pes6_thread_ended(std::uint32_t uid) { thread_finish(uid); }
+
 bool pes6_take_woken(std::uint32_t *uid) {
     if (g_woken.empty()) return false;
     *uid = g_woken.front();
@@ -1087,7 +1189,15 @@ bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
     *entry = slot.entry;
     *arglen = slot.arglen;
     *argp = slot.argp;
+    g_last_args_len = slot.arglen;
+    std::memcpy(g_last_args, slot.args, kArgMax);
     return true;
+}
+
+// Bytes de argumento del ultimo hilo extraido con pes6_take_pending_thread.
+const std::uint8_t *pes6_last_thread_args(std::uint32_t *len) {
+    *len = g_last_args_len;
+    return g_last_args;
 }
 
 // Reloj unico del host: lo usan tanto el HLE como el scheduler (antes cada uno
@@ -1198,10 +1308,32 @@ void install_thread_extras(Runtime &rt) {
         c.gpr[2] = 0u;
     });
 
+    // sceKernelWaitThreadEnd(+CB): bloquea hasta que el hilo termina.
+    for (std::uint32_t nid : {0x278C0DF5u, 0x840E8133u}) {
+        rt.register_hle("ThreadManForUser", nid, [](Runtime &rt, AllegrexContext &c) {
+            const std::uint32_t uid = c.gpr[4];
+            if (g_thread_started.count(uid) == 0u || g_thread_done.count(uid) != 0u) {
+                c.gpr[2] = 0u;  // dormido, terminado o desconocido: estado de salida 0
+                return;
+            }
+            const std::uint32_t timeout_ptr = c.gpr[5];
+            if (timeout_ptr != 0u && rt.memory().load32(timeout_ptr) == 0u) {
+                c.gpr[2] = 0x8002012Eu;  // timeout 0 y el hilo sigue vivo
+                return;
+            }
+            g_thread_end_waiters[uid].push_back(
+                static_cast<std::uint32_t>(runtime_thread_uid()));
+            g_block = {true, false, 0u, 0u,
+                       static_cast<std::uint32_t>(runtime_thread_uid())};
+            rt.request_yield();
+            c.gpr[2] = 0u;
+        });
+    }
+
     // Callbacks y alarmas: se aceptan y se registran; CheckCallback los ejecuta.
     rt.register_hle("ThreadManForUser", 0xE81CAF8Fu, [](Runtime &rt, AllegrexContext &c) {
         const std::uint32_t uid = g_next_callback++;
-        g_callbacks[uid] = {c.gpr[5], c.gpr[6]};
+        g_callbacks[uid] = {c.gpr[5], c.gpr[6], {}};
         std::fprintf(stderr, "[hle] callback '%s' uid=%u\n",
                      rt.memory().read_c_string(c.gpr[4], 32).c_str(), uid);
         c.gpr[2] = uid;
@@ -1254,6 +1386,7 @@ void install_thread_extras(Runtime &rt) {
         c.gpr[2] = 0u;
     });
     rt.register_hle("ThreadManForUser", 0xAA73C935u, [](Runtime &, AllegrexContext &c) {
+        thread_finish(static_cast<std::uint32_t>(runtime_thread_uid()));
         c.pc = 0u;
         c.gpr[2] = 0u;
     });
@@ -1261,6 +1394,7 @@ void install_thread_extras(Runtime &rt) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) {
             g_threads.erase(c.gpr[4]);
             g_thread_priority.erase(c.gpr[4]);
+            thread_finish(c.gpr[4]);
             if (c.gpr[4] == static_cast<std::uint32_t>(runtime_thread_uid())) c.pc = 0u;
             c.gpr[2] = 0u;
         });
@@ -1412,6 +1546,8 @@ void pes6_install_core_hle(Runtime &rt) {
         const std::uint32_t uid = c.gpr[4];
         const auto it = g_threads.find(uid);
         if (it != g_threads.end()) {
+            g_thread_done.erase(uid);
+            g_thread_started.insert(uid);
             // Bring-up: el hilo At3 decodifica en codigo guest y con el AOT a
             // -O0 consume ~50 s por slice. Como ATRAC3+ es silencio, se puede
             // omitir para llegar al primer frame sin 50 s por vuelta.
@@ -1426,14 +1562,26 @@ void pes6_install_core_hle(Runtime &rt) {
                 ++g_pending_dropped;
                 std::fprintf(stderr, "[hle] cola de hilos llena (16): se descarta uid=%u\n", uid);
             } else {
-                g_pending[g_pending_tail % kPendingMax] = {uid, it->second.entry, c.gpr[5], c.gpr[6]};
+                PendingThread &slot = g_pending[g_pending_tail % kPendingMax];
+                slot.uid = uid;
+                slot.entry = it->second.entry;
+                slot.arglen = c.gpr[5];
+                slot.argp = c.gpr[6];
+                if (slot.argp != 0u && slot.arglen != 0u) {
+                    const std::uint32_t n = std::min(slot.arglen, kArgMax);
+                    for (std::uint32_t i = 0; i < n; ++i)
+                        slot.args[i] = rt.memory().load8(slot.argp + i);
+                    slot.arglen = n;
+                } else {
+                    slot.arglen = 0;
+                }
                 ++g_pending_tail;
             }
             std::fprintf(stderr, "[hle] start thread uid=%u entry=0x%08X\n", uid, it->second.entry);
         }
         ret0(c);
     });
-    for (std::uint32_t nid : {0x278C0DF5u, 0xCEADEB47u, 0x68DA9E36u}) {
+    for (std::uint32_t nid : {0xCEADEB47u, 0x68DA9E36u}) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) { ret0(c); });
     }
     rt.register_hle("ThreadManForUser", 0xD6DA4BA1u, [](Runtime &, AllegrexContext &c) {
@@ -1492,8 +1640,6 @@ void pes6_install_core_hle(Runtime &rt) {
         }
         ret0(c);
     });
-    rt.register_hle("ThreadManForUser", 0x1FB15A32u, [](Runtime &, AllegrexContext &c) { ret0(c); });
-    rt.register_hle("ThreadManForUser", 0x402FCF22u, [](Runtime &, AllegrexContext &c) { ret0(c); });
     for (std::uint32_t nid : {0xCEADEB47u, 0x68DA9E36u}) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &rt, AllegrexContext &c) {
             const std::uint64_t us = c.gpr[4];
@@ -1535,9 +1681,9 @@ void pes6_install_core_hle(Runtime &rt) {
         g_display_mode = c.gpr[4];
         ret0(c);
     });  // SetMode
-    // 0x984C27E7 WaitVblank, 0x9C6EAAD7 WaitVblankStart, 0x46F186C3
-    // WaitVblankStartCB: las tres duermen hasta el siguiente borde.
-    for (std::uint32_t nid : {0x984C27E7u, 0x9C6EAAD7u, 0x46F186C3u}) {
+    // 0x984C27E7 WaitVblankStart, 0x46F186C3 WaitVblankStartCB, 0x36CDFADE
+    // WaitVblank, 0x8EB9EC49 WaitVblankCB: duermen hasta el siguiente borde.
+    for (std::uint32_t nid : {0x984C27E7u, 0x46F186C3u, 0x36CDFADEu, 0x8EB9EC49u}) {
         rt.register_hle("sceDisplay", nid, [nid](Runtime &rt, AllegrexContext &c) {
             if (std::getenv("PES6_VBLANK_LOG")) {
                 std::fprintf(stderr, "[vblank] nid=0x%08X ra=0x%08X sp=0x%08X hilo=%d\n", nid,
@@ -1549,6 +1695,11 @@ void pes6_install_core_hle(Runtime &rt) {
             ret0(c);
         });
     }
+    // 0x9C6EAAD7 GetVcount: contador de vblank sin bloquear. El juego lo sondea
+    // esperando que cambie; devolver 0 fijo (y dormir) lo dejaba en bucle.
+    rt.register_hle("sceDisplay", 0x9C6EAAD7u, [](Runtime &, AllegrexContext &c) {
+        ret0(c, static_cast<std::uint32_t>(now_us() / kFrameUs));
+    });
     rt.register_hle("sceDisplay", 0x773DD3A3u, [](Runtime &, AllegrexContext &c) { ret0(c, 0u); });  // GetCurrentHcount
     // GetFrameBuf(topaddr*, bufferwidth*, pixelformat*, reserved*)
     rt.register_hle("sceDisplay", 0xEEDA2E54u, [](Runtime &rt, AllegrexContext &c) {
@@ -1632,12 +1783,34 @@ void pes6_install_core_hle(Runtime &rt) {
                              it != g_async_res.end() ? static_cast<long long>(it->second) : -1LL);
             }
             completar_async(rt, c.gpr[5], it != g_async_res.end() ? it->second : -1);
-            // PollAsync devuelve 1 si ya termino; WaitAsync devuelve 0.
-            ret0(c, nid == 0x3251EA56u ? 1u : 0u);
+            // PollAsync devuelve 0 si ya termino (1 = en curso); WaitAsync devuelve 0.
+            ret0(c, 0u);
         });
     }
     rt.register_hle("IoFileMgrForUser", 0xACE946E8u, [](Runtime &rt, AllegrexContext &c) {
-        rt.memory().zero(c.gpr[5], 104);  // SceIoStat
+        // sceIoGetstat(path, SceIoStat*): 88 bytes. Para los ficheros de la UMD
+        // st_private[0] (+0x40) es el sector inicial, que el juego usa para abrir
+        // por "sce_lbn0x..." (PPSSPP lo rellena igual).
+        const std::string path = rt.memory().read_c_string(c.gpr[4], 512);
+        rt.memory().zero(c.gpr[5], 88);
+        const std::string host = translate(path);
+        const auto barra = host.rfind('/');
+        const std::string nombre = barra == std::string::npos ? host : host.substr(barra + 1);
+        for (const auto &a : kLbnArchivos) {
+            if (nombre != a.nombre) continue;
+            std::uint64_t tam = a.tam;
+            if (FILE *f = std::fopen(host.c_str(), "rb")) {
+                std::fseek(f, 0, SEEK_END);
+                tam = static_cast<std::uint64_t>(std::ftell(f));
+                std::fclose(f);
+            }
+            rt.memory().store32(c.gpr[5], 0x2124u);  // archivo, lectura
+            rt.memory().store32(c.gpr[5] + 4u, 1u);
+            rt.memory().store32(c.gpr[5] + 8u, static_cast<std::uint32_t>(tam));
+            rt.memory().store32(c.gpr[5] + 12u, static_cast<std::uint32_t>(tam >> 32u));
+            rt.memory().store32(c.gpr[5] + 0x40u, a.lba);
+            break;
+        }
         ret0(c);
     });
     rt.register_hle("IoFileMgrForUser", 0x54F5FB11u, [](Runtime &, AllegrexContext &c) { ret0(c); });
@@ -1645,6 +1818,42 @@ void pes6_install_core_hle(Runtime &rt) {
     // final para sustituir estos stubs heredados.
     install_thread_extras(rt);
     pes6_install_extra_hle(rt);
+    // UMD: el juego espera que su callback reciba el estado del disco
+    // (PRESENT|INITED|READY) para salir del bucle de arranque; el callback
+    // solo se ejecuta desde sceKernelCheckCallback, como en la consola.
+    rt.register_hle("sceUmdUser", 0xAEE7404Du, [](Runtime &, AllegrexContext &c) {  // RegisterUMDCallBack
+        const auto it = g_callbacks.find(c.gpr[4]);
+        if (it == g_callbacks.end()) { c.gpr[2] = 0x80010016u; return; }
+        g_umd_callback = c.gpr[4];
+        it->second.pending.push_back(kUmdReady);
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("sceUmdUser", 0xC6183D47u, [](Runtime &, AllegrexContext &c) {  // Activate
+        const auto it = g_callbacks.find(g_umd_callback);
+        if (it != g_callbacks.end()) it->second.pending.push_back(kUmdReady);
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0x349D6D6Cu, [](Runtime &rt, AllegrexContext &c) {  // CheckCallback
+        std::uint32_t ran = 0u;
+        for (auto &[uid, cb] : g_callbacks) {
+            if (cb.pending.empty()) continue;
+            const std::vector<std::uint32_t> queue = std::move(cb.pending);
+            cb.pending.clear();
+            if (!cb.function || !rt.has_function(cb.function)) continue;
+            for (const std::uint32_t notify : queue) {
+                AllegrexContext ctx{};
+                ctx.pc = cb.function;
+                ctx.gpr[4] = 1u;
+                ctx.gpr[5] = notify;
+                ctx.gpr[6] = cb.arg;
+                ctx.gpr[29] = 0x09F00000u;
+                (void)rt.invoke_isolated_aot(cb.function, ctx);
+                ++ran;
+            }
+            (void)uid;
+        }
+        c.gpr[2] = ran;
+    });
     rt.register_hle("LoadExecForUser", 0x4AC57943u, [](Runtime &, AllegrexContext &c) { ret0(c); });
 }
 

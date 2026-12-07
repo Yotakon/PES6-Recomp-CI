@@ -209,7 +209,11 @@ bool pes6_audio_open_device() {
         if (result != AAUDIO_OK) break;
         state = next;
     }
-    if (state != AAUDIO_STREAM_STATE_STARTED) {
+    if (state == AAUDIO_STREAM_STATE_STARTING) {
+        // Algunos dispositivos (moto g) tardan mas de 5 s en pasar a STARTED;
+        // requestStart ya fue aceptado, asi que se conserva el stream.
+        std::fprintf(stderr, "[audio] AAudio sigue en STARTING; se conserva el stream\n");
+    } else if (state != AAUDIO_STREAM_STATE_STARTED) {
         std::fprintf(stderr, "[audio] AAudio no arranco (estado %d)\n",
                      static_cast<int>(state));
         AAudioStream_close(g_stream);

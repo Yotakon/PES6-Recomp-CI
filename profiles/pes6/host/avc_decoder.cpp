@@ -58,7 +58,10 @@ struct AvcStreamDecoder::Impl {
     }
 
     void join() {
-        stop_flag = true;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            stop_flag = true;
+        }
         cv.notify_all();
         if (worker.joinable()) worker.join();
     }
@@ -109,7 +112,7 @@ struct AvcStreamDecoder::Impl {
     // Recoge las imagenes que el codec ya haya renderizado en el reader.
     // `wait_ms` es lo que se espera a la primera; despues se vacia sin esperar.
     void drain_images(AImageReader *reader, int wait_ms) {
-        const auto deadline =
+        auto deadline =
             std::chrono::steady_clock::now() + std::chrono::milliseconds(wait_ms);
         for (;;) {
             AImage *img = nullptr;
@@ -118,6 +121,8 @@ struct AvcStreamDecoder::Impl {
                 AvcFrame f;
                 if (convert(img, f)) push(std::move(f));
                 AImage_delete(img);
+                // Ya hay imagen: el resto solo se vacia sin esperar.
+                deadline = std::chrono::steady_clock::now();
                 continue;
             }
             if (std::chrono::steady_clock::now() >= deadline || stop_flag.load()) return;
@@ -268,7 +273,10 @@ bool AvcStreamDecoder::pop_frame(AvcFrame &out, int timeout_ms) {
     return true;
 }
 
-bool AvcStreamDecoder::active() const { return impl_->loaded && !impl_->failed; }
+bool AvcStreamDecoder::active() const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->loaded && !impl_->failed;
+}
 
 bool AvcStreamDecoder::finished() const {
     std::lock_guard<std::mutex> lock(impl_->mutex);

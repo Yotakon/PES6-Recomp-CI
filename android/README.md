@@ -4,7 +4,7 @@ Una sola app, un solo uso: **elegir ISO/carpeta -> extraer al almacenamiento
 privado -> jugar**. No genera corpus ni overlays (eso lo hace CI).
 
 - `applicationId` / `namespace`: `com.yotakon.pes6recomp`
-- `versionCode 1`, `versionName "1.0.0"`
+- `versionCode` = número de run de CI y `versionName "1.0.<run>"` (en local, 1 y "1.0.0")
 - Una activity: `GameActivity` (SDL3, landscape, launcher)
 - Solo `arm64-v8a`; Vulkan 1.1; Android 8+ (minSdk 26)
 
@@ -62,7 +62,7 @@ El APK jugable lo compila el workflow `android` (no hace falta Gradle local):
    a debug) y sube el artefacto `pes6-apk-juego`.
 
 Verificaciones del CI: APK > 20 MB, `lib/arm64-v8a/libpes6play.so`,
-`assets/pes6_EBOOT.ELF`, `versionCode 1`, label `PES 6 Recomp`, activity
+`assets/pes6_EBOOT.ELF`, `versionCode`/`versionName` del run, label `PES 6 Recomp`, activity
 `GameActivity`, iconos en varias densidades y `.so` sin secciones `.debug_*`.
 
 ### SDL3
@@ -73,6 +73,17 @@ copiadas de esa version (licencia zlib, cabeceras originales) y no forman parte
 de la app: son el pegamento oficial de SDL3. El release compila con `-O2 -g0`
 (RelWithDebInfo sin simbolos) para que el APK no herede cientos de MB de debug.
 
+## Diagnostico
+
+- Log en `Descargas/PES6Recomp_log.txt`: `[app]` (estado Kotlin), `[crash]`
+  (excepciones y senales nativas con backtrace), la ejecucion anterior, `[seq]`,
+  `[hle-stub]` y `[miss]`. Analizarlo con `tools/leer_log.py` y
+  `tools/misses_desde_log.py`.
+- El host corre en un hilo de 512 MB (el encadenado AOT desbordaba la pila de
+  `SDL_main`).
+- El APK se publica en un release por build (`app-v1.0.<run>`); un push nuevo cancela
+  el build en curso (ver `docs/PROCESO.md`).
+
 ## Limitaciones
 
 - Solo ISO 9660 de PSP; no UDF/CSO.
@@ -81,3 +92,6 @@ de la app: son el pegamento oficial de SDL3. El release compila con `-O2 -g0`
 - La superficie Vulkan puede perderse al volver de segundo plano; el host la
   recrea en el siguiente evento de ventana.
 - Audio AAudio bloqueante: si el dispositivo no da 2 canales, queda en silencio.
+- Todavia no es jugable: el GE solo tiene raster CPU de depuracion y los
+  overlays no se han verificado en dispositivo.
+- Sin mando fisico, sticks ni L2/R2 (pendiente tras la 1.0.0).
