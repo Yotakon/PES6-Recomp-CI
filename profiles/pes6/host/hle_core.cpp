@@ -1783,8 +1783,8 @@ void pes6_install_core_hle(Runtime &rt) {
                              it != g_async_res.end() ? static_cast<long long>(it->second) : -1LL);
             }
             completar_async(rt, c.gpr[5], it != g_async_res.end() ? it->second : -1);
-            // PollAsync devuelve 1 si ya termino; WaitAsync devuelve 0.
-            ret0(c, nid == 0x3251EA56u ? 1u : 0u);
+            // PollAsync devuelve 0 si ya termino (1 = en curso); WaitAsync devuelve 0.
+            ret0(c, 0u);
         });
     }
     rt.register_hle("IoFileMgrForUser", 0xACE946E8u, [](Runtime &rt, AllegrexContext &c) {
