@@ -125,6 +125,7 @@ set(PES6_PLAY_SOURCES
     ${PES6_PROFILE_DIR}/host/hle_extra.cpp
     ${PES6_PROFILE_DIR}/host/avc_decoder.cpp
     ${PES6_PROFILE_DIR}/host/pmf_demux.cpp
+    ${PES6_PROFILE_DIR}/host/vfs.cpp
     ${PES6_PROFILE_DIR}/host/ge_hle.cpp
     ${PES6_PROFILE_DIR}/host/hle_audio.cpp
     ${PES6_PROFILE_DIR}/host/audio_device.cpp

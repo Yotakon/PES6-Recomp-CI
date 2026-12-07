@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "psprecomp/runtime.hpp"
+#include "vfs.hpp"
 
 #ifdef PES6_HAVE_VULKAN
 #include "ge/ge_present.hpp"
@@ -483,7 +484,9 @@ int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
     }
     const std::string host = translate(path);
     const char *mode = (flags & 3) == 1 ? "rb" : (flags & 3) == 2 ? "wb" : "rb+";
-    FILE *f = std::fopen(host.c_str(), mode);
+    // Solo lectura: pasa por el VFS de mods (0_text.afs, 0_sound.afs...).
+    FILE *f = std::strcmp(mode, "rb") == 0 ? vfs_open_readonly(host)
+                                           : std::fopen(host.c_str(), mode);
     if (f == nullptr) {
         std::fprintf(stderr, "[hle] open FAIL '%s' -> %s (flags %d)\n",
                      path.c_str(), host.c_str(), flags);
