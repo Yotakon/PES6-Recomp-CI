@@ -260,6 +260,22 @@ void add_thread(Game &game, std::uint32_t uid, std::uint32_t pc, std::uint32_t s
     game.threads.push_back(thread);
 }
 
+#if !PES6_ANDROID_HAS_GAME
+// El APK shell no ejecuta el juego, pero enlaza igualmente todo el host. Esto
+// detecta en CI una fuente olvidada en CMake antes de compilar el APK jugable.
+[[maybe_unused]] void force_link_game_host() {
+    (void)&psprecomp::pes6_install_core_hle;
+    (void)&psprecomp::pes6_install_audio_hle;
+    (void)&psprecomp::pes6_install_ge;
+    (void)&psprecomp::pes6_register_leaf_returns;
+    (void)&psprecomp::pes6_install_input;
+    (void)&psprecomp::pes6_hook_overlay_mount;
+    (void)&psprecomp::register_generated_functions;
+    (void)&psprecomp::register_pes6_hle;
+    (void)&psprecomp::register_pes6_resume;
+}
+#endif
+
 void start_game() {
     std::string base_dir;
     {

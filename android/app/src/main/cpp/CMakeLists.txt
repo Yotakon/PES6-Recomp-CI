@@ -136,6 +136,7 @@ set(PES6_PLAY_SOURCES
     ${PES6_PROFILE_DIR}/host/hle_stubs.cpp
     ${PES6_PROFILE_DIR}/host/hle_core.cpp
     ${PES6_PROFILE_DIR}/host/hle_extra.cpp
+    ${PES6_PROFILE_DIR}/host/ge_hle.cpp
     ${PES6_PROFILE_DIR}/host/hle_audio.cpp
     ${PES6_PROFILE_DIR}/host/audio_device.cpp
     ${PES6_PROFILE_DIR}/host/atrac_decoder.cpp
