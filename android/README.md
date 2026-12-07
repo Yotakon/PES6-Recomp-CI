@@ -107,6 +107,13 @@ se compilan en el build con `tools/spirv_embed.py`) y Java 17.
 version en `android/app/src/main/java/org/libsdl/app/` (licencia zlib, cabeceras
 originales). Solo se compila `SDL3-shared`; tests y ejemplos estan desactivados.
 
+## Log
+
+La app guarda stderr (trazas del host y del HLE) en `filesDir/pes6.log` y lo
+copia cada ~5 s, al pausar y al fallar a **Descargas/pes6_log.txt** (visible en
+el gestor de archivos; Android 10+ no permite escribir en la raiz del
+almacenamiento). Enviar ese fichero basta para diagnosticar un fallo.
+
 ## Controles
 
 - Dpad a la izquierda; cruz/circulo/cuadrado/triangulo a la derecha; L/R
