@@ -197,7 +197,7 @@ class GameActivity : SDLActivity() {
     private fun showDataDialog(message: String) {
         if (isFinishing || isDestroyed) return
         dialog?.dismiss()
-        dialog = AlertDialog.Builder(this)
+        dialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Datos de PES 6")
             .setMessage(message)
             .setCancelable(false)
@@ -205,6 +205,19 @@ class GameActivity : SDLActivity() {
             .setNeutralButton("Carpeta") { _, _ -> pickTree() }
             .setNegativeButton("Salir") { _, _ -> finish() }
             .show()
+        // Con el tema oscuro de la app los botones salian en negro sobre gris
+        // y no se veian: se fuerza un color claro y un area tactil amplia.
+        dialog?.let { d ->
+            for (which in intArrayOf(
+                AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE,
+            )) {
+                d.getButton(which)?.apply {
+                    setTextColor(0xFF80CBC4.toInt())
+                    textSize = 18f
+                    minHeight = 140
+                }
+            }
+        }
     }
 
     private fun pickTree() {
