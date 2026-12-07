@@ -19,9 +19,12 @@ on:
 permissions:
   contents: write
 
+# Un push nuevo NO cancela la compilacion en curso: espera su turno (si hay
+# varios pendientes solo se conserva el ultimo). Para detener la actual y
+# aplicar ya el cambio, incluye [cancelar] en el mensaje del commit.
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[cancelar]') }}
 
 jobs:
   apk:
