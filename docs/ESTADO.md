@@ -13,7 +13,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 3. Runtime/HLE | En curso | 229 stubs + 31 core + ModuleMgr, sceUtility y sceMpeg reales |
 | 4. GE | En curso | Decodificador y backend Vulkan offscreen; falta presentación |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real y salida AAudio; ATRAC3+ silencioso |
-| 6. Video | En curso | sceMpeg decodifica H.264 de `assets/pes6.pmf` con AMediaCodec + AImageReader (RGBA8888 al buffer del guest); demuxer PSMF probado contra ffmpeg (2.698 AU = 2.698 frames). Sin probar en dispositivo; audio del PMF sin decodificar; fallback a frames negros |
+| 6. Video | En curso | sceMpeg decodifica H.264 de `assets/pes6.pmf` con AMediaCodec + AImageReader (RGBA8888 al buffer del guest); demuxer PSMF probado contra ffmpeg (2.698 AU = 2.698 frames). Audio ATRAC3+ del PMF (stream 0xBD, AU de 8+744 B) decodificado a PCM con el decoder de PPSSPP, verificado contra ffmpeg (diferencia media 0,5 sobre RMS 2.677); `sceMpegAtracDecode` entrega 2048 muestras por AU. Sin probar en dispositivo; fallback a frames/silencio |
 | 7. Host Android | En curso | APK 0.6.0 con host SDL3 (Vulkan, touch, ISO); el corpus se genera solo en CI; falta prueba en dispositivo |
 
 El proyecto esta mas cerca de "analisis + cargador + generador" que de un port

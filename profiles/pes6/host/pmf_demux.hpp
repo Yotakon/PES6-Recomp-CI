@@ -24,6 +24,12 @@ struct PmfVideo {
     std::vector<PmfAu> aus;
     std::vector<std::uint8_t> sps;    // con start code 00 00 00 01
     std::vector<std::uint8_t> pps;
+
+    // Audio ATRAC3+ del stream privado 0xBD: bloques de datos concatenados
+    // (cada uno `atrac_block_size` B, sin las cabeceras de 8 B del AU).
+    std::vector<std::uint8_t> atrac_blocks;
+    std::uint32_t atrac_block_size = 0;   // 744 en PES 6
+    std::uint32_t atrac_block_count = 0;
 };
 
 // Carga y demultiplexa. Devuelve false (y `error`) si no es un PSMF valido o

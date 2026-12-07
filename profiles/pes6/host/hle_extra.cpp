@@ -5,7 +5,8 @@
 // el PSMF se lee directo de assets/pes6.pmf y se ignora el contenido del
 // ringbuffer del guest. Si el decoder no esta disponible (o falla) se entregan
 // fotogramas negros para que las cinematicas no bloqueen el arranque. El audio
-// del PSMF (ATRAC3+) sigue sin decodificarse.
+// ATRAC3+ del PSMF (stream privado 0xBD) se demuxa y decodifica a PCM con el
+// decoder de PPSSPP; el juego recibe 2048 muestras por sceMpegAtracDecode.
 #include "hle_extra.hpp"
 
 #include <algorithm>
@@ -15,6 +16,7 @@
 #include <cstring>
 #include <ctime>
 #include <filesystem>
+#include <future>
 #include <fstream>
 #include <map>
 #include <string>
@@ -22,6 +24,8 @@
 #include <vector>
 
 #include "avc_decoder.hpp"
+#include "pmf_audio.hpp"
+#include "pmf_demux.hpp"
 #include "psprecomp/runtime.hpp"
 
 namespace psprecomp {
@@ -588,6 +592,56 @@ std::size_t g_au_index = 0u;
 AvcFrame g_last_frame;
 bool g_have_last_frame = false;
 
+// Audio ATRAC3+ del PMF: se decodifica entero a PCM en un hilo.
+constexpr std::uint32_t kAtracSamples = 2048u;                 // por AU
+constexpr std::uint32_t kAtracOutBytes = kAtracSamples * 4u;   // s16 estereo
+struct MpegAudio {
+    std::future<void> pending;
+    std::vector<std::int16_t> pcm;   // L,R entrelazado
+    std::size_t au_count = 0;
+    std::size_t au_index = 0;        // proximo GetAtracAu
+    std::size_t decode_index = 0;    // proximo AtracDecode
+    bool started = false;
+};
+MpegAudio g_aud;
+
+void audio_start() {
+    if (g_aud.pending.valid()) g_aud.pending.wait();
+    g_aud.pcm.clear();
+    g_aud.au_count = g_aud.au_index = g_aud.decode_index = 0u;
+    g_aud.started = true;
+    g_aud.pending = std::async(std::launch::async, [] {
+        PmfVideo v;
+        std::string error;
+        if (!pmf_demux_file(kPmfPath, v, error)) {
+            std::fprintf(stderr, "[mpeg] audio: %s\n", error.c_str());
+            return;
+        }
+        std::vector<std::int16_t> pcm;
+        if (!pmf_decode_atrac(v.atrac_blocks.data(), v.atrac_block_count,
+                              v.atrac_block_size, pcm)) {
+            std::fprintf(stderr, "[mpeg] audio: ATRAC3+ no decodificable\n");
+            return;
+        }
+        g_aud.pcm = std::move(pcm);
+        g_aud.au_count = (g_aud.pcm.size() / 2u + kAtracSamples - 1u) / kAtracSamples;
+        std::fprintf(stderr, "[mpeg] audio ATRAC3+ listo: %zu AU\n", g_aud.au_count);
+    });
+}
+
+// Espera al hilo (solo la primera vez) y dice si hay audio real.
+bool audio_ready() {
+    if (g_aud.pending.valid()) g_aud.pending.wait();
+    return g_aud.au_count != 0u;
+}
+
+void audio_stop() {
+    if (g_aud.pending.valid()) g_aud.pending.wait();
+    g_aud.pcm.clear();
+    g_aud.au_count = g_aud.au_index = g_aud.decode_index = 0u;
+    g_aud.started = false;
+}
+
 bool avc_active() { return g_avc.active(); }
 
 void avc_start() {
@@ -671,6 +725,7 @@ void install_mpeg(Runtime &rt) {
                     [](Runtime &, AllegrexContext &c) {
                         g_mpeg.initialized = false;
                         avc_stop();
+                        audio_stop();
                         c.gpr[2] = kOk;
                     });
     rt.register_hle("sceMpeg", 0xC132E22Fu,  // sceMpegQueryMemSize
@@ -695,6 +750,7 @@ void install_mpeg(Runtime &rt) {
                     [](Runtime &rt, AllegrexContext &c) {
                         if (c.gpr[4] != 0u) rt.memory().store32(c.gpr[4], 0u);
                         avc_stop();
+                        audio_stop();
                         c.gpr[2] = kOk;
                     });
 
@@ -756,6 +812,7 @@ void install_mpeg(Runtime &rt) {
                     [](Runtime &, AllegrexContext &c) {
                         const std::uint32_t id = c.gpr[5] & 0xFu;
                         if (id == 0u) avc_start();  // stream 0 = AVC, 1 = ATRAC
+                        if (!g_aud.started) audio_start();
                         c.gpr[2] = 0x09C0F000u + id * 0x40u;
                     });
     rt.register_hle("sceMpeg", 0x591A4AA2u,  // UnRegistStream
@@ -799,12 +856,24 @@ void install_mpeg(Runtime &rt) {
                     });
     rt.register_hle("sceMpeg", 0xE1CE83A7u,  // GetAtracAu
                     [](Runtime &rt, AllegrexContext &c) {
+                        const bool real = g_aud.started && audio_ready();
+                        if (real && g_aud.au_index >= g_aud.au_count) {
+                            c.gpr[2] = kMpegEndOfStream;
+                            return;
+                        }
                         if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 24u)) {
                             rt.memory().zero(c.gpr[6], 24u);
-                            rt.memory().store32(c.gpr[6] + 4u, g_mpeg.frame * 3003u);
+                            // 90 kHz: 2048 muestras a 44,1 kHz = 4179,6 ticks.
+                            const std::uint64_t idx = real ? g_aud.au_index : g_mpeg.frame;
+                            const std::uint64_t pts = 90000ull + idx * 2048ull * 90000ull / 44100ull;
+                            rt.memory().store32(c.gpr[6] + 0u, std::uint32_t(pts >> 32));
+                            rt.memory().store32(c.gpr[6] + 4u, std::uint32_t(pts));
+                            rt.memory().store32(c.gpr[6] + 8u, 0xFFFFFFFFu);
+                            rt.memory().store32(c.gpr[6] + 12u, 0xFFFFFFFFu);
                             rt.memory().store32(c.gpr[6] + 16u, 0x09C30000u);
-                            rt.memory().store32(c.gpr[6] + 20u, 0x1000u);
+                            rt.memory().store32(c.gpr[6] + 20u, 752u);
                         }
+                        if (real) ++g_aud.au_index;
                         c.gpr[2] = kOk;
                     });
 
@@ -834,17 +903,31 @@ void install_mpeg(Runtime &rt) {
                     });
     rt.register_hle("sceMpeg", 0x4571CC64u,  // AvcDecodeFlush
                     [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+    // sceMpegAtracDecode(mpeg, au, bufferAddr, init): escribe 2048 muestras
+    // s16 estereo (8192 B) en bufferAddr.
     rt.register_hle("sceMpeg", 0x800C44DFu,  // AtracDecode
                     [](Runtime &rt, AllegrexContext &c) {
-                        if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 0x1000u)) {
-                            rt.memory().zero(c.gpr[6], 0x1000u);
+                        const std::uint32_t buffer = c.gpr[6];
+                        if (buffer != 0u && rt.memory().contains(buffer, kAtracOutBytes)) {
+                            auto *dst = rt.memory().raw_pointer(buffer, kAtracOutBytes);
+                            std::memset(dst, 0, kAtracOutBytes);
+                            if (g_aud.started && audio_ready()) {
+                                const std::size_t from =
+                                    g_aud.decode_index * std::size_t(kAtracSamples) * 2u;
+                                if (from < g_aud.pcm.size()) {
+                                    const std::size_t n = std::min<std::size_t>(
+                                        std::size_t(kAtracSamples) * 2u, g_aud.pcm.size() - from);
+                                    std::memcpy(dst, g_aud.pcm.data() + from, n * 2u);
+                                }
+                            }
                         }
+                        if (g_aud.started) ++g_aud.decode_index;
                         c.gpr[2] = kOk;
                     });
     rt.register_hle("sceMpeg", 0xF8DCB679u,  // QueryAtracEsSize
                     [](Runtime &rt, AllegrexContext &c) {
-                        wr32(rt, c.gpr[5], 0x1000u);
-                        wr32(rt, c.gpr[6], 0x1000u);
+                        wr32(rt, c.gpr[5], 2112u);              // MPEG_ATRAC_ES_SIZE
+                        wr32(rt, c.gpr[6], kAtracOutBytes);     // MPEG_ATRAC_ES_OUTPUT_SIZE
                         c.gpr[2] = kOk;
                     });
 }
