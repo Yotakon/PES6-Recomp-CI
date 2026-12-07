@@ -314,10 +314,13 @@ bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
         std::fprintf(stderr, "[miss] pc=0 ra=0x%08X (fin de hilo)\n", ctx.gpr[31]);
         return false;
     }
-    if (g_miss_count < 8) {
+    // Todos los pc distintos al log (tools/misses_desde_log.py los resume).
+    if (g_miss_count < 256) {
         std::fprintf(stderr,
                      "[miss] pc=0x%08X ra=0x%08X sp=0x%08X (no recompilado)\n",
                      pc, ctx.gpr[31], ctx.gpr[29]);
+    }
+    if (g_miss_count < 8) {
         char buf[64];
         std::snprintf(buf, sizeof(buf), "PC sin recompilar: 0x%08X", pc);
         set_status(buf);
