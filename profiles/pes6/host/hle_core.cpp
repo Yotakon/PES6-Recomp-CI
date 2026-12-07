@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <exception>
 #include <set>
 #include <map>
 #include <string>
@@ -52,7 +53,6 @@ struct OverlayIndexEntry {
     std::string name;
 };
 std::map<int, std::vector<OverlayIndexEntry>> g_overlay_index;
-std::map<std::uint32_t, std::string> g_aot_por_base;
 
 // Lee el TOC de over.afs (36 pares bloque,n_bloques de 8 B) y la cabecera MWo3
 // de cada modulo. En el fichero, offset = bloque * 0x800.
@@ -97,11 +97,49 @@ void construir_indice_overlays(int fd, FILE *f) {
     }
 }
 
-// El cargador del juego abre over.afs, hace seek al modulo y lee su cabecera
-// MWo3 en RAM. Aprovechamos ese read para registrar el AOT del overlay antes de
-// que el juego lo copie a su direccion de carga. Registrar por direccion es
-// suficiente: las funciones se resuelven por PC, no por contenido del buffer.
-bool procesar_cabecera_overlay(Runtime &rt, const std::uint8_t *hdr) {
+// Identidad de un modulo de over.afs para el dispatcher por (overlay_id, pc).
+struct OverlayInfo {
+    std::string nombre;   // basename sin .ovl ("game", "bootset", ...)
+    std::uint32_t load = 0;
+    std::uint32_t text = 0;
+    std::uint32_t data = 0;
+};
+
+bool ovl_log_habilitado() {
+    static const bool activo = std::getenv("PES6_OVL_LOG") != nullptr;
+    return activo;
+}
+
+// Los ids son estables durante la ejecucion y se asignan por nombre: dos
+// lecturas o dos montajes del mismo modulo reutilizan la misma tabla AOT,
+// mientras que dos modulos distintos que comparten ventana tienen ids
+// distintos. Esa es la clave del dispatch por (overlay_id, pc).
+std::map<std::string, int> g_overlay_id_por_nombre;
+std::map<int, std::string> g_overlay_nombre_por_id;
+std::set<int> g_overlay_aot_registrado;
+std::set<int> g_overlay_copia_verificada;
+std::map<int, std::uint32_t> g_overlay_base_registrado;
+int g_next_overlay_id = 1;
+
+int id_de_overlay(const std::string &nombre) {
+    const auto found = g_overlay_id_por_nombre.find(nombre);
+    if (found != g_overlay_id_por_nombre.end()) return found->second;
+    const int id = g_next_overlay_id++;
+    g_overlay_id_por_nombre[nombre] = id;
+    g_overlay_nombre_por_id[id] = nombre;
+    return id;
+}
+
+// Ventana de codigo del modulo en RAM: el cargador del juego reserva 0x40 B
+// entre texto y datos (load + text + 0x40 = inicio de datos) y termina en
+// load + 0x40 + text + data. No se incluye la bss: no contiene codigo.
+std::uint32_t ventana_overlay(std::uint32_t text, std::uint32_t data) {
+    const std::uint64_t total = 0x40ull + text + data;
+    return total > 0x01000000ull ? 0x01000000u : static_cast<std::uint32_t>(total);
+}
+
+bool leer_cabecera_overlay(const std::uint8_t *hdr, OverlayInfo *info) {
+    if (hdr == nullptr || std::memcmp(hdr, "MWo3", 4) != 0) return false;
     std::uint32_t load = 0, text = 0, data = 0;
     std::memcpy(&load, hdr + 0x08, 4);
     std::memcpy(&text, hdr + 0x0C, 4);
@@ -113,19 +151,107 @@ bool procesar_cabecera_overlay(Runtime &rt, const std::uint8_t *hdr) {
     nombre[0x40] = '\0';
     const std::size_t n = std::strlen(nombre);
     if (n < 4u || std::strcmp(nombre + n - 4u, ".ovl") != 0) return false;
-    nombre[n - 4u] = '\0';
-    pes6_note_overlay_module(nombre, load, text, data);
-    const auto prev = g_aot_por_base.find(load);
-    const bool ya = prev != g_aot_por_base.end() && prev->second == nombre;
+    info->nombre.assign(nombre, n - 4u);
+    info->load = load;
+    info->text = text;
+    info->data = data;
+    return true;
+}
+
+// Declara la ventana en el dispatcher del runtime y registra su corpus AOT una
+// sola vez por id. `montar` activa el overlay; las lecturas de fichero solo
+// pre-registran (el guest todavia no lo ha copiado a su direccion de carga).
+bool procesar_modulo_overlay(Runtime &rt, const OverlayInfo &info, bool montar) {
+    if (info.nombre.empty() || info.text == 0u) return false;
+    const int id = id_de_overlay(info.nombre);
+    pes6_note_overlay_module(info.nombre.c_str(), info.load, info.text, info.data);
+
+    // Escape hatch de rendimiento: sin observador de montajes no habria
+    // activacion, asi que se vuelve al registro global por PC de antes (con su
+    // riesgo conocido de AOT obsoleto al recargar una ventana). Por defecto el
+    // dispatch es por (overlay_id, pc).
+    static const bool dispatch_por_overlay = [] {
+        return std::getenv("PES6_NO_OVL_MOUNT_HOOK") == nullptr;
+    }();
+    if (!dispatch_por_overlay) {
+        const bool ya_global = g_overlay_aot_registrado.count(id) != 0;
+        bool ok_global = ya_global;
+        if (!ya_global) {
+            ok_global = registrar_overlay_aot(rt, info.nombre.c_str());
+            if (ok_global) g_overlay_aot_registrado.insert(id);
+        }
+        if (ovl_log_habilitado() || !ok_global) {
+            std::fprintf(stderr,
+                         "[ovl] %s (global, sin dispatcher por id) %s load=0x%08X\n",
+                         ok_global ? (ya_global ? "AOT (ya)" : "AOT") : "sin AOT",
+                         info.nombre.c_str(), info.load);
+        }
+        return true;
+    }
+
+    const std::uint32_t ventana = ventana_overlay(info.text, info.data);
+    if (!rt.register_overlay(id, info.load, ventana)) {
+        std::fprintf(stderr, "[ovl] ventana invalida %s id=%d load=0x%08X size=0x%X\n",
+                     info.nombre.c_str(), id, info.load, ventana);
+        return false;
+    }
+
+    // Si el mismo id aparece con otra direccion de carga, register_overlay ha
+    // vaciado su tabla: hay que volver a instalar el corpus.
+    const auto base_previa = g_overlay_base_registrado.find(id);
+    if (base_previa != g_overlay_base_registrado.end() && base_previa->second != info.load) {
+        g_overlay_aot_registrado.erase(id);
+    }
+    g_overlay_base_registrado[id] = info.load;
+
+    const bool ya = g_overlay_aot_registrado.count(id) != 0;
     bool ok = ya;
     if (!ya) {
-        ok = registrar_overlay_aot(rt, nombre);
-        if (ok) g_aot_por_base[load] = nombre;
+        // Registrar fuera del mapa global del EBOOT: las entradas van a la
+        // tabla del overlay. Sin esto, recargar otra vez el mismo modulo en la
+        // ventana dejaria vivo el AOT del modulo anterior.
+        if (rt.begin_overlay_registration(id)) {
+            ok = registrar_overlay_aot(rt, info.nombre.c_str());
+            rt.end_overlay_registration();
+            if (ok) g_overlay_aot_registrado.insert(id);
+        }
     }
-    std::fprintf(stderr, "[ovl] %s %s load=0x%08X text=0x%X data=0x%X\n",
-                 ok ? (ya ? "AOT (ya)" : "AOT") : "sin AOT", nombre, load,
-                 text, data);
+    if (ovl_log_habilitado() || !ok) {
+        std::fprintf(stderr,
+                     "[ovl] %s overlay=%d %s load=0x%08X text=0x%X data=0x%X "
+                     "funcs=%zu ventana=0x%X\n",
+                     ok ? (ya ? "AOT (ya)" : "AOT") : "sin AOT", id,
+                     info.nombre.c_str(), info.load, info.text, info.data,
+                     rt.overlay_function_count(id), ventana);
+    }
+    if (montar) {
+        const int anterior = rt.overlay_id_at(info.load);
+        if (!rt.activate_overlay(id)) return false;
+        if (ovl_log_habilitado()) {
+            if (anterior >= 0 && anterior != id) {
+                const auto previo = g_overlay_nombre_por_id.find(anterior);
+                std::fprintf(stderr,
+                             "[ovl] desmonta overlay=%d %s (misma ventana 0x%08X)\n",
+                             anterior,
+                             previo != g_overlay_nombre_por_id.end()
+                                 ? previo->second.c_str() : "?",
+                             info.load);
+            }
+            std::fprintf(stderr,
+                         "[ovl] monta overlay=%d %s base=0x%08X funcs=%zu\n",
+                         id, info.nombre.c_str(), info.load,
+                         rt.overlay_function_count(id));
+        }
+    }
     return true;
+}
+
+bool procesar_cabecera_overlay(Runtime &rt, const std::uint8_t *hdr, bool montar,
+                               OverlayInfo *salida = nullptr) {
+    OverlayInfo info;
+    if (!leer_cabecera_overlay(hdr, &info)) return false;
+    if (salida != nullptr) *salida = info;
+    return procesar_modulo_overlay(rt, info, montar);
 }
 
 void registrar_overlay_desde_lectura(Runtime &rt, const std::uint8_t *dst,
@@ -137,9 +263,112 @@ void registrar_overlay_desde_lectura(Runtime &rt, const std::uint8_t *dst,
     // las cabeceras validas de la lectura.
     for (std::size_t off = 0; off + 0x80u <= got; off += 4u) {
         if (std::memcmp(dst + off, "MWo3", 4) == 0) {
-            (void)procesar_cabecera_overlay(rt, dst + off);
+            (void)procesar_cabecera_overlay(rt, dst + off, false);
         }
     }
+}
+
+// Verificacion de la copia del guest. El cargador propio copia el modulo a su
+// area de imagen con memcpy (0x0897964C llamado desde 0x08879DF4) y despues,
+// en 0x0887A17C, limpia la bss y sincroniza caches. No hace falta duplicar esa
+// copia en el host; aqui solo se comprueba que los bytes que el guest dejo en
+// la base coinciden con la cabecera/texto del buffer leido. Se acepta tanto el
+// layout "cabecera en load" como "texto en load" (el offset exacto depende del
+// cargador) para no inventar un formato.
+struct CopiaPendiente {
+    bool valido = false;
+    int id = -1;
+    std::uint32_t dst = 0;
+    std::size_t n = 0;
+    std::uint8_t bytes[32] = {};
+};
+CopiaPendiente g_copia_pendiente;
+
+void preparar_verificacion_copia(Runtime &rt, std::uint32_t buffer,
+                                 const OverlayInfo &info) {
+    // La cabecera MWo3 ocupa 0x80 B en el fichero y el texto empieza justo
+    // despues; se guardan las dos variantes.
+    const auto *src = rt.memory().raw_pointer(buffer, 0x80u + sizeof(g_copia_pendiente.bytes));
+    if (src == nullptr) return;
+    g_copia_pendiente = {};
+    g_copia_pendiente.valido = true;
+    g_copia_pendiente.id = id_de_overlay(info.nombre);
+    g_copia_pendiente.dst = info.load;
+    g_copia_pendiente.n = sizeof(g_copia_pendiente.bytes);
+    std::memcpy(g_copia_pendiente.bytes, src + 0x80u, sizeof(g_copia_pendiente.bytes));
+    // La cabecera queda en el buffer original; se comprueba en el sitio.
+    (void)rt;
+}
+
+void verificar_copia_guest(Runtime &rt, std::uint32_t base, bool con_snapshot) {
+    if (g_overlay_copia_verificada.count(g_copia_pendiente.id) != 0) return;
+    if (!con_snapshot || !g_copia_pendiente.valido || g_copia_pendiente.dst != base) return;
+    const auto *dst = rt.memory().raw_pointer(base, g_copia_pendiente.n);
+    if (dst == nullptr) return;
+    const bool texto_ok =
+        std::memcmp(dst, g_copia_pendiente.bytes, g_copia_pendiente.n) == 0;
+    const auto *dst80 = rt.memory().raw_pointer(base + 0x80u, g_copia_pendiente.n);
+    const bool texto80_ok =
+        dst80 != nullptr && std::memcmp(dst80, g_copia_pendiente.bytes,
+                                        g_copia_pendiente.n) == 0;
+    const auto *hdr = rt.memory().raw_pointer(base, 0x80u);
+    const bool cabecera_ok =
+        hdr != nullptr && std::memcmp(hdr, "MWo3", 4) == 0;
+    if (!texto_ok && !texto80_ok && !cabecera_ok) {
+        if (ovl_log_habilitado()) {
+            std::fprintf(stderr,
+                         "[ovl] copia guest NO verificada overlay=%d base=0x%08X "
+                         "(primeros bytes %02X %02X %02X %02X)\n",
+                         g_copia_pendiente.id, base, dst[0], dst[1], dst[2], dst[3]);
+        }
+        return;
+    }
+    g_overlay_copia_verificada.insert(g_copia_pendiente.id);
+    if (ovl_log_habilitado()) {
+        const auto nombre = g_overlay_nombre_por_id.find(g_copia_pendiente.id);
+        std::fprintf(stderr,
+                     "[ovl] copia guest OK overlay=%d %s base=0x%08X (%s)\n",
+                     g_copia_pendiente.id,
+                     nombre != g_overlay_nombre_por_id.end()
+                         ? nombre->second.c_str() : "?",
+                     base, texto_ok ? "texto en load"
+                                   : texto80_ok ? "texto en load+0x80"
+                                                : "cabecera en load");
+    }
+    g_copia_pendiente.valido = false;
+}
+
+// Localiza un modulo del over.afs real por nombre (sin .ovl). Solo lo usa el
+// autotest de montaje; el juego carga por indice, no por nombre.
+bool buscar_modulo_overlay_afs(FILE *f, const std::string &nombre,
+                               OverlayInfo *info, long *offset = nullptr) {
+    if (f == nullptr || info == nullptr) return false;
+    const long pos = std::ftell(f);
+    unsigned char toc[0x24 * 8];
+    if (std::fseek(f, 0, SEEK_SET) != 0 ||
+        std::fread(toc, 1, sizeof(toc), f) != sizeof(toc)) {
+        std::fseek(f, pos, SEEK_SET);
+        return false;
+    }
+    bool encontrado = false;
+    for (std::size_t i = 0; i < 0x24 && !encontrado; ++i) {
+        std::uint32_t bloque = 0, nbloques = 0;
+        std::memcpy(&bloque, toc + i * 8, 4);
+        std::memcpy(&nbloques, toc + i * 8 + 4, 4);
+        if (bloque == 0u || nbloques == 0u) continue;
+        if (std::fseek(f, static_cast<long>(bloque) * 0x800L, SEEK_SET) != 0) continue;
+        unsigned char hdr[0x80];
+        if (std::fread(hdr, 1, sizeof(hdr), f) != sizeof(hdr)) continue;
+        OverlayInfo candidato;
+        if (!leer_cabecera_overlay(hdr, &candidato)) continue;
+        if (candidato.nombre == nombre) {
+            *info = candidato;
+            if (offset != nullptr) *offset = static_cast<long>(bloque) * 0x800L;
+            encontrado = true;
+        }
+    }
+    std::fseek(f, pos, SEEK_SET);
+    return encontrado;
 }
 
 // ---- semaforos y esperas (scheduler cooperativo del host) ----
@@ -290,15 +519,21 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
     if (oi != g_overlay_index.end() && got != 0u) {
         for (const auto &e : oi->second) {
             // El loader puede leer la cabecera entera o empezar en +0x80;
-            // cualquier lectura que solape la cabecera MWo3 vale.
+            // cualquier lectura que solape la cabecera MWo3 vale. La lectura
+            // pre-registra el AOT en la tabla del overlay, pero no lo activa:
+            // la activacion ocurre al montar (hooks del gestor del juego).
             if (inicio < e.offset + 0x100 && fin > e.offset) {
-                pes6_note_overlay_module(e.name.c_str(), e.load, e.text, e.data);
-                const bool ok = registrar_overlay_aot(rt, e.name.c_str());
-                std::fprintf(stderr,
-                             "[ovl] %s %s load=0x%08X text=0x%X data=0x%X "
-                             "off=0x%lX ra=0x%08X\n",
-                             ok ? "AOT" : "sin AOT", e.name.c_str(), e.load,
-                             e.text, e.data, e.offset, caller_ra);
+                OverlayInfo info;
+                info.nombre = e.name;
+                info.load = e.load;
+                info.text = e.text;
+                info.data = e.data;
+                (void)procesar_modulo_overlay(rt, info, false);
+                if (ovl_log_habilitado()) {
+                    std::fprintf(stderr,
+                                 "[ovl] lectura %s load=0x%08X off=0x%lX ra=0x%08X\n",
+                                 e.name.c_str(), e.load, e.offset, caller_ra);
+                }
                 por_indice = true;
             }
         }
@@ -350,36 +585,406 @@ void completar_async(Runtime &rt, std::uint32_t res_ptr, std::int64_t value) {
 
 }  // namespace
 
-bool pes6_procesar_cabecera_ram(Runtime &rt, std::uint32_t addr) {
+static bool pes6_procesar_cabecera_ram(Runtime &rt, std::uint32_t addr,
+                                       bool montar,
+                                       OverlayInfo *salida = nullptr) {
     auto *hdr = rt.memory().raw_pointer(addr, 0x80u);
     if (hdr == nullptr) return false;
-    return procesar_cabecera_overlay(rt, hdr);
+    return procesar_cabecera_overlay(rt, hdr, montar, salida);
 }
 
 // Puntos de montaje del gestor propio del juego:
-//   0x08879D74: a1 (gpr[5]) = buffer con la imagen MWo3.
-//   0x0887A17C: a0 (gpr[4]) = base del area ya copiada.
+//   0x08879D74: a1 (gpr[5]) = buffer con la imagen MWo3 (antes de copiarla).
+//   0x0887A17C: a0 (gpr[4]) = base del area ya copiada; el hook entra justo
+//               antes de que el guest limpie la bss y sincronice caches.
 //   0x0887A040: descriptor; [a0+0x44] = puntero a la imagen.
 void pes6_hook_overlay_mount(Runtime &rt, AllegrexContext &ctx,
                              std::uint32_t pc) {
     switch (pc) {
-    case 0x08879D74u:
-        (void)pes6_procesar_cabecera_ram(rt, ctx.gpr[5]);
+    case 0x08879D74u: {
+        OverlayInfo info;
+        if (pes6_procesar_cabecera_ram(rt, ctx.gpr[5], true, &info)) {
+            // El guest copia este buffer a la direccion de carga dentro de la
+            // propia funcion; se guarda el prefijo del texto para comprobar la
+            // copia cuando llegue 0x0887A17C.
+            preparar_verificacion_copia(rt, ctx.gpr[5], info);
+        }
         break;
-    case 0x0887A17Cu:
-        (void)pes6_procesar_cabecera_ram(rt, ctx.gpr[4]);
+    }
+    case 0x0887A17Cu: {
+        const std::uint32_t base = ctx.gpr[4];
+        if (g_copia_pendiente.valido && g_copia_pendiente.dst == base) {
+            // Mismo modulo instalado desde buffer: ya se registro/activo en
+            // 0x08879D74; aqui solo se verifica la copia y se reafirma la
+            // activacion (idempotente).
+            verificar_copia_guest(rt, base, true);
+            (void)rt.activate_overlay(g_copia_pendiente.id);
+        } else {
+            // Layout alternativo: la base apunta a la cabecera MWo3.
+            (void)pes6_procesar_cabecera_ram(rt, base, true);
+        }
         break;
+    }
     case 0x0887A040u: {
         const std::uint32_t desc = ctx.gpr[4];
         if (desc != 0u) {
             const std::uint32_t img = rt.memory().load32(desc + 0x44u);
-            (void)pes6_procesar_cabecera_ram(rt, img);
+            OverlayInfo info;
+            if (pes6_procesar_cabecera_ram(rt, img, true, &info)) {
+                preparar_verificacion_copia(rt, img, info);
+            }
         }
         break;
     }
     default:
         break;
     }
+}
+
+// Autotest de montaje/dispatch con el over.afs y el corpus AOT reales.
+// Se ejecuta con PES6_OVL_SELFTEST=<modulo>[,<modulo2>] y no arranca el juego.
+// Sirve para comprobar sin depender de que el guion llegue a esa escena:
+//   1) registro/activacion por overlay_id,
+//   2) que dos modulos en la misma ventana resuelven por el activo,
+//   3) que un PC exclusivo del modulo anterior NO resuelve tras recargar,
+//   4) que el EBOOT sigue resolviendo igual.
+bool pes6_overlay_selftest(Runtime &rt) {
+    const char *lista_env = std::getenv("PES6_OVL_SELFTEST");
+    if (lista_env == nullptr || *lista_env == '\0') return true;
+
+    std::vector<std::string> nombres;
+    std::string lista(lista_env);
+    std::size_t inicio = 0;
+    while (inicio <= lista.size()) {
+        const std::size_t coma = lista.find(',', inicio);
+        std::string nombre = lista.substr(
+            inicio, coma == std::string::npos ? std::string::npos : coma - inicio);
+        while (!nombre.empty() && (nombre.front() == ' ' || nombre.front() == '\t')) nombre.erase(nombre.begin());
+        while (!nombre.empty() && (nombre.back() == ' ' || nombre.back() == '\t')) nombre.pop_back();
+        if (nombre.size() > 4u && nombre.compare(nombre.size() - 4u, 4u, ".ovl") == 0)
+            nombre.erase(nombre.size() - 4u);
+        if (!nombre.empty()) nombres.push_back(nombre);
+        if (coma == std::string::npos) break;
+        inicio = coma + 1u;
+    }
+    // "1" o una lista vacia: pareja por defecto que comparte ventana
+    // (0x08D4E800) y tiene 129 PCs en comun, ideal para la prueba de recarga.
+    if (nombres.empty() || (nombres.size() == 1u && nombres[0] == "1")) {
+        nombres = {"select", "defaultdataset"};
+    }
+
+    const bool eboot_antes = rt.has_function(0x08804000u);
+    FILE *f = std::fopen("assets/pes6_over.afs", "rb");
+    if (f == nullptr) f = std::fopen("assets/over.afs", "rb");
+    if (f == nullptr) {
+        std::fprintf(stderr, "[ovl-selftest] falta assets/pes6_over.afs\n");
+        return false;
+    }
+
+    bool ok = true;
+    struct Montado { int id; OverlayInfo info; };
+    std::vector<Montado> montados;
+    for (const std::string &nombre : nombres) {
+        OverlayInfo info;
+        if (!buscar_modulo_overlay_afs(f, nombre, &info)) {
+            std::fprintf(stderr, "[ovl-selftest] no encontrado en over.afs: %s\n",
+                         nombre.c_str());
+            ok = false;
+            continue;
+        }
+        if (!procesar_modulo_overlay(rt, info, true)) {
+            std::fprintf(stderr, "[ovl-selftest] fallo al montar %s\n", nombre.c_str());
+            ok = false;
+            continue;
+        }
+        const int id = id_de_overlay(info.nombre);
+        const std::uint32_t ventana = ventana_overlay(info.text, info.data);
+        const auto fn = rt.lookup_overlay(id, info.load);
+        std::fprintf(stderr,
+                     "[ovl-selftest] monta %s id=%d base=0x%08X text=0x%X data=0x%X "
+                     "ventana=0x%X funcs=%zu activo=%d owner=%d resol_load=%p\n",
+                     info.nombre.c_str(), id, info.load, info.text, info.data,
+                     ventana, rt.overlay_function_count(id), rt.overlay_active(id),
+                     rt.overlay_id_at(info.load),
+                     reinterpret_cast<const void *>(fn));
+        montados.push_back({id, info});
+    }
+    std::fclose(f);
+
+    const bool eboot_despues = rt.has_function(0x08804000u);
+    if (eboot_antes && !eboot_despues) {
+        std::fprintf(stderr,
+                     "[ovl-selftest] FALLO: el EBOOT dejo de resolver 0x08804000\n");
+        ok = false;
+    } else {
+        std::fprintf(stderr,
+                     "[ovl-selftest] EBOOT 0x08804000 antes=%d despues=%d (sin cambios)\n",
+                     eboot_antes ? 1 : 0, eboot_despues ? 1 : 0);
+    }
+
+    if (montados.size() >= 2u) {
+        const int id_a = montados[0].id;
+        const int id_b = montados[1].id;
+        const OverlayInfo &info_a = montados[0].info;
+        const OverlayInfo &info_b = montados[1].info;
+        if (info_a.load != info_b.load) {
+            std::fprintf(stderr,
+                         "[ovl-selftest] aviso: %s (0x%08X) y %s (0x%08X) no "
+                         "comparten ventana; no aplica la prueba de recarga\n",
+                         info_a.nombre.c_str(), info_a.load,
+                         info_b.nombre.c_str(), info_b.load);
+        } else {
+            const int owner = rt.overlay_id_at(info_a.load);
+            std::fprintf(stderr,
+                         "[ovl-selftest] ventana 0x%08X: owner=%d (esperado %d)\n",
+                         info_a.load, owner, id_b);
+            if (owner != id_b) ok = false;
+
+            std::uint32_t comun = 0;
+            if (rt.overlay_common_pc(id_a, id_b, &comun)) {
+                const auto fa = rt.resolve_function(comun);
+                const auto fb = rt.lookup_overlay(id_b, comun);
+                const auto fa_prev = rt.lookup_overlay(id_a, comun);
+                std::fprintf(stderr,
+                             "[ovl-selftest] PC comun 0x%08X: anterior=%p "
+                             "activo=%p dispatcher=%p\n",
+                             comun, reinterpret_cast<const void *>(fa_prev),
+                             reinterpret_cast<const void *>(fb),
+                             reinterpret_cast<const void *>(fa));
+                if (fb == nullptr || fa != fb || fa == fa_prev) {
+                    std::fprintf(stderr,
+                                 "[ovl-selftest] FALLO: el dispatcher no usa el "
+                                 "AOT del overlay activo\n");
+                    ok = false;
+                } else {
+                    std::fprintf(stderr,
+                                 "[ovl-selftest] OK: el dispatcher usa el AOT "
+                                 "del overlay activo, no el anterior\n");
+                }
+            } else {
+                std::fprintf(stderr,
+                             "[ovl-selftest] aviso: %s y %s no tienen PCs "
+                             "comunes\n",
+                             info_a.nombre.c_str(), info_b.nombre.c_str());
+            }
+
+            std::uint32_t exclusivo = 0;
+            if (rt.overlay_unique_pc(id_a, id_b, &exclusivo)) {
+                const auto resuelto = rt.resolve_function(exclusivo);
+                std::fprintf(stderr,
+                             "[ovl-selftest] PC solo del anterior 0x%08X: "
+                             "dispatcher=%p\n",
+                             exclusivo, reinterpret_cast<const void *>(resuelto));
+                if (resuelto != nullptr) {
+                    std::fprintf(stderr,
+                                 "[ovl-selftest] FALLO: un PC exclusivo del "
+                                 "modulo anterior sigue resolviendo\n");
+                    ok = false;
+                } else {
+                    std::fprintf(stderr,
+                                 "[ovl-selftest] OK: no se ejecuta el AOT del "
+                                 "modulo anterior en la ventana recargada\n");
+                }
+            }
+
+            rt.deactivate_overlay(id_b);
+            const int owner_tras = rt.overlay_id_at(info_a.load);
+            std::fprintf(stderr,
+                         "[ovl-selftest] deactivate(%d): owner=0x%08X -> %d\n",
+                         id_b, info_a.load, owner_tras);
+            if (owner_tras != -1) ok = false;
+            rt.activate_overlay(id_b);  // dejar el estado del test consistente
+        }
+    }
+
+    std::fprintf(stderr, "[ovl-selftest] resultado: %s\n", ok ? "OK" : "FALLO");
+    return ok;
+}
+
+// Ejecuta el cargador propio del juego (0x08879D74) con un modulo real
+// preparado en un buffer del guest. Sirve para comprobar de forma empirica:
+//   - que es el guest quien copia (no hay que duplicarlo en el host),
+//   - donde deja la cabecera MWo3, el texto y la bss,
+//   - que 0x0887A17C limpia la bss correcta.
+// Se invoca con PES6_OVL_LOADER_PROBE=<modulo> (por defecto bootset) desde el
+// pre-despacho, cuando el gestor del juego ya inicializo su tabla, y detiene
+// la ejecucion. No forma parte del flujo normal del juego.
+bool pes6_overlay_loader_probe(Runtime &rt, std::uint32_t gp) {
+    const char *env = std::getenv("PES6_OVL_LOADER_PROBE");
+    if (env == nullptr || *env == '\0') return true;
+    std::string nombre(env);
+    if (nombre == "1") nombre = "bootset";
+    if (nombre.size() > 4u && nombre.compare(nombre.size() - 4u, 4u, ".ovl") == 0)
+        nombre.erase(nombre.size() - 4u);
+
+    FILE *f = std::fopen("assets/pes6_over.afs", "rb");
+    if (f == nullptr) f = std::fopen("assets/over.afs", "rb");
+    if (f == nullptr) {
+        std::fprintf(stderr, "[ovl-probe] falta assets/pes6_over.afs\n");
+        return false;
+    }
+    OverlayInfo info;
+    long offset = 0;
+    if (!buscar_modulo_overlay_afs(f, nombre, &info, &offset)) {
+        std::fprintf(stderr, "[ovl-probe] modulo no encontrado: %s\n", nombre.c_str());
+        std::fclose(f);
+        return false;
+    }
+
+    constexpr std::uint32_t kStageSize = 0x40000u;
+    // Buffer de prueba por encima del heap HLE actual, para no pisar bloques
+    // del juego. El cargador guest solo lee de aqui durante la prueba.
+    const std::uint32_t kStage = (g_heap_next + 0xFFFFu) & ~0xFFFFu;
+    if (kStage + kStageSize > kHeapEnd) {
+        std::fprintf(stderr, "[ovl-probe] sin hueco para el buffer de prueba\n");
+        return false;
+    }
+    const std::size_t bytes = 0x80u + info.text + info.data + 0x40u;
+    std::vector<std::uint8_t> raw(bytes);
+    std::fseek(f, offset, SEEK_SET);
+    const std::size_t got = std::fread(raw.data(), 1, bytes, f);
+    std::fclose(f);
+    if (got != bytes) {
+        std::fprintf(stderr, "[ovl-probe] lectura corta de %s (%zu/%zu)\n",
+                     nombre.c_str(), got, bytes);
+        return false;
+    }
+    if (!rt.memory().contains(kStage, kStageSize)) {
+        std::fprintf(stderr, "[ovl-probe] buffer guest fuera de RAM\n");
+        return false;
+    }
+    rt.memory().zero(kStage, kStageSize);
+    if (auto *dst = rt.memory().raw_pointer(kStage, bytes))
+        std::memcpy(dst, raw.data(), bytes);
+
+    // 0x08879D74 indexa la tabla de 38 pares en 0x08A07DFC; el par[1] es el
+    // indice en la tabla de descriptores de 16 B en 0x08A07DF8, cuyo campo 0
+    // es la base de la ventana de carga.
+    const std::uint32_t count = rt.memory().load32(0x08A07E00u);
+    const std::uint32_t pares = rt.memory().load32(0x08A07DFCu);
+    const std::uint32_t tabla16 = rt.memory().load32(0x08A07DF8u);
+    int indice = -1;
+    int indice16 = -1;
+    std::uint32_t span = 0;
+    if (count != 0u && pares != 0u && tabla16 != 0u) {
+        for (std::uint32_t i = 0; i < count; ++i) {
+            const std::uint32_t idx16 = rt.memory().load32(pares + i * 8u + 4u);
+            const std::uint32_t desc = tabla16 + idx16 * 16u;
+            if (rt.memory().load32(desc) == info.load) {
+                indice = static_cast<int>(i);
+                indice16 = static_cast<int>(idx16);
+                span = rt.memory().load32(desc + 4u);
+                break;
+            }
+        }
+    }
+    if (indice < 0) {
+        std::fprintf(stderr,
+                     "[ovl-probe] el gestor no tiene ventana para %s "
+                     "(pares=%u count=%u tabla16=0x%08X)\n",
+                     nombre.c_str(), pares, count, tabla16);
+        for (std::uint32_t i = 0; pares != 0u && i < count && i < 20u; ++i) {
+            const std::uint32_t idx16 = rt.memory().load32(pares + i * 8u + 4u);
+            const std::uint32_t desc = tabla16 + idx16 * 16u;
+            std::fprintf(stderr, "[ovl-probe]  par[%u] idx16=%u base=0x%08X size=0x%X\n",
+                         i, idx16, rt.memory().load32(desc),
+                         rt.memory().load32(desc + 4u));
+        }
+        return false;
+    }
+    if (span > kStageSize) {
+        std::fprintf(stderr,
+                     "[ovl-probe] %s copia 0x%X B y el buffer de prueba es 0x%X\n",
+                     nombre.c_str(), span, kStageSize);
+        return false;
+    }
+
+    // Marcas para saber que region limpia la bss: si el texto va en load, la
+    // bss empieza en load+text+data+0x40; si la cabecera va en load, en
+    // load+0x80+text+data.
+    const std::uint32_t bss_texto = info.load + info.text + info.data + 0x40u;
+    const std::uint32_t bss_cabecera = info.load + 0x80u + info.text + info.data;
+    for (std::uint32_t addr : {bss_texto, bss_cabecera}) {
+        if (auto *p = rt.memory().raw_pointer(addr, 32u)) std::memset(p, 0xAA, 32u);
+    }
+
+    const std::uint32_t desc_addr =
+        tabla16 + static_cast<std::uint32_t>(indice16) * 16u;
+    const std::uint32_t desc8 = rt.memory().load32(desc_addr + 8u);
+    const std::uint8_t desc12 = rt.memory().load8(desc_addr + 12u);
+    const auto *staged = rt.memory().raw_pointer(kStage, 16u);
+    std::fprintf(stderr,
+                 "[ovl-probe] antes idx=%d stage=0x%08X desc8=0x%08X state=%u "
+                 "stage[0..4]=%02X %02X %02X %02X\n",
+                 indice, kStage, desc8, desc12, staged ? staged[0] : 0,
+                 staged ? staged[1] : 0, staged ? staged[2] : 0,
+                 staged ? staged[3] : 0);
+
+    AllegrexContext c{};
+    c.pc = 0x08879D74u;
+    c.gpr[28] = gp;
+    c.gpr[29] = 0x09E80000u;
+    c.gpr[4] = static_cast<std::uint32_t>(indice);
+    c.gpr[5] = kStage;
+    c.gpr[31] = 0xDEADBEE0u;
+    rt.memory().store32(c.gpr[29], 0xDEADBEE0u);
+    // invoke_isolated_aot no continua las llamadas encadenadas que salen por
+    // el despacho exterior (memcpy en 0x0897964C); se usa el bucle completo y
+    // se restaura el contexto del hilo que estaba ejecutando.
+    AllegrexContext saved_cpu = rt.context();
+    const bool saved_stopped = rt.stopped();
+    const std::string saved_reason = rt.stop_reason();
+    AllegrexContext after{};
+    std::string after_reason;
+    bool ejecutado = false;
+    try {
+        rt.context() = c;
+        rt.run(0x08879D74u, 500000u);
+        after = rt.context();
+        after_reason = rt.stop_reason();
+        ejecutado = after.pc == 0xDEADBEE0u || after.gpr[2] != 0u;
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "[ovl-probe] excepcion en el loader guest: %s\n", e.what());
+    }
+    rt.context() = saved_cpu;
+    rt.stop("ovl-loader-probe");
+    c = after;
+    std::fprintf(stderr, "[ovl-probe] run loader: pc=0x%08X v0=0x%08X parada='%s' "
+                 "(antes stopped=%d '%s')\n",
+                 after.pc, after.gpr[2], after_reason.c_str(),
+                 saved_stopped ? 1 : 0, saved_reason.c_str());
+
+    const auto *load = rt.memory().raw_pointer(info.load, 0x100u);
+    const bool cabecera_en_load =
+        load != nullptr && std::memcmp(load, "MWo3", 4) == 0;
+    const auto *en_load80 = rt.memory().raw_pointer(info.load + 0x80u, 32u);
+    const bool texto_en_load =
+        load != nullptr && std::memcmp(load, raw.data() + 0x80u, 32u) == 0;
+    const bool texto_en_load80 =
+        en_load80 != nullptr && std::memcmp(en_load80, raw.data() + 0x80u, 32u) == 0;
+    auto cero = [&rt](std::uint32_t addr) {
+        const auto *p = rt.memory().raw_pointer(addr, 4u);
+        return p != nullptr && p[0] == 0u && p[1] == 0u && p[2] == 0u && p[3] == 0u;
+    };
+    const std::uint32_t desc0 = rt.memory().load32(desc_addr);
+    std::fprintf(stderr,
+                 "[ovl-probe] %s idx=%d idx16=%d load=0x%08X desc0=0x%08X "
+                 "span=0x%X ejecutado=%d v0=0x%08X pc=0x%08X state=%u\n",
+                 info.nombre.c_str(), indice, indice16, info.load, desc0, span,
+                 ejecutado ? 1 : 0, c.gpr[2], c.pc,
+                 rt.memory().load8(desc_addr + 12u));
+    std::fprintf(stderr,
+                 "[ovl-probe] cabecera_en_load=%d texto_en_load=%d "
+                 "texto_en_load+0x80=%d bss_texto(0x%08X)cero=%d "
+                 "bss_cabecera(0x%08X)cero=%d\n",
+                 cabecera_en_load ? 1 : 0, texto_en_load ? 1 : 0,
+                 texto_en_load80 ? 1 : 0, bss_texto, cero(bss_texto) ? 1 : 0,
+                 bss_cabecera, cero(bss_cabecera) ? 1 : 0);
+    std::fprintf(stderr, "[ovl-probe] primeros bytes en load:");
+    for (std::uint32_t i = 0; i < 16u && load != nullptr; ++i)
+        std::fprintf(stderr, " %02X", load[i]);
+    std::fprintf(stderr, "\n");
+    return ejecutado && (texto_en_load || texto_en_load80 || cabecera_en_load);
 }
 
 bool pes6_take_woken(std::uint32_t *uid) {

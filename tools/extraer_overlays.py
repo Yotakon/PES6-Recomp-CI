@@ -112,12 +112,20 @@ class Overlay:
         self.main_funcs = 0
 
     @property
+    def text_base(self):
+        # El cargador copia el MWo3 a `load` y el texto empieza 0x40 B despues
+        # (la cabecera util ocupa 0x40; los otros 0x40 del fichero son relleno).
+        # Evidencia: los lui/addiu del propio modulo apuntan a data en
+        # load+0x40+text y el campo `end` del MWo3 coincide exacto.
+        return self.load + HUECO_DATOS
+
+    @property
     def data_addr(self):
-        return self.load + self.text_size + HUECO_DATOS
+        return self.text_base + self.text_size
 
     @property
     def text_end(self):
-        return self.load + self.text_size
+        return self.text_base + self.text_size
 
     @property
     def data_end(self):
@@ -241,7 +249,7 @@ def construir_elf(ov, data_ref):
     data = data_ref[base + ov.text_size:base + ov.text_size + ov.data_size]
 
     # Si el texto empieza por un puntero, no es una funcion: no sembrar entry.
-    entry = ov.load
+    entry = ov.text_base
     if text:
         w = struct.unpack_from("<I", text, 0)[0]
         if w == 0 or RAM_PSP[0] <= w < RAM_PSP[1]:
@@ -260,7 +268,7 @@ def construir_elf(ov, data_ref):
     ident = b"\x7fELF\x01\x01\x01" + b"\0" * 9
     eh = struct.pack("<16sHHIIIIIHHHHHH", ident, 2, 8, 1, entry, ehsize, shoff,
                      0x10A23001, ehsize, phentsize, phnum, shentsize, shnum, 3)
-    ph_text = struct.pack("<IIIIIIII", 1, off_text, ov.load, ov.load,
+    ph_text = struct.pack("<IIIIIIII", 1, off_text, ov.text_base, ov.text_base,
                           len(text), len(text), 5, 0x1000)
     ph_data = struct.pack("<IIIIIIII", 1, off_data, ov.data_addr, ov.data_addr,
                           len(data), len(data), 6, 0x1000)
@@ -276,7 +284,7 @@ def construir_elf(ov, data_ref):
     out += shstr
     out += b"\0" * (shoff - len(out))
     out += sh(0, 0, 0, 0, 0, 0, 0)
-    out += sh(1, 1, 6, ov.load, off_text, len(text), 0x1000)
+    out += sh(1, 1, 6, ov.text_base, off_text, len(text), 0x1000)
     out += sh(7, 1, 3, ov.data_addr, off_data, len(data), 0x1000)
     out += sh(19, 3, 0, 0, off_shstr, len(shstr), 1)
 
@@ -286,7 +294,7 @@ def construir_elf(ov, data_ref):
 
 def clasificar(ov, target, overlays):
     """Clasifica un destino de `jal` respecto al overlay actual."""
-    if ov.load <= target < ov.text_end:
+    if ov.text_base <= target < ov.text_end:
         return "local_texto", ""
     if ov.data_addr <= target < ov.data_end:
         return "local_datos", ""
@@ -297,7 +305,7 @@ def clasificar(ov, target, overlays):
     if MAIN_STUBS[0] <= target < MAIN_STUBS[1]:
         return "stub_import", ""
     texto = [o.name for o in overlays
-             if o.present and o.load <= target < o.text_end]
+             if o.present and o.text_base <= target < o.text_end]
     if texto:
         return "otro_ovl_texto", ",".join(texto)
     datos = [o.name for o in overlays
@@ -330,7 +338,7 @@ def analizar_overlay(ov, overlays, data_ref, prologos=True):
                            usar_entry=getattr(ov, "_entry_sembrado", False))
     base = ov.offset + CABECERA
     texto = data_ref[base:base + ov.text_size]
-    crudos = escanear_jal(texto, ov.load)
+    crudos = escanear_jal(texto, ov.text_base)
     ov.jal_total = len(crudos)
     intervalos = sorted((f["addr"], f["addr"] + f["size"])
                         for f in ov.funcs.values() if f["size"] > 0)
@@ -525,7 +533,7 @@ def _renombrar_unidad(directorio, slug):
 def _semillas_desde_main(ov, main_csv=None):
     """Semillas mínimas: load + destinos del EBOOT que caen en este overlay."""
     import csv
-    out = {ov.load}
+    out = {ov.text_base}
     ruta = main_csv or "analysis/ovl/main_a_ovl.csv"
     if os.path.exists(ruta):
         for r in csv.DictReader(open(ruta)):
@@ -533,7 +541,7 @@ def _semillas_desde_main(ov, main_csv=None):
                 t = int(r["target"], 16)
             except (KeyError, ValueError):
                 continue
-            if ov.load <= t < ov.text_end:
+            if ov.text_base <= t < ov.text_end:
                 out.add(t)
     return sorted(out)
 
@@ -616,7 +624,7 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
             with open(semillas, "w") as fh:
                 for addr in direcciones:
                     fh.write("0x%08X\n" % addr)
-        cmd = [psp_recomp, elf, "--auto", salida, "0x%08X" % ov.load,
+        cmd = [psp_recomp, elf, "--auto", salida, "0x%08X" % ov.text_base,
                str(span)]
         if direcciones:
             cmd.append(semillas)
@@ -642,6 +650,7 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
             continue
         with open(os.path.join(salida, "overlay.json"), "w") as fh:
             json.dump({"overlay": ov.name, "slug": slug, "load": ov.load,
+                       "text_base": ov.text_base,
                        "unidades": unidades, "semillas": len(direcciones),
                        "semillas_reducidas": reducido, "segundos": segundos},
                       fh, indent=1)

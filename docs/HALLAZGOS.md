@@ -761,3 +761,79 @@ de pixeles no aplica todavia.
 Nota de enlace: `hle_audio.cpp` usa `psprecomp::atrac`, pero
 `profiles/pes6/CMakeLists.txt` no incluia `host/atrac_decoder.cpp` ni
 `third_party/at3_standalone`; se anadieron para que `pes6_native` enlace.
+
+## Dispatch de overlays por (overlay_id, pc) (2026-12-06)
+
+El runtime de `third_party/PSPRecomp` ya puede resolver codigo de modulos que
+comparten ventana de carga. API en `runtime.hpp`:
+
+- `register_overlay(id, base, size)`: declara la ventana del modulo.
+- `begin_overlay_registration(id)` / `end_overlay_registration()`: mientras
+  duran, `register_function` enruta las entradas que caen en la ventana a la
+  tabla del overlay, **no** al mapa global del EBOOT.
+- `activate_overlay(id)` / `deactivate_overlay(id)`: activan/desactivan la
+  ventana. Activar un modulo sobre una ventana ya ocupada desactiva el anterior
+  (es lo que hace el cargador del juego al recargar).
+- `lookup_overlay(id, pc)`, `resolve_function(pc)`, `overlay_id_at(pc)` y
+  `overlay_common_pc`/`overlay_unique_pc` para diagnostico y pruebas.
+- Dentro de una ventana activa la resolucion es exclusiva: si el modulo activo
+  no tiene entrada para ese PC devuelve *miss*, nunca el AOT del modulo
+  anterior. Fuera de overlays se usa el mapa global de siempre, asi que el
+  EBOOT no cambia.
+
+Integracion en `profiles/pes6/host/hle_core.cpp`: los ids son estables por
+nombre de modulo. El HLE de `over.afs` sigue pre-registrando el corpus al leer
+la cabecera, pero el overlay solo se activa al montar. Se enganchan los tres
+puntos del gestor del juego con `PES6_NO_OVL_MOUNT_HOOK` como escape hatch:
+`0x08879D74` (buffer MWo3), `0x0887A17C` (base copiada) y `0x0887A040`
+(descriptor). `PES6_OVL_LOG=1` muestra `AOT`, `monta`, `desmonta` y
+`PSPRECOMP_OVERLAY_LOG=1`/`PSPRECOMP_OVERLAY_TRACE_DISPATCH=1` la activacion y
+la primera resolucion `[ovl-dispatch] overlay=N pc=...`.
+
+El enganche de cadenas necesita `PSPRECOMP_AOT_PRODUCTION_FASTPATHS=OFF` (es
+el valor de todas las configuraciones actuales): con esa opcion activada
+`invoke_chained_direct` no consulta el observador y los montajes encadenados no
+se verian. `PES6_NO_OVL_MOUNT_HOOK=1` desactiva el observador y vuelve al
+registro global por PC (escape hatch de rendimiento, con el riesgo de AOT
+obsoleto al recargar una ventana).
+
+Pruebas con el corpus y `over.afs` reales:
+
+```sh
+# dispatch por id + recarga de la misma ventana (select -> defaultdataset)
+PES6_OVL_SELFTEST=1 PES6_OVL_LOG=1 PSPRECOMP_OVERLAY_LOG=1 \
+  PSPRECOMP_OVERLAY_TRACE_DISPATCH=1 build/auto/pes6/pes6_native assets/pes6_EBOOT.ELF
+# -> "OK: el dispatcher usa el AOT del overlay activo, no el anterior"
+# -> "OK: no se ejecuta el AOT del modulo anterior en la ventana recargada"
+# -> "EBOOT 0x08804000 antes=1 despues=1 (sin cambios)"
+```
+
+La prueba de recarga usa 129 PCs comunes a `select` y `defaultdataset` (ambos
+en `0x08D4E800`) y un PC exclusivo del primero: tras activar el segundo,
+`resolve_function` devuelve la funcion del activo y `nullptr` para el exclusivo
+del anterior.
+
+El arranque actual **no llega a montar overlays**: con `--run 4000000` y
+`PES6_OVL_LOG=1` solo se ve `[ovl] indice 36 modulos`; no hay lectura de modulo
+ni `[ovl] monta`. Para no dejar la integracion sin probar se anadio
+`PES6_OVL_LOADER_PROBE=<modulo>`: espera a que el gestor del juego inicialice
+sus tablas, prepara el MWo3 real en un buffer del guest y ejecuta el cargador
+del propio juego (`0x08879D74`) con el bucle completo. Resultado con `bootset`:
+
+```text
+[ovl] AOT overlay=1 bootset load=0x08D17800 text=0x3A84 data=0x53C funcs=1089
+[ovl] copia guest OK overlay=1 bootset base=0x08D17800 (texto en load+0x80)
+[ovl] activa overlay=1 base=0x08D17800 size=0x4000 funcs=1089
+[ovl-probe] ... v0=0x00000001 ... state=2
+[ovl-probe] cabecera_en_load=1 texto_en_load=0 texto_en_load+0x80=1
+```
+
+Es decir: la copia la hace el guest (no se duplica en el host). Con el buffer
+MWo3 tal cual, el loader deja la cabecera en `load` y el texto en `load+0x80`
+(esto es lo que hace el memcpy de `0x0897964C` invocado desde `0x08879D74`).
+Ojo: los `lui/addiu` del propio texto de `bootset` apuntan a datos en
+`load+text+0x40` (p. ej. la tabla de `0x08D1B300`), lo que solo cuadra si la
+base de texto es `load`. Esa discrepancia no se ha resuelto: si el montaje real
+tambien deja la cabecera en `load`, el corpus AOT generado con el `.text` en
+`load` esta 0x80 B desplazado y habria que regenerarlo con el `.text` en
+`load+0x80`. El dispatcher por id es independiente de ese desplazamiento.

@@ -34,6 +34,8 @@ void pes6_install_audio_hle(Runtime &runtime);
 void pes6_install_ge(Runtime &runtime);
 void pes6_hook_overlay_mount(Runtime &runtime, AllegrexContext &ctx,
                              std::uint32_t pc);
+bool pes6_overlay_selftest(Runtime &runtime);
+bool pes6_overlay_loader_probe(Runtime &runtime, std::uint32_t gp);
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
@@ -115,10 +117,22 @@ std::uint32_t g_last_pc = 0;
 std::FILE *g_misses = nullptr;
 bool g_skip_misses = true;
 std::uint64_t g_trace_left = 0;
+bool g_loader_probe_pending = false;
+bool g_loader_probe_done = false;
 
 void init_hook(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
                std::uint32_t pc, std::int32_t) {
     g_last_pc = pc;
+    // Prueba del cargador guest: espera a que el gestor de modulos del juego
+    // haya inicializado su tabla y ejecuta una copia real desde un buffer.
+    if (g_loader_probe_pending && !g_loader_probe_done &&
+        rt.memory().load32(0x08A07DFCu) != 0u &&
+        rt.memory().load32(0x08A07E00u) != 0u) {
+        g_loader_probe_done = true;
+        (void)psprecomp::pes6_overlay_loader_probe(rt, g_gp);
+        rt.stop("ovl-loader-probe");
+        return;
+    }
     if (pc == 0x08825790u && std::getenv("PES6_STATE_LOG")) {
         std::fprintf(stderr,
                      "[state] 0x%08X 60A0=%02X 60A1=%02X counter=%u\n",
@@ -195,6 +209,7 @@ int main(int argc, char **argv) {
     }
 
     try {
+        g_loader_probe_pending = std::getenv("PES6_OVL_LOADER_PROBE") != nullptr;
         psprecomp::Runtime runtime;
         auto elf = psprecomp::Elf32Image::from_file(elf_path);
         const auto relocs = elf.load_and_relocate(runtime.memory());
@@ -213,6 +228,16 @@ int main(int argc, char **argv) {
         const auto entry = elf.runtime_entry();
         std::printf("entry 0x%08X  funciones %zu  imports %zu  relocs %u\n",
                     entry, runtime.function_count(), imports, relocs.total);
+
+        // Autotest del dispatcher por overlay con el over.afs y el AOT reales.
+        // No arranca el juego; se usa cuando el guion no llega a montar un
+        // modulo. PES6_OVL_SELFTEST=1 -> select+defaultdataset (misma ventana).
+        if (std::getenv("PES6_OVL_SELFTEST") != nullptr) {
+            const bool ok = psprecomp::pes6_overlay_selftest(runtime);
+            std::printf("selftest overlays: %s\n", ok ? "OK" : "FALLO");
+            return ok ? 0 : 1;
+        }
+
         if (!dispatches && !probar) return 0;
 
         g_gp = module ? module->gp : 0u;
@@ -252,7 +277,13 @@ int main(int argc, char **argv) {
             g_trace_left = std::strtoull(trace, nullptr, 0);
         }
         psprecomp::set_runtime_pre_dispatch_hook(init_hook);
-        if (std::getenv("PES6_OVL_MOUNT_HOOK") != nullptr) {
+        // El dispatcher por overlay necesita ver el montaje aunque el gestor
+        // del juego llame a 0x08879D74/0x0887A17C desde una cadena nativa, que
+        // no pasa por el pre-despacho exterior. Se engancha siempre; el coste
+        // es un switch de tres PCs por llamada encadenada. Para medir el
+        // rendimiento sin el, PES6_NO_OVL_MOUNT_HOOK=1 (los overlays dejarian
+        // de activarse y su AOT no se resolveria por id).
+        if (std::getenv("PES6_NO_OVL_MOUNT_HOOK") == nullptr) {
             psprecomp::set_runtime_pre_chained_call_hook(
                 [](psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
                    std::uint32_t target, std::uint32_t) {
