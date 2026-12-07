@@ -1,10 +1,11 @@
 // HLE de los modulos que faltaban: ModuleMgrForUser, sceUtility (guardado,
 // dialogos y OSK) y sceMpeg.
 //
-// sceMpeg no decodifica H.264: valida el ciclo de vida, el ringbuffer y los AU,
-// y entrega fotogramas negros YCbCr a 512x272 para que las cinematicas no
-// bloqueen el arranque. Cuando exista un decoder real solo hay que sustituir
-// `fill_black_frame()`.
+// sceMpeg decodifica el video con AvcStreamDecoder (AMediaCodec en Android):
+// el PSMF se lee directo de assets/pes6.pmf y se ignora el contenido del
+// ringbuffer del guest. Si el decoder no esta disponible (o falla) se entregan
+// fotogramas negros para que las cinematicas no bloqueen el arranque. El audio
+// del PSMF (ATRAC3+) sigue sin decodificarse.
 #include "hle_extra.hpp"
 
 #include <algorithm>
@@ -20,6 +21,7 @@
 #include <system_error>
 #include <vector>
 
+#include "avc_decoder.hpp"
 #include "psprecomp/runtime.hpp"
 
 namespace psprecomp {
@@ -577,6 +579,33 @@ struct MpegState {
     std::uint32_t frame = 0u;
 };
 MpegState g_mpeg;
+
+// Decoder real (hilo propio). Se recrea en cada RegistStream de video.
+constexpr const char *kPmfPath = "assets/pes6.pmf";
+constexpr int kFrameWaitMs = 250;
+AvcStreamDecoder g_avc;
+std::size_t g_au_index = 0u;
+AvcFrame g_last_frame;
+bool g_have_last_frame = false;
+
+bool avc_active() { return g_avc.active(); }
+
+void avc_start() {
+    g_au_index = 0u;
+    g_have_last_frame = false;
+    if (g_avc.start(kPmfPath)) {
+        std::fprintf(stderr, "[hle] sceMpeg: decodificando %s (%zu AU)\n", kPmfPath,
+                     g_avc.au_count());
+    } else {
+        std::fprintf(stderr,
+                     "[hle] sceMpeg: sin decoder real; se usan fotogramas negros\n");
+    }
+}
+
+void avc_stop() {
+    g_avc.stop();
+    g_have_last_frame = false;
+}
 std::uint32_t g_mpeg_packets = 0u;
 std::uint32_t g_mpeg_used = 0u;
 
@@ -584,32 +613,51 @@ constexpr std::uint32_t kMpegMagic = 0x50455336u;  // "PES6"
 constexpr std::uint32_t kFrameHeight = 272u;
 constexpr std::uint32_t kMaxFrames = 900u;         // ~30 s a 30 fps
 
-void fill_bytes(Runtime &rt, std::uint32_t address, std::uint32_t length,
-                std::uint8_t value) {
-    if (address == 0u || length == 0u) return;
-    if (auto *dst = rt.memory().raw_pointer(address, length)) {
-        std::memset(dst, value, length);
-        return;
-    }
-    for (std::uint32_t i = 0u; i < length; ++i) {
-        rt.memory().store8(address + i, value);
+// Escribe un fotograma RGBA8888 en el buffer del guest (stride = frame_width
+// pixeles). Es el formato por defecto de sceMpegAvcDecode (no se importa
+// sceMpegAvcDecodeMode).
+void write_rgba_frame(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_width,
+                      const AvcFrame &f) {
+    if (buffer == 0u || f.rgba.empty()) return;
+    if (frame_width == 0u || frame_width > 2048u) frame_width = f.width;
+    const std::uint32_t cols = std::min(f.width, frame_width);
+    for (std::uint32_t y = 0; y < f.height; ++y) {
+        const std::uint32_t dst = buffer + y * frame_width * 4u;
+        const std::uint8_t *src = f.rgba.data() + std::size_t(y) * f.width * 4u;
+        if (auto *p = rt.memory().raw_pointer(dst, cols * 4u)) {
+            std::memcpy(p, src, cols * 4u);
+        } else {
+            for (std::uint32_t x = 0; x < cols; ++x) {
+                std::uint32_t px;
+                std::memcpy(&px, src + x * 4u, 4u);
+                rt.memory().store32(dst + x * 4u, px);
+            }
+        }
     }
 }
 
-void fill_black_frame(Runtime &rt, std::uint32_t buffer, std::uint32_t width) {
-    if (width == 0u || width > 1024u) width = g_mpeg.width;
-    if (width == 0u || width > 1024u) width = 512u;
-    const std::uint32_t luma = width * kFrameHeight;
-    const std::uint32_t total = luma + luma / 2u;
-    if (!rt.memory().contains(buffer, total)) {
-        // El guest puede pasar un framebuffer de VRAM: se prueba byte a byte.
-        if (!rt.memory().contains(buffer, luma)) return;
-        fill_bytes(rt, buffer, luma, 16u);
-        fill_bytes(rt, buffer + luma, luma / 2u, 128u);
-        return;
+void write_black_rgba(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_width) {
+    AvcFrame black;
+    black.width = 480u;
+    black.height = kFrameHeight;
+    black.rgba.assign(std::size_t(black.width) * black.height * 4u, 0u);
+    for (std::size_t i = 3; i < black.rgba.size(); i += 4) black.rgba[i] = 255u;
+    write_rgba_frame(rt, buffer, frame_width, black);
+}
+
+// Entrega el siguiente fotograma decodificado; si el decoder va retrasado
+// repite el ultimo (o negro) para no parar al juego.
+void deliver_frame(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_width) {
+    AvcFrame f;
+    if (avc_active() && g_avc.pop_frame(f, kFrameWaitMs)) {
+        g_last_frame = std::move(f);
+        g_have_last_frame = true;
     }
-    fill_bytes(rt, buffer, luma, 16u);
-    fill_bytes(rt, buffer + luma, luma / 2u, 128u);
+    if (g_have_last_frame) {
+        write_rgba_frame(rt, buffer, frame_width, g_last_frame);
+    } else {
+        write_black_rgba(rt, buffer, frame_width);
+    }
 }
 
 void install_mpeg(Runtime &rt) {
@@ -622,6 +670,7 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0x874624D6u,  // sceMpegFinish
                     [](Runtime &, AllegrexContext &c) {
                         g_mpeg.initialized = false;
+                        avc_stop();
                         c.gpr[2] = kOk;
                     });
     rt.register_hle("sceMpeg", 0xC132E22Fu,  // sceMpegQueryMemSize
@@ -645,6 +694,7 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0x606A4649u,  // sceMpegDelete
                     [](Runtime &rt, AllegrexContext &c) {
                         if (c.gpr[4] != 0u) rt.memory().store32(c.gpr[4], 0u);
+                        avc_stop();
                         c.gpr[2] = kOk;
                     });
 
@@ -705,6 +755,7 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0x42560F23u,  // RegistStream
                     [](Runtime &, AllegrexContext &c) {
                         const std::uint32_t id = c.gpr[5] & 0xFu;
+                        if (id == 0u) avc_start();  // stream 0 = AVC, 1 = ATRAC
                         c.gpr[2] = 0x09C0F000u + id * 0x40u;
                     });
     rt.register_hle("sceMpeg", 0x591A4AA2u,  // UnRegistStream
@@ -724,17 +775,26 @@ void install_mpeg(Runtime &rt) {
                     });
     rt.register_hle("sceMpeg", 0xFE246728u,  // GetAvcAu
                     [](Runtime &rt, AllegrexContext &c) {
-                        if (g_mpeg.frame >= kMaxFrames) {
+                        const bool real = avc_active();
+                        if (real ? g_au_index >= g_avc.au_count()
+                                 : g_mpeg.frame >= kMaxFrames) {
                             c.gpr[2] = kMpegEndOfStream;
                             return;
                         }
                         if (g_mpeg_used > 0u) --g_mpeg_used;
                         if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 24u)) {
                             rt.memory().zero(c.gpr[6], 24u);
-                            rt.memory().store32(c.gpr[6] + 4u, g_mpeg.frame * 3003u);
+                            std::int64_t pts = std::int64_t(g_mpeg.frame) * 3003;
+                            std::int64_t dts = -1;
+                            if (real) g_avc.au_times(g_au_index, pts, dts);
+                            rt.memory().store32(c.gpr[6] + 0u, std::uint32_t(std::uint64_t(pts) >> 32));
+                            rt.memory().store32(c.gpr[6] + 4u, std::uint32_t(std::uint64_t(pts)));
+                            rt.memory().store32(c.gpr[6] + 8u, std::uint32_t(std::uint64_t(dts) >> 32));
+                            rt.memory().store32(c.gpr[6] + 12u, std::uint32_t(std::uint64_t(dts)));
                             rt.memory().store32(c.gpr[6] + 16u, 0x09C20000u);
                             rt.memory().store32(c.gpr[6] + 20u, 0x800u);
                         }
+                        if (real) ++g_au_index;
                         c.gpr[2] = kOk;
                     });
     rt.register_hle("sceMpeg", 0xE1CE83A7u,  // GetAtracAu
@@ -748,20 +808,27 @@ void install_mpeg(Runtime &rt) {
                         c.gpr[2] = kOk;
                     });
 
-    // Decodificacion nula.
+    // sceMpegAvcDecode(mpeg, au, frameWidth, bufferAddr, initAddr): bufferAddr
+    // apunta a una variable que contiene el puntero al buffer de salida.
     rt.register_hle("sceMpeg", 0x0E3C2E9Du,  // AvcDecode
                     [](Runtime &rt, AllegrexContext &c) {
                         const std::uint32_t width = c.gpr[6];
-                        const std::uint32_t buffer = c.gpr[7];
-                        const std::uint32_t init_ptr = rt.memory().load32(c.gpr[29] + 16u);
-                        fill_black_frame(rt, buffer, width);
+                        const std::uint32_t buffer = rd32(rt, c.gpr[7]);
+                        const std::uint32_t init_ptr = rd32(rt, c.gpr[29] + 16u);
+                        deliver_frame(rt, buffer, width);
                         if (init_ptr != 0u) rt.memory().store32(init_ptr, 1u);
                         ++g_mpeg.frame;
                         c.gpr[2] = kOk;
                     });
+    // sceMpegAvcDecodeStop(mpeg, frameWidth, bufferAddr, statusAddr)
     rt.register_hle("sceMpeg", 0x740FCCD1u,  // AvcDecodeStop
                     [](Runtime &rt, AllegrexContext &c) {
-                        fill_black_frame(rt, c.gpr[6], c.gpr[5]);
+                        const std::uint32_t buffer = rd32(rt, c.gpr[6]);
+                        if (g_have_last_frame) {
+                            write_rgba_frame(rt, buffer, c.gpr[5], g_last_frame);
+                        } else {
+                            write_black_rgba(rt, buffer, c.gpr[5]);
+                        }
                         wr32(rt, c.gpr[7], g_mpeg.frame);
                         c.gpr[2] = kOk;
                     });

@@ -123,6 +123,8 @@ set(PES6_PLAY_SOURCES
     ${PES6_PROFILE_DIR}/host/hle_stubs.cpp
     ${PES6_PROFILE_DIR}/host/hle_core.cpp
     ${PES6_PROFILE_DIR}/host/hle_extra.cpp
+    ${PES6_PROFILE_DIR}/host/avc_decoder.cpp
+    ${PES6_PROFILE_DIR}/host/pmf_demux.cpp
     ${PES6_PROFILE_DIR}/host/ge_hle.cpp
     ${PES6_PROFILE_DIR}/host/hle_audio.cpp
     ${PES6_PROFILE_DIR}/host/audio_device.cpp
@@ -172,6 +174,7 @@ target_link_libraries(pes6play PRIVATE
     log
     vulkan
     aaudio
+    mediandk
     dl)
 
 # El corpus AOT es enorme: -O0 (igual que el perfil de escritorio) y -O2 solo
