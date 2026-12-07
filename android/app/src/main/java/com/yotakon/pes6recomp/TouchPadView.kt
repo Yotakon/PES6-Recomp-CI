@@ -221,23 +221,28 @@ class TouchPadView(context: Context) : View(context) {
         }
     }
 
+    private data class FaceButton(
+        val dx: Float,
+        val dy: Float,
+        val bit: Int,
+        val label: String,
+    )
+
     private fun drawFace(canvas: Canvas) {
         val buttons = arrayOf(
-            floatArrayOf(0f, -faceRadius * 1.18f, B_TRIANGLE.toFloat(), "\u25B3"),
-            floatArrayOf(faceRadius * 1.18f, 0f, B_CIRCLE.toFloat(), "\u25CB"),
-            floatArrayOf(0f, faceRadius * 1.18f, B_CROSS.toFloat(), "\u2715"),
-            floatArrayOf(-faceRadius * 1.18f, 0f, B_SQUARE.toFloat(), "\u25A1"),
+            FaceButton(0f, -faceRadius * 1.18f, B_TRIANGLE, "\u25B3"),
+            FaceButton(faceRadius * 1.18f, 0f, B_CIRCLE, "\u25CB"),
+            FaceButton(0f, faceRadius * 1.18f, B_CROSS, "\u2715"),
+            FaceButton(-faceRadius * 1.18f, 0f, B_SQUARE, "\u25A1"),
         )
         val labelPaint = Paint(textPaint).apply { textSize = faceRadius * 0.95f }
         for (button in buttons) {
-            val cx = faceCx + button[0]
-            val cy = faceCy + button[1]
-            val paint = if (pressed.contains(button[2].toInt())) pressedPaint else fillPaint
+            val cx = faceCx + button.dx
+            val cy = faceCy + button.dy
+            val paint = if (pressed.contains(button.bit)) pressedPaint else fillPaint
             canvas.drawCircle(cx, cy, faceRadius, paint)
             canvas.drawCircle(cx, cy, faceRadius, strokePaint)
-            canvas.drawText(
-                button[3], cx, cy + faceRadius * 0.33f, labelPaint,
-            )
+            canvas.drawText(button.label, cx, cy + faceRadius * 0.33f, labelPaint)
         }
     }
 
