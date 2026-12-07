@@ -23,6 +23,29 @@ class LogExporter(private val context: Context, private val status: () -> String
     private var uri: Uri? = null
     private val started = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
 
+    /** Guarda los logs de la ejecucion anterior (un cierre inesperado los dejaria perdidos). */
+    fun rotate() {
+        try {
+            for (name in listOf("pes6_app", "pes6")) {
+                val cur = File(context.filesDir, "$name.log")
+                if (cur.exists() && cur.length() > 0) {
+                    cur.copyTo(File(context.filesDir, "${name}_prev.log"), overwrite = true)
+                }
+                cur.delete()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Anota una linea (fase Kotlin, errores, cierres) en pes6_app.log. */
+    fun note(text: String) {
+        try {
+            val stamp = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+            File(context.filesDir, "pes6_app.log").appendText("[app] $stamp $text\n")
+        } catch (_: Throwable) {
+        }
+    }
+
     fun start() {
         if (running) return
         running = true
@@ -55,6 +78,19 @@ class LogExporter(private val context: Context, private val status: () -> String
                 append("Dispositivo: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.SUPPORTED_ABIS.joinToString()}\n")
                 append("Estado: ${status()}\n")
                 append("----\n")
+                for (name in listOf("pes6_app_prev", "pes6_prev")) {
+                    val prev = File(context.filesDir, "$name.log")
+                    if (prev.exists()) {
+                        append("==== ejecucion anterior ($name) ====\n")
+                        append(prev.readText(Charsets.UTF_8).takeLast(100_000))
+                        append("==== fin ejecucion anterior ====\n")
+                    }
+                }
+                val app = File(context.filesDir, "pes6_app.log")
+                if (app.exists()) {
+                    append(app.readText(Charsets.UTF_8).takeLast(200_000))
+                    append("----\n")
+                }
                 val file = File(context.filesDir, "pes6.log")
                 if (file.exists()) {
                     val max = 1_000_000L

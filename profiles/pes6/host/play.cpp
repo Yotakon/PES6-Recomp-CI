@@ -10,7 +10,11 @@
 #include <SDL3/SDL.h>
 
 #include <jni.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <unistd.h>
+#include <unwind.h>
 
 #include <android/log.h>
 
@@ -505,6 +509,65 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
 
 }  // namespace
 
+// ---- Captura de cierres nativos -> <base_dir>/pes6_app.log --------------------
+namespace {
+char g_crash_path[512];
+struct BtState { int fd; int n; };
+_Unwind_Reason_Code crash_frame(struct _Unwind_Context *ctx, void *arg) {
+    auto *st = static_cast<BtState *>(arg);
+    const std::uintptr_t pc = _Unwind_GetIP(ctx);
+    if (pc == 0 || st->n >= 40) return _URC_END_OF_STACK;
+    Dl_info info;
+    char line[320];
+    int len;
+    if (dladdr(reinterpret_cast<void *>(pc), &info) && info.dli_fname) {
+        const char *base = std::strrchr(info.dli_fname, '/');
+        len = std::snprintf(line, sizeof line, "[crash]   #%d pc=%p %s+0x%lx %s\n", st->n,
+                            reinterpret_cast<void *>(pc), base ? base + 1 : info.dli_fname,
+                            static_cast<unsigned long>(pc - reinterpret_cast<std::uintptr_t>(info.dli_fbase)),
+                            info.dli_sname ? info.dli_sname : "");
+    } else {
+        len = std::snprintf(line, sizeof line, "[crash]   #%d pc=%p\n", st->n,
+                            reinterpret_cast<void *>(pc));
+    }
+    if (len > 0) (void)!write(st->fd, line, static_cast<size_t>(len));
+    ++st->n;
+    return _URC_NO_REASON;
+}
+void crash_handler(int sig, siginfo_t *info, void *) {
+    const int fd = open(g_crash_path, O_WRONLY | O_APPEND | O_CREAT, 0644);
+    if (fd >= 0) {
+        char line[200];
+        const int len = std::snprintf(line, sizeof line,
+                                      "[crash] senal %d codigo %d direccion %p hilo %d\n", sig,
+                                      info ? info->si_code : 0, info ? info->si_addr : nullptr,
+                                      static_cast<int>(gettid()));
+        if (len > 0) (void)!write(fd, line, static_cast<size_t>(len));
+        BtState st{fd, 0};
+        _Unwind_Backtrace(crash_frame, &st);
+        close(fd);
+    }
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+void install_crash_handler(const std::string &base_dir) {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    std::snprintf(g_crash_path, sizeof g_crash_path, "%s/pes6_app.log", base_dir.c_str());
+    static char alt_stack[64 * 1024];
+    stack_t ss{};
+    ss.ss_sp = alt_stack;
+    ss.ss_size = sizeof alt_stack;
+    sigaltstack(&ss, nullptr);
+    struct sigaction sa{};
+    sa.sa_sigaction = crash_handler;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESETHAND;
+    sigemptyset(&sa.sa_mask);
+    for (int sig : {SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE}) sigaction(sig, &sa, nullptr);
+}
+}  // namespace
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_yotakon_pes6recomp_GameActivity_nativeStartGame(JNIEnv *env, jobject,
                                                          jstring base_dir) {
@@ -516,6 +579,7 @@ Java_com_yotakon_pes6recomp_GameActivity_nativeStartGame(JNIEnv *env, jobject,
         g_base_dir = text;
     }
     env->ReleaseStringUTFChars(base_dir, text);
+    install_crash_handler(g_base_dir);
     {
         // stderr (trazas del HLE y del host) va a un fichero que la app copia
         // a Descargas/PES6Recomp_log.txt para poder enviarlo facilmente.

@@ -67,6 +67,7 @@ class GameActivity : SDLActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        installCrashLogging()
         setupOverlay()
         handler.post(pollStatus)
         handler.postDelayed({ prepareOrStart() }, 500)
@@ -117,7 +118,20 @@ class GameActivity : SDLActivity() {
         statusView = status
     }
 
+    private fun installCrashLogging() {
+        logExporter.rotate()
+        logExporter.note("onCreate")
+        logExporter.start()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            logExporter.note("EXCEPCION no capturada en ${thread.name}: ${android.util.Log.getStackTraceString(error)}")
+            logExporter.flush()
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
     private fun setStatus(text: String) {
+        logExporter.note("estado: $text")
         handler.post {
             statusView?.text = text
             statusView?.visibility = View.VISIBLE
@@ -176,8 +190,8 @@ class GameActivity : SDLActivity() {
         }
         started = true
         setStatus("Iniciando juego...")
+        logExporter.note("nativeStartGame")
         nativeStartGame(filesDir.absolutePath)
-        logExporter.start()
     }
 
     private fun showDataDialog(message: String) {
@@ -252,8 +266,9 @@ class GameActivity : SDLActivity() {
         worker.execute {
             val result = try {
                 block()
-            } catch (e: Exception) {
-                AssetPreparer.Result(false, e.message ?: "error preparando los datos")
+            } catch (e: Throwable) {
+                logExporter.note("ERROR preparando datos: ${android.util.Log.getStackTraceString(e)}")
+                AssetPreparer.Result(false, e.message ?: e.javaClass.simpleName)
             }
             runOnUiThread {
                 preparing = false
@@ -275,7 +290,7 @@ class GameActivity : SDLActivity() {
             nativeSetButtons(0)
         } catch (_: Throwable) {
         }
-        if (started) worker.execute { logExporter.flush() }
+        worker.execute { logExporter.flush() }
         super.onPause()
     }
 
@@ -286,7 +301,7 @@ class GameActivity : SDLActivity() {
             nativeStop()
         } catch (_: Throwable) {
         }
-        if (started) logExporter.stop()
+        logExporter.stop()
         super.onDestroy()
     }
 }
