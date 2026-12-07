@@ -75,9 +75,9 @@ build/host/loader_test assets/pes6_eboot.elf
 
 ## App Android
 
-`android/` es una app arm64 que ejecuta el generador `psp_recomp --auto` en el
-telefono via JNI, empaqueta el corpus y lo sube a una release del repositorio;
-el workflow `build-corpus.yml` compila `pes6_native` desde ese asset. Detalle en
+`android/` es la app arm64 (host SDL3 + Vulkan + touch + carga de ISO/SAF). El
+corpus AOT (principal y overlays) se genera solo en CI (`build-corpus.yml`,
+`android.yml` con `corpus_tag`). **Aun no es jugable**: sin prueba en dispositivo. Detalle en
 [docs/ANDROID.md](docs/ANDROID.md).
 
 ## Plan
