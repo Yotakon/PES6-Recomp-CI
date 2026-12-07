@@ -456,8 +456,14 @@ struct EventFlagState {
 std::map<std::uint32_t, EventFlagState> g_events;
 std::uint32_t g_next_event = 0x4000u;
 
-struct CallbackState { std::uint32_t function = 0; std::uint32_t arg = 0; };
+struct CallbackState {
+    std::uint32_t function = 0;
+    std::uint32_t arg = 0;
+    std::vector<std::uint32_t> pending;  // notificaciones (arg2) por entregar
+};
 std::map<std::uint32_t, CallbackState> g_callbacks;
+std::uint32_t g_umd_callback = 0;  // uid del callback UMD registrado
+constexpr std::uint32_t kUmdReady = 0x32u;  // PRESENT|INITED|READY
 std::uint32_t g_next_callback = 0x4200u;
 struct AlarmState { std::uint32_t handler = 0; std::uint32_t arg = 0; std::uint32_t delay = 0; };
 std::map<std::uint32_t, AlarmState> g_alarms;
@@ -1327,7 +1333,7 @@ void install_thread_extras(Runtime &rt) {
     // Callbacks y alarmas: se aceptan y se registran; CheckCallback los ejecuta.
     rt.register_hle("ThreadManForUser", 0xE81CAF8Fu, [](Runtime &rt, AllegrexContext &c) {
         const std::uint32_t uid = g_next_callback++;
-        g_callbacks[uid] = {c.gpr[5], c.gpr[6]};
+        g_callbacks[uid] = {c.gpr[5], c.gpr[6], {}};
         std::fprintf(stderr, "[hle] callback '%s' uid=%u\n",
                      rt.memory().read_c_string(c.gpr[4], 32).c_str(), uid);
         c.gpr[2] = uid;
@@ -1812,6 +1818,42 @@ void pes6_install_core_hle(Runtime &rt) {
     // final para sustituir estos stubs heredados.
     install_thread_extras(rt);
     pes6_install_extra_hle(rt);
+    // UMD: el juego espera que su callback reciba el estado del disco
+    // (PRESENT|INITED|READY) para salir del bucle de arranque; el callback
+    // solo se ejecuta desde sceKernelCheckCallback, como en la consola.
+    rt.register_hle("sceUmdUser", 0xAEE7404Du, [](Runtime &, AllegrexContext &c) {  // RegisterUMDCallBack
+        const auto it = g_callbacks.find(c.gpr[4]);
+        if (it == g_callbacks.end()) { c.gpr[2] = 0x80010016u; return; }
+        g_umd_callback = c.gpr[4];
+        it->second.pending.push_back(kUmdReady);
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("sceUmdUser", 0xC6183D47u, [](Runtime &, AllegrexContext &c) {  // Activate
+        const auto it = g_callbacks.find(g_umd_callback);
+        if (it != g_callbacks.end()) it->second.pending.push_back(kUmdReady);
+        c.gpr[2] = 0u;
+    });
+    rt.register_hle("ThreadManForUser", 0x349D6D6Cu, [](Runtime &rt, AllegrexContext &c) {  // CheckCallback
+        std::uint32_t ran = 0u;
+        for (auto &[uid, cb] : g_callbacks) {
+            if (cb.pending.empty()) continue;
+            const std::vector<std::uint32_t> queue = std::move(cb.pending);
+            cb.pending.clear();
+            if (!cb.function || !rt.has_function(cb.function)) continue;
+            for (const std::uint32_t notify : queue) {
+                AllegrexContext ctx{};
+                ctx.pc = cb.function;
+                ctx.gpr[4] = 1u;
+                ctx.gpr[5] = notify;
+                ctx.gpr[6] = cb.arg;
+                ctx.gpr[29] = 0x09F00000u;
+                (void)rt.invoke_isolated_aot(cb.function, ctx);
+                ++ran;
+            }
+            (void)uid;
+        }
+        c.gpr[2] = ran;
+    });
     rt.register_hle("LoadExecForUser", 0x4AC57943u, [](Runtime &, AllegrexContext &c) { ret0(c); });
 }
 
