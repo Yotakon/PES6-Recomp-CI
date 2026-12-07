@@ -99,6 +99,23 @@ void split_access_units(PmfVideo &v, const MarkList &marks) {
     }
 }
 
+// AU de audio: 0F D0 xx yy 00 00 00 00 + bloque; el tamano del bloque sale de
+// la cabecera: ((xx & 3) << 8 | yy) * 8 + 8 (744 B en PES 6, stride 752 B).
+void split_atrac_blocks(PmfVideo &v, const std::vector<std::uint8_t> &es) {
+    std::size_t pos = 0;
+    while (pos + 8 <= es.size()) {
+        if (es[pos] != 0x0F || es[pos + 1] != 0xD0) break;
+        const std::uint32_t size =
+            (((std::uint32_t(es[pos + 2]) & 3u) << 8) | es[pos + 3]) * 8u + 8u;
+        if (v.atrac_block_size == 0) v.atrac_block_size = size;
+        if (size != v.atrac_block_size || pos + 8 + size > es.size()) break;
+        v.atrac_blocks.insert(v.atrac_blocks.end(), es.begin() + pos + 8,
+                              es.begin() + pos + 8 + size);
+        ++v.atrac_block_count;
+        pos += 8 + size;
+    }
+}
+
 }  // namespace
 
 bool pmf_demux_memory(const std::uint8_t *data, std::size_t size, PmfVideo &out,
@@ -121,6 +138,7 @@ bool pmf_demux_memory(const std::uint8_t *data, std::size_t size, PmfVideo &out,
         }
     }
 
+    std::vector<std::uint8_t> audio_es;  // payloads 0xBD sin el prefijo de 4 B
     struct Mark { std::size_t offset; std::int64_t pts; std::int64_t dts; };
     std::vector<Mark> marks;
 
@@ -141,6 +159,17 @@ bool pmf_demux_memory(const std::uint8_t *data, std::size_t size, PmfVideo &out,
         const std::size_t len = (std::size_t(data[pos + 4]) << 8) | data[pos + 5];
         const std::size_t next = pos + 6 + len;
         if (next > size) break;
+        if (id == 0xBD && len >= 3) {
+            // Private stream 1: PES + prefijo de 4 B (puntero al primer AU) y
+            // los AU ATRAC3+ (cabecera de 8 B + bloque) repartidos en paquetes.
+            const std::uint8_t *h = data + pos + 6;
+            const std::size_t hlen = h[2];
+            if (3 + hlen + 4 <= len) {
+                const std::uint8_t *payload = h + 3 + hlen + 4;
+                const std::size_t plen = len - 3 - hlen - 4;
+                audio_es.insert(audio_es.end(), payload, payload + plen);
+            }
+        }
         if (id >= 0xE0 && id <= 0xEF && len >= 3) {
             const std::uint8_t *h = data + pos + 6;
             const std::uint8_t flags = h[1];
@@ -163,6 +192,8 @@ bool pmf_demux_memory(const std::uint8_t *data, std::size_t size, PmfVideo &out,
         for (const auto &k : marks) m.push_back({k.offset, {k.pts, k.dts}});
         return m;
     }());
+
+    split_atrac_blocks(out, audio_es);
 
     if (out.aus.empty()) {
         error = "sin video en el PSMF";
