@@ -26,7 +26,7 @@ static int g_fail = 0;
         else { std::printf("ok: %s\n", msg); }                        \
     } while (0)
 
-using VfsPtr = std::shared_ptr<ppsrecomp::VfsFile>;
+using VfsPtr = std::shared_ptr<psprecomp::VfsFile>;
 
 static std::vector<std::uint8_t> read_vfs(VfsPtr f, std::uint64_t off,
                                           std::size_t n) {
