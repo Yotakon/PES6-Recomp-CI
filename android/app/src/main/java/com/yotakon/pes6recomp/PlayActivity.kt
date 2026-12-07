@@ -123,14 +123,75 @@ class PlayActivity : SDLActivity() {
                     running = false
                 }
             }
+            if (++logTick % 10 == 0) exportLog()
             handler.postDelayed(this, 500)
+        }
+    }
+
+    private var logTick = 0
+
+    /**
+     * Copia filesDir/pes6.log a Descargas/pes6_log.txt (visible en el gestor de
+     * archivos, sin permisos en Android 10+). Android no permite escribir en la
+     * raiz del almacenamiento, Descargas es lo mas accesible.
+     */
+    private fun exportLog() {
+        worker.execute {
+            try {
+                val src = java.io.File(filesDir, "pes6.log")
+                if (!src.isFile) return@execute
+                val header = "PES6-Recomp ${android.os.Build.MANUFACTURER} " +
+                    "${android.os.Build.MODEL} Android ${android.os.Build.VERSION.RELEASE} " +
+                    "(SDK ${android.os.Build.VERSION.SDK_INT})\n"
+                val name = "pes6_log.txt"
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                    val resolver = contentResolver
+                    var uri: Uri? = null
+                    resolver.query(
+                        collection, arrayOf(android.provider.MediaStore.Downloads._ID),
+                        "${android.provider.MediaStore.Downloads.DISPLAY_NAME}=? AND " +
+                            "${android.provider.MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
+                        arrayOf(name, "Download%"), null,
+                    )?.use { c ->
+                        if (c.moveToFirst()) {
+                            uri = android.content.ContentUris.withAppendedId(collection, c.getLong(0))
+                        }
+                    }
+                    if (uri == null) {
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                            put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+                            put(
+                                android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                                android.os.Environment.DIRECTORY_DOWNLOADS,
+                            )
+                        }
+                        uri = resolver.insert(collection, values)
+                    }
+                    val target = uri ?: return@execute
+                    resolver.openOutputStream(target, "wt")?.use { out ->
+                        out.write(header.toByteArray())
+                        src.inputStream().use { it.copyTo(out) }
+                    }
+                } else {
+                    val dir = android.os.Environment.getExternalStoragePublicDirectory(
+                        android.os.Environment.DIRECTORY_DOWNLOADS,
+                    )
+                    dir.mkdirs()
+                    java.io.File(dir, name).outputStream().use { out ->
+                        out.write(header.toByteArray())
+                        src.inputStream().use { it.copyTo(out) }
+                    }
+                }
+            } catch (_: Throwable) {
+            }
         }
     }
 
     private fun prepareOrStart() {
         if (isFinishing) return
         worker.execute {
-            AssetPreparer.adoptBuilderElf(this)
             val missing = AssetPreparer.missingAssets(this)
             val noElf = !AssetPreparer.hasElf(this)
             runOnUiThread {
@@ -173,7 +234,7 @@ class PlayActivity : SDLActivity() {
             }
             if (noElf) {
                 append("Falta el ELF descifrado (pes6_EBOOT.ELF).\n")
-                append("Puedes usar el que ya copio la pestana Generar o elegir otro.\n\n")
+                append("Elige un EBOOT.ELF descifrado o una ISO que lo incluya.\n\n")
             }
             append("Elige la carpeta PSP_GAME/USRDIR (con los .afs) o una ISO 9660. ")
             append("La app copia/extrar solo lo necesario a su almacenamiento privado.")
@@ -283,12 +344,13 @@ class PlayActivity : SDLActivity() {
             nativeSetButtons(0)
         } catch (_: Throwable) {
         }
+        exportLog()
         super.onPause()
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        worker.shutdownNow()
+        worker.shutdown()
         try {
             nativeStop()
         } catch (_: Throwable) {

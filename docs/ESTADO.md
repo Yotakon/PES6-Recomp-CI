@@ -1,4 +1,4 @@
-# Estado y auditoria (2026-12-04)
+# Estado y auditoria (2026-12-04) - recomp de PES 6 PSP para Android ARM64
 
 Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 `c3975f60...19d9ab`). El repositorio no incluye el ELF ni el corpus generado.
@@ -13,8 +13,8 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 3. Runtime/HLE | En curso | 229 stubs + 31 core + ModuleMgr, sceUtility y sceMpeg reales |
 | 4. GE | En curso | Decodificador y backend Vulkan offscreen; falta presentación |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real y salida AAudio; ATRAC3+ silencioso |
-| 6. Video | En curso | sceMpeg HLE nulo (ciclo de vida y frames negros; sin H.264) |
-| 7. Host Android | Sin empezar | Solo bootstrap de consola |
+| 6. Video | En curso | sceMpeg decodifica H.264 de `assets/pes6.pmf` con AMediaCodec + AImageReader (RGBA8888 al buffer del guest); demuxer PSMF probado contra ffmpeg (2.698 AU = 2.698 frames). Sin probar en dispositivo; audio del PMF sin decodificar; fallback a frames negros |
+| 7. Host Android | En curso | APK 0.6.0 con host SDL3 (Vulkan, touch, ISO); el corpus se genera solo en CI; falta prueba en dispositivo |
 
 El proyecto esta mas cerca de "analisis + cargador + generador" que de un port
 ejecutable: falta toda la capa de plataforma y compilar/ejecutar los overlays.
@@ -221,8 +221,10 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
   mapa heuristico. El HLE construye el indice del TOC de `over.afs` (36 pares
   `(bloque,n_bloques)` en unidades de 0x800) al abrir y registra el modulo
   cuando una lectura solapa su cabecera; la lectura de 2048 B del arranque es
-  solo el TOC, y sin entrada el juego no pide ningun modulo. Falta el dispatch
-  `(overlay_id, pc)` para ventanas compartidas y compilar el corpus.
+  solo el TOC, y sin entrada el juego no pide ningun modulo. El dispatch
+  `(overlay_id, pc)` y el montaje real ya estan (commit 359d58d); falta
+  compilar el corpus de overlays dentro del APK (workflow `android`, input
+  `corpus_tag`) y ejecutarlo en dispositivo.
 - El `psp_0_text.afs` local (673.185.792 B) sigue sin identificar (no es un AFS
   estandar), pero ya no bloquea: los overlays estan en `over.afs`.
 
@@ -370,11 +372,12 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
   `corpus_tag` se valida el APK host/shell (SDL3 + superficie + input). Los
   shaders GE se generan en el build del APK, asi que `glslangValidator` es
   obligatorio.
-- **Estado**: APK jugable compilado en CI (workflow android, run
+- **Estado**: APK compilado en CI (workflow android, run
   47721199385, commit f81bb69): 35 MB, `libpes6play.so` de 86,8 MB con las 234
   unidades AOT y `SDL_main`/JNI resueltos; release `app-v0.6.0`. El APK shell
   (sin corpus) se valida en cada push y ahora enlaza todo el host gracias a los
   punteros volatile de `play.cpp`. El detalle de uso esta en
-  `android/README.md`. Pendiente la prueba en dispositivo. Limitaciones:
+  `android/README.md`. **No es jugable aun**: sin prueba en dispositivo, arranque a menu sin verificar y,
+  hasta incluir el AOT de overlays, estos son stubs. Limitaciones:
   overlays sin AOT (stub), ISO solo 9660 y posible perdida de swapchain al
   volver de segundo plano (se recrea el Presenter).

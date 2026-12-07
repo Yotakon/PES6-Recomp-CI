@@ -466,6 +466,18 @@ Java_com_yotakon_pes6recomp_PlayActivity_nativeStartGame(JNIEnv *env, jobject,
         g_base_dir = text;
     }
     env->ReleaseStringUTFChars(base_dir, text);
+    {
+        // stderr (trazas del HLE y del host) va a un fichero que la app copia
+        // a Descargas/pes6_log.txt para poder enviarlo facilmente.
+        static bool log_open = false;
+        if (!log_open) {
+            const std::string path = g_base_dir + "/pes6.log";
+            if (std::freopen(path.c_str(), "w", stderr) != nullptr) {
+                std::setvbuf(stderr, nullptr, _IOLBF, 0);
+                log_open = true;
+            }
+        }
+    }
     g_game_requested.store(true);
 }
 

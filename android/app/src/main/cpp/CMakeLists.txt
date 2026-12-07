@@ -16,7 +16,7 @@ if(NOT EXISTS "${PSPRECOMP_DIR}/CMakeLists.txt")
 endif()
 
 # ---------------------------------------------------------------------------
-# Runtime del framework (una sola compilacion para las dos librerias).
+# Runtime del framework .
 # ---------------------------------------------------------------------------
 add_library(psprecomp_android STATIC
     ${PSPRECOMP_DIR}/src/decoder.cpp
@@ -31,19 +31,6 @@ add_library(psprecomp_android STATIC
 set_target_properties(psprecomp_android PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(psprecomp_android PUBLIC "${PSPRECOMP_DIR}/include")
 target_compile_options(psprecomp_android PRIVATE -fexceptions)
-
-# ---------------------------------------------------------------------------
-# Generador de corpus (pestana "Generar" de la app actual).
-# ---------------------------------------------------------------------------
-add_library(pes6recomp SHARED
-    jni_builder.cpp
-    ${PSPRECOMP_DIR}/tools/codegen_main.cpp
-)
-# codegen_main.cpp define main(); se renombra para llamarlo por JNI.
-set_source_files_properties("${PSPRECOMP_DIR}/tools/codegen_main.cpp"
-    PROPERTIES COMPILE_DEFINITIONS "main=psprecomp_codegen_main")
-target_compile_options(pes6recomp PRIVATE -fexceptions -Wall -Wextra)
-target_link_libraries(pes6recomp PRIVATE psprecomp_android log)
 
 # ---------------------------------------------------------------------------
 # SDL3 (version fijada por URL + SHA256; sin submodulo ni paquete del sistema).
@@ -136,6 +123,9 @@ set(PES6_PLAY_SOURCES
     ${PES6_PROFILE_DIR}/host/hle_stubs.cpp
     ${PES6_PROFILE_DIR}/host/hle_core.cpp
     ${PES6_PROFILE_DIR}/host/hle_extra.cpp
+    ${PES6_PROFILE_DIR}/host/avc_decoder.cpp
+    ${PES6_PROFILE_DIR}/host/pmf_demux.cpp
+    ${PES6_PROFILE_DIR}/host/vfs.cpp
     ${PES6_PROFILE_DIR}/host/ge_hle.cpp
     ${PES6_PROFILE_DIR}/host/hle_audio.cpp
     ${PES6_PROFILE_DIR}/host/audio_device.cpp
@@ -185,6 +175,7 @@ target_link_libraries(pes6play PRIVATE
     log
     vulkan
     aaudio
+    mediandk
     dl)
 
 # El corpus AOT es enorme: -O0 (igual que el perfil de escritorio) y -O2 solo

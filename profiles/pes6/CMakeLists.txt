@@ -126,6 +126,9 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "${PES6_PROFILE_DIR}/host/bootstrap_stubs.cpp"
         "${PES6_PROFILE_DIR}/host/hle_core.cpp"
         "${PES6_PROFILE_DIR}/host/hle_extra.cpp"
+        "${PES6_PROFILE_DIR}/host/avc_decoder.cpp"
+        "${PES6_PROFILE_DIR}/host/pmf_demux.cpp"
+        "${PES6_PROFILE_DIR}/host/vfs.cpp"
         "${PES6_OVL_DIR}/host/overlay_aot_stub.cpp"
         "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
         "${PES6_PROFILE_DIR}/host/audio_device.cpp"
@@ -160,6 +163,9 @@ add_executable(pes6_native
     "${PES6_RESUME_SOURCE}"
     "${PES6_PROFILE_DIR}/host/hle_core.cpp"
     "${PES6_PROFILE_DIR}/host/hle_extra.cpp"
+    "${PES6_PROFILE_DIR}/host/avc_decoder.cpp"
+    "${PES6_PROFILE_DIR}/host/pmf_demux.cpp"
+    "${PES6_PROFILE_DIR}/host/vfs.cpp"
     "${PES6_PROFILE_DIR}/host/hle_audio.cpp"
     "${PES6_PROFILE_DIR}/host/audio_device.cpp"
     ${PES6_ATRAC_SOURCES}
@@ -180,7 +186,7 @@ if(PES6_GE_DEPS)
 endif()
 if(ANDROID)
     # Renderer del port Android: Vulkan (aun sin ventana en el host de consola).
-    target_link_libraries(pes6_native PRIVATE vulkan android log)
+    target_link_libraries(pes6_native PRIVATE vulkan android log mediandk)
 endif()
 
 set(PES6_AOT_OPT "-O0" CACHE STRING

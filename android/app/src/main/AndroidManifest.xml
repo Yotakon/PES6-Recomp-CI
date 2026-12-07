@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
-    <!-- Permite lanzar la compilacion en Termux (RUN_COMMAND) cuando se usa ese modo. -->
-    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <!-- Modo jugar: ventana SDL + Vulkan; no se exige a la tienda. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -15,10 +12,6 @@
     <uses-feature android:name="android.hardware.vulkan.level" android:version="0"
         android:required="false" />
 
-    <queries>
-        <package android:name="com.termux" />
-    </queries>
-
     <application
         android:allowBackup="false"
         android:extractNativeLibs="true"
@@ -26,28 +19,22 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Pes6Recomp">
+        android:theme="@style/Theme.Pes6Play">
 
+        <!-- Juego: SDLActivity crea la superficie; el hilo nativo
+             (libpes6play.so) presenta con Vulkan y ejecuta el host. -->
         <activity
-            android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode"
+            android:name=".PlayActivity"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:launchMode="singleInstance"
+            android:preferMinimalPostProcessing="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.Pes6Play">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Modo jugar: SDLActivity crea la superficie; el hilo nativo
-             (libpes6play.so) presenta con Vulkan y ejecuta el host. -->
-        <activity
-            android:name=".PlayActivity"
-            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
-            android:exported="false"
-            android:launchMode="singleInstance"
-            android:preferMinimalPostProcessing="true"
-            android:screenOrientation="sensorLandscape"
-            android:theme="@style/Theme.Pes6Play" />
     </application>
 </manifest>

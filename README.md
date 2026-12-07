@@ -1,5 +1,10 @@
 # PES6-Recomp
 
+> **Recompilación estática de PES 6 (PSP) para Android ARM64 (`arm64-v8a`).**
+> Este proyecto es un *recomp* para Android: traduce el código MIPS Allegrex del
+> juego a C++ nativo y lo compila con el NDK para el teléfono. No es un
+> emulador, no usa JIT y no apunta a PC, iOS ni a otras plataformas.
+
 Recompilación estática propia de **Pro Evolution Soccer 6 (PSP, PAL `ULES00476`)** a
 C++ nativo, con Android ARM64 como objetivo principal. Sin emulador ni JIT: el
 código MIPS Allegrex del `EBOOT.BIN` y sus 37 overlays se traduce a C++ y se
@@ -75,9 +80,9 @@ build/host/loader_test assets/pes6_eboot.elf
 
 ## App Android
 
-`android/` es una app arm64 que ejecuta el generador `psp_recomp --auto` en el
-telefono via JNI, empaqueta el corpus y lo sube a una release del repositorio;
-el workflow `build-corpus.yml` compila `pes6_native` desde ese asset. Detalle en
+`android/` es la app arm64 (host SDL3 + Vulkan + touch + carga de ISO/SAF). El
+corpus AOT (principal y overlays) se genera solo en CI (`build-corpus.yml`,
+`android.yml` con `corpus_tag`). **Aun no es jugable**: sin prueba en dispositivo. Detalle en
 [docs/ANDROID.md](docs/ANDROID.md).
 
 ## Plan
