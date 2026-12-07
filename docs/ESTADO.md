@@ -366,11 +366,15 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
   del primer slice y cerrado al salir.
 - **CI**: `android.yml` instala NDK r27c, CMake/Ninja y `glslang-tools`; el
   input `corpus_tag` descarga `generated.zip` del release privado y compila el
-  APK jugable (233 unidades a `-O0`, 99/93/15 a `-O2`, `-j2`). Sin
+  APK jugable (234 unidades a `-O0`, 99/93/15 a `-O2`, `-j2`). Sin
   `corpus_tag` se valida el APK host/shell (SDL3 + superficie + input). Los
   shaders GE se generan en el build del APK, asi que `glslangValidator` es
   obligatorio.
-- **Estado**: pendiente de la validacion del workflow en esta sesion; el
-  detalle de uso esta en `android/README.md`. Limitaciones: overlays sin AOT
-  (stub), ISO solo 9660 y posible perdida de swapchain al volver de segundo
-  plano (se recrea el Presenter).
+- **Estado**: APK jugable compilado en CI (workflow android, run
+  47721199385, commit f81bb69): 35 MB, `libpes6play.so` de 86,8 MB con las 234
+  unidades AOT y `SDL_main`/JNI resueltos; release `app-v0.6.0`. El APK shell
+  (sin corpus) se valida en cada push y ahora enlaza todo el host gracias a los
+  punteros volatile de `play.cpp`. El detalle de uso esta en
+  `android/README.md`. Pendiente la prueba en dispositivo. Limitaciones:
+  overlays sin AOT (stub), ISO solo 9660 y posible perdida de swapchain al
+  volver de segundo plano (se recrea el Presenter).

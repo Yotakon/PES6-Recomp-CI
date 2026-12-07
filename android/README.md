@@ -102,7 +102,7 @@ Actions > android > Run workflow
 
 Ese job descarga `generated.zip`, lo descomprime en
 `profiles/pes6/generated` (ignorado por git) y compila `libpes6play.so` con las
-233 unidades AOT a `-O0` (unidades 99/93/15 a `-O2`, igual que el perfil de
+234 unidades AOT a `-O0` (unidades 99/93/15 a `-O2`, igual que el perfil de
 escritorio). El artifact se llama `pes6-apk-juego`; sin `corpus_tag` se llama
 `pes6-apk-host`.
 
