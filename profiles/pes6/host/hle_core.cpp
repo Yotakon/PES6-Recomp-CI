@@ -1541,9 +1541,9 @@ void pes6_install_core_hle(Runtime &rt) {
         g_display_mode = c.gpr[4];
         ret0(c);
     });  // SetMode
-    // 0x984C27E7 WaitVblank, 0x9C6EAAD7 WaitVblankStart, 0x46F186C3
-    // WaitVblankStartCB: las tres duermen hasta el siguiente borde.
-    for (std::uint32_t nid : {0x984C27E7u, 0x9C6EAAD7u, 0x46F186C3u}) {
+    // 0x984C27E7 WaitVblankStart, 0x46F186C3 WaitVblankStartCB, 0x36CDFADE
+    // WaitVblank, 0x8EB9EC49 WaitVblankCB: duermen hasta el siguiente borde.
+    for (std::uint32_t nid : {0x984C27E7u, 0x46F186C3u, 0x36CDFADEu, 0x8EB9EC49u}) {
         rt.register_hle("sceDisplay", nid, [nid](Runtime &rt, AllegrexContext &c) {
             if (std::getenv("PES6_VBLANK_LOG")) {
                 std::fprintf(stderr, "[vblank] nid=0x%08X ra=0x%08X sp=0x%08X hilo=%d\n", nid,
@@ -1555,6 +1555,11 @@ void pes6_install_core_hle(Runtime &rt) {
             ret0(c);
         });
     }
+    // 0x9C6EAAD7 GetVcount: contador de vblank sin bloquear. El juego lo sondea
+    // esperando que cambie; devolver 0 fijo (y dormir) lo dejaba en bucle.
+    rt.register_hle("sceDisplay", 0x9C6EAAD7u, [](Runtime &, AllegrexContext &c) {
+        ret0(c, static_cast<std::uint32_t>(now_us() / kFrameUs));
+    });
     rt.register_hle("sceDisplay", 0x773DD3A3u, [](Runtime &, AllegrexContext &c) { ret0(c, 0u); });  // GetCurrentHcount
     // GetFrameBuf(topaddr*, bufferwidth*, pixelformat*, reserved*)
     rt.register_hle("sceDisplay", 0xEEDA2E54u, [](Runtime &rt, AllegrexContext &c) {
