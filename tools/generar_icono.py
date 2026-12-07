@@ -1,98 +1,78 @@
 #!/usr/bin/env python3
-"""Regenera los iconos del APK con un aro dorado perfectamente simetrico.
+"""Genera los iconos del APK a partir de tools/icono_fuente.png (1254 px).
 
-Toma el arte interior de `ic_launcher_foreground.png` (xxxhdpi, 432 px), lo
-recentra y lo amplia hasta cubrir el aro original (cuyo grosor variaba segun el
-lado), y dibuja un aro nuevo con un perfil radial: simetrico por construccion.
+La fuente no es un circulo perfecto (1239 px de ancho por 1210 de alto, centro
+desplazado), asi que se mide el aro dorado, se corrige a circulo exacto, se
+centra y se recorta con una mascara circular. El medallon ocupa 66/108 del
+foreground adaptable (zona segura de Android), de modo que ninguna mascara del
+launcher recorta el borde dorado.
 
-Uso: tools/generar_icono.py [--fuente ruta_foreground_432.png]
+Uso: tools/generar_icono.py [--fuente ruta.png] [--salida res/]
 """
 import argparse
-import math
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-RES = Path(__file__).resolve().parent.parent / "android/app/src/main/res"
-SS = 4                      # supersampling
-BASE = 432                  # foreground xxxhdpi
-C = BASE * SS / 2.0         # centro (en px de supersampling)
-R_OUT = 144.0 * SS          # radio exterior del medallon
-R_ART = 124.0 * SS          # el arte llega hasta aqui; el aro cubre R_ART..R_OUT
-SRC_R = R_ART               # sin zoom: el arte conserva su tamano original
-
-# Perfil radial del aro: (fraccion del grosor desde el borde exterior, RGB)
-THICK = (R_OUT - R_ART) / SS
-PROFILE = [
-    (0.00, (120, 74, 0)),
-    (0.04, (176, 112, 0)),
-    (0.10, (255, 205, 40)),
-    (0.22, (255, 228, 96)),
-    (0.38, (255, 196, 16)),
-    (0.55, (226, 150, 0)),
-    (0.72, (255, 214, 70)),
-    (0.88, (190, 120, 0)),
-    (1.00, (70, 42, 0)),
-]
+AQUI = Path(__file__).resolve().parent
+RES = AQUI.parent / "android/app/src/main/res"
+SS = 2                    # supersampling del maestro
+MASTER = 432 * SS * 2     # 1728 px: foreground 108 dp a 16x
+SAFE = 66.0 / 108.0       # diametro del medallon respecto al lienzo
 
 
-def ring_color(dist_from_outer):
-    xs = [p[0] * THICK for p in PROFILE]
-    out = []
-    for ch in range(3):
-        out.append(np.interp(dist_from_outer, xs, [p[1][ch] for p in PROFILE]))
-    return np.stack(out, axis=-1)
+def medir_aro(rgb):
+    g = (rgb[:, :, 0] > 180) & (rgb[:, :, 1] > 120) & (rgb[:, :, 2] < 90)
+    ys, xs = np.where(g)
+    # Extremos robustos (percentiles) para ignorar destellos sueltos.
+    x0, x1 = np.percentile(xs, [0.02, 99.98])
+    y0, y1 = np.percentile(ys, [0.02, 99.98])
+    return x0, x1, y0, y1
 
 
-def build(src_path):
-    src = Image.open(src_path).convert("RGBA")
-    big = src.resize((BASE * SS, BASE * SS), Image.LANCZOS)
-    scale = R_ART / SRC_R
-    n = int(round(BASE * SS * scale))
-    scaled = big.resize((n, n), Image.LANCZOS)
-    canvas = Image.new("RGBA", big.size, (0, 0, 0, 0))
-    off = int(round(C - n / 2.0))
-    canvas.alpha_composite(scaled, (off, off))
-    art = np.array(canvas).astype(np.float64)
+def construir(fuente):
+    im = Image.open(fuente).convert("RGB")
+    rgb = np.array(im)
+    x0, x1, y0, y1 = medir_aro(rgb)
+    cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    rx, ry = (x1 - x0) / 2.0, (y1 - y0) / 2.0
+    print(f"aro: centro=({cx:.1f},{cy:.1f}) radio x={rx:.1f} y={ry:.1f}")
 
-    h, w = art.shape[:2]
-    yy, xx = np.mgrid[0:h, 0:w]
-    d = np.hypot(xx + 0.5 - C, yy + 0.5 - C)
-
-    # Arte solo dentro de R_ART + un solape bajo el aro
-    out = np.zeros_like(art)
-    inside = d <= R_ART + 2 * SS
-    out[inside] = art[inside]
-    out[inside, 3] = 255
-
-    # Aro
-    ring = (d > R_ART - 2 * SS) & (d <= R_OUT)
-    col = ring_color((R_OUT - d[ring]) / SS)
-    out[ring, :3] = col
-    out[ring, 3] = 255
-    # borde exterior con alfa suave (el supersampling lo antialiasa al reducir)
-    out[d > R_OUT] = 0
-    return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA")
+    diam = MASTER * SAFE
+    sx = diam / (2 * rx)
+    sy = diam / (2 * ry)  # corrige el aplastado vertical
+    # Transformacion afin salida -> entrada: el centro del aro va al centro.
+    c_out = MASTER / 2.0
+    coef = (1 / sx, 0, cx - c_out / sx, 0, 1 / sy, cy - c_out / sy)
+    out = im.transform((MASTER, MASTER), Image.AFFINE, coef, Image.BICUBIC,
+                       fillcolor=(0, 0, 0))
+    arr = np.array(out).astype(np.float64)
+    yy, xx = np.mgrid[0:MASTER, 0:MASTER]
+    d = np.hypot(xx + 0.5 - c_out, yy + 0.5 - c_out)
+    r_mask = diam / 2.0 + 1.0 * (MASTER / 432)  # un pelo mas alla del borde del aro
+    alpha = np.clip((r_mask - d) / 1.5 + 0.5, 0, 1)
+    rgba = np.dstack([arr, alpha * 255.0]).clip(0, 255).astype(np.uint8)
+    return Image.fromarray(rgba, "RGBA"), r_mask
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fuente", default=str(RES / "mipmap-xxxhdpi/ic_launcher_foreground.png"))
+    ap.add_argument("--fuente", default=str(AQUI / "icono_fuente.png"))
     ap.add_argument("--salida", default=str(RES))
     args = ap.parse_args()
-    master = build(args.fuente)  # 1728x1728
+    master, r_mask = construir(args.fuente)
     out = Path(args.salida)
-    dens = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
-    box = (int(C - R_OUT), int(C - R_OUT), int(C + R_OUT), int(C + R_OUT))
-    medal = master.crop(box)
-    for name, f in dens.items():
+    c = MASTER / 2.0
+    medal = master.crop((int(round(c - r_mask)), int(round(c - r_mask)),
+                         int(round(c + r_mask)), int(round(c + r_mask))))
+    for name, f in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
         d = out / f"mipmap-{name}"
         d.mkdir(parents=True, exist_ok=True)
         fg = int(round(108 * f))
         master.resize((fg, fg), Image.LANCZOS).save(d / "ic_launcher_foreground.png")
-        legacy = int(round(48 * f))
-        m = medal.resize((legacy, legacy), Image.LANCZOS)
+        lg = int(round(48 * f))
+        m = medal.resize((lg, lg), Image.LANCZOS)
         m.save(d / "ic_launcher.png")
         m.save(d / "ic_launcher_round.png")
 
