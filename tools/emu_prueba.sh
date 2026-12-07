@@ -35,8 +35,10 @@ for f in "$OUT"/logs/*; do
   echo "----- $f (lineas: $(wc -l < "$f")) -----"
 done
 if [ -f "$OUT/logs/pes6.log" ]; then
+  echo "----- pes6.log: hitos -----"
+  grep -a "\[pad\]\|Parada\|parada\|\[miss\]\|modulo overlay\|PC sin recompilar\|excepcion\|\[play\]" "$OUT/logs/pes6.log" | cut -c1-220 | head -60
   echo "----- pes6.log: eventos (sin ruido) -----"
-  grep -av "hle-ini\|hle-traza\|\[kt\] \|\[ge\] enqueue\|hle-cuentas\|\[seq\]   hilo\|audio\] AAudio sin" "$OUT/logs/pes6.log" | cut -c1-220 | tail -80
+  grep -av "hle-ini\|hle-traza\|\[kt\] \|\[ge\] enqueue\|hle-cuentas\|\[seq\]   hilo\|audio\] AAudio sin" "$OUT/logs/pes6.log" | cut -c1-220 | tail -40
 fi
 for f in "$OUT"/logs/pes6_app.log "$OUT"/logs/PES6Recomp_log.txt; do
   [ -f "$f" ] && { echo "----- $f (cola) -----"; grep -a "estado:\|Parada\|parada\|crash\|EXCEP" "$f" | grep -av "Extrayendo" | tail -15 | cut -c1-220; }

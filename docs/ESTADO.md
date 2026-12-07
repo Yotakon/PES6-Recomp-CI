@@ -507,3 +507,21 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
 - **Pendiente decidido**: probar la version Android de verdad compilando
   x86_64 y ejecutandola en un emulador Android con KVM en GitHub Actions
   (toque en pantalla, capturas y logs sin usar el movil). Aun no implementado.
+
+## Emulador Android en CI (2026-12-07)
+
+- `emulador.yml` (repo CI publico, `workflow_dispatch`): compila el APK **x86_64**
+  (`PES6_ABI=x86_64`), baja la ISO (token con acceso a `Yotakon/PES-PSP`,
+  release `material-C`, o release `datos-iso` del privado), extrae
+  `0_sound/0_text/e_text/over/pes6.pmf`, arranca un emulador API 34 con KVM,
+  copia los datos a `/sdcard/PES6Recomp/assets` y aplica un guion de botones
+  (`/sdcard/PES6Recomp/pad_script.txt`, lineas `ms mascara_hex`; entrada `guion`
+  separada por `;`). `tools/emu_prueba.sh` imprime hitos del log y capturas
+  (estadisticas + ASCII) en el log del job: los artefactos no se pueden bajar
+  desde esta sesion (proxy).
+- Resultado: con Start (0x8) y Cruz (0x4000) el juego carga `bootset`,
+  `defaultdataset` y `memorycard` sin parada. La pantalla muestra el recuadro del
+  menu de idioma sin texto ni bordes y **no cambia**: el GE no dibuja texturas
+  (ni T16/T32/DXT ni CLUT) y el resto del menu sale plano. Bloqueo actual para
+  ver «pulsa start»: renderizado de texturas en `ge_raster`/Vulkan.
+- Referencia PPSSPP a los 15 s: menu de idioma con 5 opciones (English...).
