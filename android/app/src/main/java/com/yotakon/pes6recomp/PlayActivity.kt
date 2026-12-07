@@ -214,8 +214,7 @@ class PlayActivity : SDLActivity() {
         }
         if (!hasGame) {
             setStatus(
-                "Este APK no incluye el corpus AOT. Compila android.yml con " +
-                    "corpus_tag=corpus para un APK jugable.",
+                "APK sin corpus AOT (build incorrecta): usa el artefacto de CI.",
             )
             return
         }

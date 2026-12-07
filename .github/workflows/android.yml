@@ -14,21 +14,20 @@ on:
     paths:
       - "android/**"
   workflow_dispatch:
-    inputs:
-      corpus_tag:
-        description: "Release con pes6_EBOOT.ELF y pes6_over.afs para un APK jugable (vacio = solo host/shell)"
-        required: false
-        default: ""
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 25
     env:
-      CORPUS_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.corpus_tag || '' }}
+      CORPUS_TAG: corpus
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,14 +58,12 @@ jobs:
       # derivado del juego) se genera aqui desde el ELF y el over.afs de la
       # release privada; nunca se commitea. Igual que build-corpus.yml.
       - name: Framework host (psp_recomp)
-        if: env.CORPUS_TAG != ''
         run: |
           cmake -S third_party/PSPRecomp -B build/fw -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=""
           ninja -C build/fw -j2 psp_recomp
 
       - name: Corpus principal (ELF + semillas)
-        if: env.CORPUS_TAG != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ env.CORPUS_TAG }}
@@ -92,7 +89,6 @@ jobs:
       # overlay (stub). Se genera desde over.afs y se cachea por su sha256.
       - name: over.afs (digest y modulos esperados)
         id: ovl-afs
-        if: env.CORPUS_TAG != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ env.CORPUS_TAG }}
@@ -114,7 +110,6 @@ jobs:
           PY
 
       - name: Cache AOT de overlays
-        if: env.CORPUS_TAG != ''
         id: cache-overlays
         uses: actions/cache@v4
         with:
@@ -122,7 +117,6 @@ jobs:
           key: overlays-aot-v2-${{ env.CORPUS_TAG }}-${{ steps.ovl-afs.outputs.digest }}--${{ hashFiles('tools/extraer_overlays.py', 'profiles/pes6/overlays/scripts/generar_aot.sh', 'profiles/pes6/overlays/scripts/verificar_aot.py', 'third_party/PSPRecomp/tools/codegen_main.cpp') }}
 
       - name: Overlays (over.afs -> AOT por modulo)
-        if: env.CORPUS_TAG != ''
         run: |
           set -euo pipefail
           if [ ! -f profiles/pes6/overlays/generated/registro_overlays.cpp ]; then
@@ -157,23 +151,34 @@ jobs:
           PY
 
       - name: Compilar APK
+        timeout-minutes: 18
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
           # El corpus AOT (233 unidades) puede agotar 7 GB con demasiados
           # procesos; -j2 igual que build-corpus.
-          CMAKE_BUILD_PARALLEL_LEVEL: ${{ env.CORPUS_TAG != '' && '2' || '4' }}
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
         run: |
           if [ -f android/keystore/pes6recomp.jks ]; then
-            gradle -p android assembleRelease --no-daemon \
-              --max-workers=${{ env.CORPUS_TAG != '' && '2' || '4' }}
+            gradle -p android assembleRelease --no-daemon --console=plain \
+              --max-workers=2
           else
-            gradle -p android assembleDebug --no-daemon \
-              --max-workers=${{ env.CORPUS_TAG != '' && '2' || '4' }}
+            gradle -p android assembleDebug --no-daemon --console=plain \
+              --max-workers=2
           fi
+
+      - name: Verificar APK jugable
+        run: |
+          set -euo pipefail
+          apk=$(ls android/app/build/outputs/apk/release/*.apk android/app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)
+          test -n "$apk"
+          size=$(stat -c %s "$apk")
+          echo "APK: $apk ($size B)"
+          test "$size" -gt 20000000
+          unzip -l "$apk" | grep -q "lib/arm64-v8a/libpes6play.so"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pes6-apk-${{ env.CORPUS_TAG != '' && 'juego' || 'host' }}
+          name: pes6-apk-juego
           path: |
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/apk/debug/*.apk
