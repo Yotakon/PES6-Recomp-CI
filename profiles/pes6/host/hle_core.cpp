@@ -4,6 +4,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <cstring>
 #include <deque>
 #include <exception>
@@ -452,7 +453,16 @@ std::uint32_t g_next_alarm = 0x4400u;
 // Cola de hilos arrancados: el boot crea y arranca varios seguidos, asi que una
 // sola ranura perdia todos menos el ultimo.
 constexpr std::size_t kPendingMax = 16;
-struct PendingThread { std::uint32_t uid = 0, entry = 0, arglen = 0, argp = 0; };
+// sceKernelStartThread COPIA argp (arglen bytes) a la pila del hilo nuevo: el
+// juego suele pasar un puntero a una variable local que ya no vale cuando el
+// hilo arranca (At3 Sound Thread leia 0($a1) = 0 y caia en 0x10($zero)).
+constexpr std::uint32_t kArgMax = 256;
+struct PendingThread {
+    std::uint32_t uid = 0, entry = 0, arglen = 0, argp = 0;
+    std::uint8_t args[kArgMax] = {};
+};
+std::uint8_t g_last_args[kArgMax] = {};
+std::uint32_t g_last_args_len = 0;
 PendingThread g_pending[kPendingMax];
 std::size_t g_pending_head = 0, g_pending_tail = 0;
 std::size_t g_pending_dropped = 0;
@@ -1159,7 +1169,15 @@ bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
     *entry = slot.entry;
     *arglen = slot.arglen;
     *argp = slot.argp;
+    g_last_args_len = slot.arglen;
+    std::memcpy(g_last_args, slot.args, kArgMax);
     return true;
+}
+
+// Bytes de argumento del ultimo hilo extraido con pes6_take_pending_thread.
+const std::uint8_t *pes6_last_thread_args(std::uint32_t *len) {
+    *len = g_last_args_len;
+    return g_last_args;
 }
 
 // Reloj unico del host: lo usan tanto el HLE como el scheduler (antes cada uno
@@ -1498,7 +1516,19 @@ void pes6_install_core_hle(Runtime &rt) {
                 ++g_pending_dropped;
                 std::fprintf(stderr, "[hle] cola de hilos llena (16): se descarta uid=%u\n", uid);
             } else {
-                g_pending[g_pending_tail % kPendingMax] = {uid, it->second.entry, c.gpr[5], c.gpr[6]};
+                PendingThread &slot = g_pending[g_pending_tail % kPendingMax];
+                slot.uid = uid;
+                slot.entry = it->second.entry;
+                slot.arglen = c.gpr[5];
+                slot.argp = c.gpr[6];
+                if (slot.argp != 0u && slot.arglen != 0u) {
+                    const std::uint32_t n = std::min(slot.arglen, kArgMax);
+                    for (std::uint32_t i = 0; i < n; ++i)
+                        slot.args[i] = rt.memory().load8(slot.argp + i);
+                    slot.arglen = n;
+                } else {
+                    slot.arglen = 0;
+                }
                 ++g_pending_tail;
             }
             std::fprintf(stderr, "[hle] start thread uid=%u entry=0x%08X\n", uid, it->second.entry);

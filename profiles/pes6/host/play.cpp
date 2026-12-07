@@ -60,6 +60,7 @@ void pes6_hook_overlay_mount(Runtime &runtime, AllegrexContext &ctx,
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
+const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
 std::uint64_t pes6_now_us();
 std::uint64_t pes6_time_scale();
 bool pes6_take_frame_pending();
@@ -453,7 +454,17 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         const std::uint32_t sp =
             kThreadSpTop - kThreadSpStride * static_cast<std::uint32_t>(threads.size());
         if (sp <= kThreadSpFloor) break;
-        add_thread(game, tuid, te, sp, tl, tp);
+        std::uint32_t alen = 0;
+        const std::uint8_t *abytes = psprecomp::pes6_last_thread_args(&alen);
+        std::uint32_t sp_ini = sp, a1 = tp;
+        if (alen != 0u) {
+            // Copia de argp en la pila del hilo (semantica de StartThread).
+            sp_ini = sp - ((alen + 15u) & ~15u) - 16u;
+            for (std::uint32_t i = 0; i < alen; ++i)
+                runtime.memory().store8(sp_ini + 16u + i, abytes[i]);
+            a1 = sp_ini + 16u;
+        }
+        add_thread(game, tuid, te, sp_ini, tl, a1);
         ++alive;
     }
     if (alive == 0) {
