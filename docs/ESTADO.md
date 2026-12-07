@@ -1,4 +1,4 @@
-# Estado y auditoria (2026-12-04)
+# Estado y auditoria (2026-12-04) - recomp de PES 6 PSP para Android ARM64
 
 Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 `c3975f60...19d9ab`). El repositorio no incluye el ELF ni el corpus generado.
