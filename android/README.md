@@ -4,7 +4,7 @@ Una sola app, un solo uso: **elegir ISO/carpeta -> extraer al almacenamiento
 privado -> jugar**. No genera corpus ni overlays (eso lo hace CI).
 
 - `applicationId` / `namespace`: `com.yotakon.pes6recomp`
-- `versionCode 1`, `versionName "1.0.0"`
+- `versionCode` = número de run de CI y `versionName "1.0.<run>"` (en local, 1 y "1.0.0")
 - Una activity: `GameActivity` (SDL3, landscape, launcher)
 - Solo `arm64-v8a`; Vulkan 1.1; Android 8+ (minSdk 26)
 
@@ -62,7 +62,7 @@ El APK jugable lo compila el workflow `android` (no hace falta Gradle local):
    a debug) y sube el artefacto `pes6-apk-juego`.
 
 Verificaciones del CI: APK > 20 MB, `lib/arm64-v8a/libpes6play.so`,
-`assets/pes6_EBOOT.ELF`, `versionCode 1`, label `PES 6 Recomp`, activity
+`assets/pes6_EBOOT.ELF`, `versionCode`/`versionName` del run, label `PES 6 Recomp`, activity
 `GameActivity`, iconos en varias densidades y `.so` sin secciones `.debug_*`.
 
 ### SDL3
@@ -81,7 +81,7 @@ de la app: son el pegamento oficial de SDL3. El release compila con `-O2 -g0`
   `tools/misses_desde_log.py`.
 - El host corre en un hilo de 512 MB (el encadenado AOT desbordaba la pila de
   `SDL_main`).
-- El APK se publica en el release unico `app-latest`; un push nuevo cancela
+- El APK se publica en un release por build (`app-v1.0.<run>`); un push nuevo cancela
   el build en curso (ver `docs/PROCESO.md`).
 
 ## Limitaciones

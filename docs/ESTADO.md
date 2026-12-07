@@ -14,7 +14,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 4. GE | En curso | Decodificador, raster CPU de depuración y `Presenter` Vulkan con swapchain Android (presenta la VRAM del guest); falta el renderizado real (matrices, blending, depth, texturas T16/T32/DXT) |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real y salida AAudio; ATRAC3+ silencioso |
 | 6. Video | En curso | sceMpeg decodifica H.264 de `assets/pes6.pmf` con AMediaCodec + AImageReader (RGBA8888 al buffer del guest); demuxer PSMF probado contra ffmpeg (2.698 AU = 2.698 frames). Audio ATRAC3+ del PMF (stream 0xBD, AU de 8+744 B) decodificado a PCM con el decoder de PPSSPP, verificado contra ffmpeg (diferencia media 0,5 sobre RMS 2.677); `sceMpegAtracDecode` entrega 2048 muestras por AU. Sin probar en dispositivo; fallback a frames/silencio |
-| 7. Host Android | En curso | App 1.0.0 (SDL3, Vulkan, touch, ISO/carpeta) en el release `app-latest`; corpus solo en CI; arranca en moto g100 sin caerse, aún no jugable |
+| 7. Host Android | En curso | App 1.0.0 (SDL3, Vulkan, touch, ISO/carpeta) en un release por build (`app-v1.0.<run>`); corpus solo en CI; arranca en moto g100 sin caerse, aún no jugable |
 
 El proyecto ya es un port que arranca (2026-12-07): HLE de plataforma casi
 cerrado, corpus y overlays compilados en el APK y host Android funcional. Lo que
@@ -391,7 +391,7 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
   obligatorio.
 - **Estado**: APK compilado en CI (workflow android, run
   47721199385, commit f81bb69): 35 MB, `libpes6play.so` de 86,8 MB con las 234
-  unidades AOT y `SDL_main`/JNI resueltos; release `app-v0.6.0` (hoy reemplazado por la app 1.0.0 en `app-latest`). El APK shell
+  unidades AOT y `SDL_main`/JNI resueltos; release `app-v0.6.0` (hoy sustituido por la app 1.0.x, un release por build). El APK shell
   (sin corpus) se valida en cada push y ahora enlaza todo el host gracias a los
   punteros volatile de `play.cpp`. El detalle de uso esta en
   `android/README.md`. **No es jugable aun**: sin prueba en dispositivo, arranque a menu sin verificar y,
@@ -468,7 +468,7 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
 - **Oraculo PPSSPP**: `tools/oraculo_trazas.sh` y `tools/comparar_trazas.py`
   comparan trazas del port con PPSSPPHeadless.
 - **CI `android`**: cache de objetos AOT por hash del corpus (los builds
-  posteriores solo recompilan el host), release unico `app-latest` y, un push
+  posteriores solo recompilan el host), un release por build (`app-v1.0.<run>`, sin borrar los anteriores) y, un push
   nuevo vuelve a **cancelar el build en curso** (se probo dejarlo terminar y se
   revirtio: un build obsoleto solo retrasa el siguiente). Un run (`128c92f`) fallo en el enlace por un submodulo sin el
   hook (`set_runtime_pre_import_hook`); se corrigio en `2bce371`.

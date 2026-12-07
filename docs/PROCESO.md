@@ -22,8 +22,9 @@ Actions y el host de Termux.
 4. **CI `android`**: compila el APK cuando cambian `android/`, los `src/ge`
    de presentación, `play.cpp`, `input.*`, el submódulo o el propio workflow.
    Cachea el AOT de overlays (por sha256 de `over.afs`) y los objetos AOT (por
-   hash del corpus), verifica el APK y lo publica en el release único
-   `app-latest` (borrando los `app-*` anteriores).
+   hash del corpus), verifica el APK y lo publica en un release por build
+   (tag `app-v1.0.<run>`, título «PES 6 Recomp - 1.0.<run>», `versionCode` = número
+   de run); los releases anteriores se conservan.
    **CI `ci`**: comprueba la cadena de host (sin corpus).
    **Concurrencia de `android`**: un push nuevo cancela el build en curso
    (y reemplaza al pendiente): un cambio de código obliga a recompilar, así que

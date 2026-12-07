@@ -41,7 +41,7 @@ en dispositivo.
   definitivos), audio SAS/ATRAC3/3+, `sceMpeg` (H.264 con `AMediaCodec` y audio
   ATRAC3+ del PMF) y `sceUtility`.
 - **Host Android**: SDL3 + Vulkan + AAudio + touch; app 1.0.0 (ISO/carpeta →
-  jugar) publicada en el release `app-latest`.
+  jugar) publicada en un release por build (`app-v1.0.<run>`).
 - **Pendiente**: GE real (texturas, blending, vértices), prueba de overlays en
   dispositivo (`game.ovl` es imprescindible para el bucle principal), mando
   físico y verificar el arranque hasta el menú.
@@ -104,11 +104,12 @@ build/host/loader_test assets/pes6_eboot.elf
 
 ## App Android
 
-`android/` es la app arm64 (`com.yotakon.pes6recomp`, v1.0.0): elige ISO/carpeta,
+`android/` es la app arm64 (`com.yotakon.pes6recomp`, versión 1.0.<run de CI>): elige ISO/carpeta,
 extrae los datos a su almacenamiento privado y juega (SDL3 + Vulkan + touch). El
 corpus AOT (principal y overlays) se genera solo en CI desde el release privado
-`corpus`; nunca se commitea. El APK firmado se publica en un único release,
-`app-latest`, que se reemplaza en cada build de `main`. La app escribe un log en
+`corpus`; nunca se commitea. Cada build de `main` publica el APK firmado en su
+propio release (`app-v1.0.<run>`, «PES 6 Recomp - 1.0.<run>»); los anteriores
+se conservan. La app escribe un log en
 `Descargas/PES6Recomp_log.txt` (estado, cierres con backtrace nativo y trazas).
 Detalle en [android/README.md](android/README.md) y [docs/PROCESO.md](docs/PROCESO.md).
 

@@ -1,6 +1,6 @@
 # App Android (PES 6 Recomp)
 
-App jugable (SDL3 + Vulkan + AAudio), `com.yotakon.pes6recomp` v1.0.0. Ver
+App jugable (SDL3 + Vulkan + AAudio), `com.yotakon.pes6recomp` (versión 1.0.<run de CI>). Ver
 `android/README.md` para la arquitectura y la carga de ISO/carpeta.
 
 ## Corpus
@@ -21,9 +21,10 @@ del APK.
 
 ## Publicación y diagnóstico
 
-- El APK firmado sale del workflow `android` y se publica en el release único
-  `app-latest` (se reemplaza en cada build de `main`; los `app-v*` antiguos se
-  borran).
+- El APK firmado sale del workflow `android` y se publica en un release por
+  build (`app-v1.0.<run>`, «PES 6 Recomp - 1.0.<run>»); los anteriores se
+  conservan. GitHub cambia los espacios del nombre de fichero por puntos, así
+  que el asset es `PES6-Recomp-1.0.<run>.apk` con etiqueta «PES6 Recomp - 1.0.<run>.apk».
 - Un push nuevo cancela el build en curso (ver PROCESO.md).
 - La app escribe `Descargas/PES6Recomp_log.txt` con estado, cierres (señal y
   backtrace nativo), la ejecución anterior y las trazas `[seq]`, `[hle-stub]`

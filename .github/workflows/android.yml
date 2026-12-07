@@ -189,8 +189,9 @@ jobs:
                  git ls-files -s third_party/PSPRecomp
                  find src profiles/pes6/host -name '*.h' -o -name '*.hpp' | sort | xargs sha256sum
                  sha256sum android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
-                 sha256sum tools/extraer_overlays.py profiles/pes6/overlays/scripts/generar_aot.sh; } | sha256sum | cut -c1-32)
-          echo "key=aot-obj-v1-$h" >> "$GITHUB_OUTPUT"
+                 sha256sum tools/extraer_overlays.py profiles/pes6/overlays/scripts/generar_aot.sh
+                 sha256sum profiles/pes6/analysis/pes6_semillas_auto.csv; } | sha256sum | cut -c1-32)
+          echo "key=aot-obj-v2-$h" >> "$GITHUB_OUTPUT"
 
       - name: Cache objetos AOT
         id: cache-aot
@@ -213,6 +214,8 @@ jobs:
         timeout-minutes: 30
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
+          # versionCode = numero de run; versionName = 1.0.<run>
+          PES6_BUILD_NUMBER: ${{ github.run_number }}
           # El corpus AOT (233 unidades) puede agotar 7 GB con demasiados
           # procesos; -j2 igual que build-corpus.
           CMAKE_BUILD_PARALLEL_LEVEL: 2
@@ -242,7 +245,7 @@ jobs:
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
           badging=$("$aapt" dump badging "$apk")
           echo "$badging" | head -40
-          echo "$badging" | grep -q "package: name='com.yotakon.pes6recomp' versionCode='1' versionName='1.0.0'"
+          echo "$badging" | grep -q "package: name='com.yotakon.pes6recomp' versionCode='${{ github.run_number }}' versionName='1.0.${{ github.run_number }}'"
           echo "$badging" | grep -q "application-label:'PES 6 Recomp'"
           echo "$badging" | grep -q "launchable-activity: name='com.yotakon.pes6recomp.GameActivity'"
           icons=$(echo "$badging" | grep -c "^application-icon-")
@@ -268,20 +271,27 @@ jobs:
           path: ${{ steps.verificar.outputs.apk }}
           if-no-files-found: error
 
-      # Un unico release `app-latest` que se reemplaza en cada build de main;
-      # se borran los releases app-* anteriores (y sus tags). El release
-      # `corpus` no se toca.
-      - name: Publicar release app-latest
+      # Un release por build, sin borrar los anteriores: tag app-v1.0.<run>,
+      # titulo "PES 6 Recomp - 1.0.<run>" y APK "PES6 Recomp - 1.0.<run>.apk"
+      # (etiqueta visible; GitHub cambia los espacios del nombre de fichero por
+      # puntos, asi que el fichero se sube como PES6-Recomp-1.0.<run>.apk). El
+      # release `corpus` no se toca.
+      - name: Publicar release versionado
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: 1.0.${{ github.run_number }}
         run: |
           set -euo pipefail
-          cp "${{ steps.verificar.outputs.apk }}" PES6-Recomp.apk
-          for tag in $(gh release list -L 100 --json tagName -q '.[].tagName' | grep '^app-' || true); do
-            gh release delete "$tag" --yes --cleanup-tag || true
-          done
-          gh release create app-latest PES6-Recomp.apk \
-            --title "PES 6 Recomp (APK 1.0.0, ultima build)" \
-            --notes "APK Android ARM64 generado por CI desde ${GITHUB_SHA}. Se reemplaza en cada build de main." \
-            --target "${GITHUB_SHA}"
+          tag="app-v${VERSION}"
+          file="PES6-Recomp-${VERSION}.apk"
+          cp "${{ steps.verificar.outputs.apk }}" "$file"
+          # Reintento del mismo run: se rehace solo ese release.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --yes --cleanup-tag
+          fi
+          gh release create "$tag" "${file}#PES6 Recomp - ${VERSION}.apk" \
+            --title "PES 6 Recomp - ${VERSION}" \
+            --notes "APK Android ARM64 ${VERSION} (versionCode ${{ github.run_number }}) generado por CI desde ${GITHUB_SHA}." \
+            --target "${GITHUB_SHA}" \
+            --latest
