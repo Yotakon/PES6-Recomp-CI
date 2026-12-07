@@ -837,3 +837,23 @@ base de texto es `load`. Esa discrepancia no se ha resuelto: si el montaje real
 tambien deja la cabecera en `load`, el corpus AOT generado con el `.text` en
 `load` esta 0x80 B desplazado y habria que regenerarlo con el `.text` en
 `load+0x80`. El dispatcher por id es independiente de ese desplazamiento.
+
+## Overlays: el texto empieza en load+0x40 (2026-12-06)
+
+El extractor colocaba `.text` en `load`, pero el codigo real del modulo esta
+0x40 B mas arriba. Evidencia medida sobre `bootset.ovl`:
+
+- Cabecera MWo3: `load=0x08D17800`, `text=0x3A84`, `data=0x53C`, `end=0x08D1B800`.
+- `end` cuadra exacto con `load + 0x40 + text + data = 0x08D1B800`.
+- Los `lui/addiu` del texto apuntan a datos en `0x08D1B300`, es decir
+  `load+0x40+text+0x3C`, no a `load+0x80+text`.
+- El fichero tiene 0x80 B de cabecera (nombre en +0x20, relleno hasta +0x80) y
+  el primer `addiu sp,sp,-0x20` en file+0x80; el cargador copia 0x40 B utiles y
+  el texto queda en `load+0x40`.
+
+Correccion: `tools/extraer_overlays.py` usa `text_base = load+0x40` para el ELF
+sintetico, la entry, los rangos, las semillas y la base de `psp_recomp --auto`.
+Sin esto, el AOT de overlay quedaba 0x40 B bajo y el dispatcher no encontraba
+las funciones que el juego ejecuta. La generacion local en el telefono supera
+los 10 min (analisis completo); en CI tarda ~21 s, asi que el corpus de overlays
+se regenera en CI.
