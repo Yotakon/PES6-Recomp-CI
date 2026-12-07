@@ -665,6 +665,14 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         }
     } else if (runtime.stop_reason() != "yield" &&
                runtime.stop_reason().rfind("Dispatch limit", 0) != 0) {
+        {
+            const auto &c = thread.ctx;
+            std::fprintf(stderr,
+                         "[parada] hilo=%u pc=%08X ra=%08X sp=%08X a0=%08X a1=%08X a2=%08X a3=%08X "
+                         "v0=%08X s0=%08X\n",
+                         thread.uid, c.pc, c.gpr[31], c.gpr[29], c.gpr[4], c.gpr[5], c.gpr[6],
+                         c.gpr[7], c.gpr[2], c.gpr[16]);
+        }
         set_status("Parada: " + runtime.stop_reason());
         game.done = true;
     }
@@ -808,6 +816,12 @@ static int run_main() {
     init_presenter(window);
     set_status("Esperando datos del juego");
 
+    // Entrada guionizada para pruebas en emulador: <base>/pad_script.txt con
+    // lineas "ms mascara_hex" (mascara PSP vigente desde ese instante).
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> pad_script;
+    std::uint64_t pad_t0 = 0;
+    std::size_t pad_idx = 0;
+
     while (!g_stop.load()) {
         pump_events(window);
         if (g_game_requested.exchange(false)) {
@@ -818,6 +832,25 @@ static int run_main() {
                 pes6_set_buttons(0);
             }
             start_game();
+            pad_script.clear();
+            pad_idx = 0;
+            pad_t0 = SDL_GetTicks();
+            if (FILE *f = std::fopen((g_base_dir + "/pad_script.txt").c_str(), "r")) {
+                unsigned long long ms = 0;
+                unsigned mask = 0;
+                while (std::fscanf(f, "%llu %x", &ms, &mask) == 2)
+                    pad_script.emplace_back(ms, mask);
+                std::fclose(f);
+                std::fprintf(stderr, "[pad] guion con %zu pasos\n", pad_script.size());
+            }
+        }
+        while (pad_idx < pad_script.size() &&
+               SDL_GetTicks() - pad_t0 >= pad_script[pad_idx].first) {
+            pes6_set_gamepad_buttons(pad_script[pad_idx].second);
+            std::fprintf(stderr, "[pad] t=%llums mascara=%04X\n",
+                         static_cast<unsigned long long>(SDL_GetTicks() - pad_t0),
+                         pad_script[pad_idx].second);
+            ++pad_idx;
         }
         if (g_game) {
             if (g_game->done) {

@@ -19,7 +19,8 @@ android {
         versionName = if (buildNumber > 0) "1.0.$buildNumber" else "1.0.0"
 
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            // PES6_ABI=x86_64 solo para el emulador de pruebas en CI.
+            abiFilters += listOf(System.getenv("PES6_ABI") ?: "arm64-v8a")
         }
 
         externalNativeBuild {
