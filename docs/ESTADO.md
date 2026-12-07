@@ -1,4 +1,4 @@
-# Estado y auditoria (2026-12-04) - recomp de PES 6 PSP para Android ARM64
+# Estado y auditoria (actualizado 2026-12-07) - recomp de PES 6 PSP para Android ARM64
 
 Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 `c3975f60...19d9ab`). El repositorio no incluye el ELF ni el corpus generado.
@@ -9,15 +9,30 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | --- | --- | --- |
 | 0. Herramientas | Hecha | Descifrado, ELF, overlays e imports |
 | 1. Cargador | Hecha | Imagen de 21 MB en direcciones reales |
-| 2. AOT del ELF principal | En curso | 4.421 funciones; 233 candidatos verificados; faltan 870 solo-prólogo; AOT de los 23 overlays generado (sin compilar) |
+| 2. AOT del ELF principal | En curso | 4.421 funciones (234 unidades); 233 candidatos verificados; faltan 870 solo-prólogo; AOT de los 23 overlays generado y compilado en el APK por CI |
 | 3. Runtime/HLE | En curso | 229 stubs + 31 core + ModuleMgr, sceUtility y sceMpeg reales |
 | 4. GE | En curso | Decodificador y backend Vulkan offscreen; falta presentación |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real y salida AAudio; ATRAC3+ silencioso |
 | 6. Video | En curso | sceMpeg decodifica H.264 de `assets/pes6.pmf` con AMediaCodec + AImageReader (RGBA8888 al buffer del guest); demuxer PSMF probado contra ffmpeg (2.698 AU = 2.698 frames). Audio ATRAC3+ del PMF (stream 0xBD, AU de 8+744 B) decodificado a PCM con el decoder de PPSSPP, verificado contra ffmpeg (diferencia media 0,5 sobre RMS 2.677); `sceMpegAtracDecode` entrega 2048 muestras por AU. Sin probar en dispositivo; fallback a frames/silencio |
-| 7. Host Android | En curso | APK 0.6.0 con host SDL3 (Vulkan, touch, ISO); el corpus se genera solo en CI; falta prueba en dispositivo |
+| 7. Host Android | En curso | App 1.0.0 (SDL3, Vulkan, touch, ISO/carpeta) en el release `app-latest`; corpus solo en CI; arranca en moto g100 sin caerse, aún no jugable |
 
-El proyecto esta mas cerca de "analisis + cargador + generador" que de un port
-ejecutable: falta toda la capa de plataforma y compilar/ejecutar los overlays.
+El proyecto ya es un port que arranca (2026-12-07): HLE de plataforma casi
+cerrado, corpus y overlays compilados en el APK y host Android funcional. Lo que
+separa del juego jugable es el GE (solo raster CPU de depuración), verificar los
+overlays en dispositivo, el mando fisico y llegar al menu.
+
+## Resumen de pendientes (2026-12-07)
+
+1. **GE real**: texturas, blending, formatos de vertice y presentacion fiel; hoy
+   el juego solo pinta un clear negro y 8 colores de depuracion.
+2. **Overlays en dispositivo**: comprobar lecturas de `over.afs`, montaje
+   (`[ovl]`) y que `game.ovl` entre en el bucle principal. El dispatcher
+   `(overlay_id, pc)` vive en el submodulo (`pes6-integrado`).
+3. **Arranque hasta el menu**: verificar `[seq]`, bloqueos y `[miss]` con
+   `tools/misses_desde_log.py` y compararlos con PPSSPP (`tools/comparar_trazas.py`).
+4. **Entrada**: mando fisico, sticks y L2/R2; bits extra de `sceCtrl`.
+5. **HLE menor**: dialogos `MsgDialog`/OSK sin interfaz, ATRAC fuera de 44.100 Hz
+   en silencio, red como stubs definitivos.
 
 ## Fallos que bloqueaban la fase 2 (corregidos)
 
@@ -190,10 +205,11 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
 
 - 229 NID en 28 modulos. Concentracion: ThreadMan 31, sceMpeg 24, sceSasCore 21,
   sceUtility 17, IoFileMgr 17, sceGe_user 11, sceAtrac3plus 10, sceAudio 9.
-- `configs/nids.csv` del framework solo tiene 42 entradas (las que usa VCS):
-  **solo 4 de los 229 NID de PES 6 quedan sin nombre**. `tools/nids_pspsdk.py`
-  extrae el mapa de los `.a` de pspsdk y deja 225 resueltos en
-  `pes6_nids_resueltos.csv`; los 4 restantes son NID sin símbolo en pspsdk.
+- `pes6_imports.csv` nombra los **229 NID**. `tools/nids_pspsdk.py` (pspsdk,
+  225 en `pes6_nids_resueltos.csv`) y `tools/nids_ppsspp.py` (tabla de PPSSPP,
+  2.069 funciones en `psp_nids_ppsspp.csv`) los resuelven; con la segunda se
+  nombraron 175 imports y el log de stubs muestra el nombre. `tools/hle_stubs.py`
+  regenera `hle_stubs.cpp`.
 - El perfil importa el HLE de `ThreadManForUser`, `IoFileMgrForUser`,
   `SysMemUserForUser`, `ModuleMgrForUser`, `LoadExecForUser`, `UtilsForUser`,
   `sceCtrl`, `sceDisplay` y `sceGe_user` antes de poder dibujar nada.
@@ -223,8 +239,8 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
   cuando una lectura solapa su cabecera; la lectura de 2048 B del arranque es
   solo el TOC, y sin entrada el juego no pide ningun modulo. El dispatch
   `(overlay_id, pc)` y el montaje real ya estan (commit 359d58d); falta
-  compilar el corpus de overlays dentro del APK (workflow `android`, input
-  `corpus_tag`) y ejecutarlo en dispositivo.
+  ejecutarlo en dispositivo: el corpus de overlays ya se compila dentro del APK
+  (workflow `android`, input `corpus_tag`).
 - El `psp_0_text.afs` local (673.185.792 B) sigue sin identificar (no es un AFS
   estandar), pero ya no bloquea: los overlays estan en `over.afs`.
 
@@ -264,16 +280,17 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
 3. **HLE de arranque**: ModuleMgr, sceUtility (guardado) y sceMpeg ya tienen
    implementación; quedan las listas de guardado, la verificación de ThreadMan/
    IoFileMgr/SysMem y los stubs de GE para el primer frame.
-4. **Overlays**: extraidos y analizados (36 `MWo3` + dummy). Siguiente paso:
-   generar AOT por modulo desde `analysis/ovl/elf/*.elf`, anadir el dispatcher
-   `(overlay_id, pc)` y el cargador que copie texto/datos a sus ventanas.
+4. **Overlays**: extraidos, con AOT por modulo compilado en el APK, dispatcher
+   `(overlay_id, pc)` y montaje real. Siguiente paso: verificarlos en
+   dispositivo (lecturas de `over.afs`, `[ovl]`, entrada de `game.ovl`).
 5. **GE**: display lists a Vulkan/GLES; texturas, blending y formatos de vértice.
 6. **Audio/vídeo/input**: HLE de audio base en `profiles/pes6/host/hle_audio.cpp`
-   (sceAudio + sceSasCore reales, ATRAC3+ en silencio, sink opcional y volcado
-   PCM; ver [AUDIO.md](AUDIO.md)) y salida AAudio del dispositivo en
-   `audio_device.cpp`. sceMpeg ya tiene ciclo de vida y frames negros; falta el
-   decoder H.264, ATRAC3+ y los mandos/touch.
-7. **Host Android**: SDL3, APK de debug y lectura de la ISO del usuario.
+   (sceAudio + sceSasCore reales, ATRAC3/3+ reales, sink opcional y volcado PCM;
+   ver [AUDIO.md](AUDIO.md)) y salida AAudio del dispositivo en
+   `audio_device.cpp`. sceMpeg decodifica H.264 (AMediaCodec) y el audio ATRAC3+
+   del PMF; falta probarlos en dispositivo, el mando fisico y los sticks.
+7. **Host Android**: hecho en lo basico (SDL3, APK release firmado, ISO/carpeta);
+   queda mando fisico, menu overlay y pulido tras las pruebas en dispositivo.
 
 ## Reproducir
 
@@ -374,7 +391,7 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
   obligatorio.
 - **Estado**: APK compilado en CI (workflow android, run
   47721199385, commit f81bb69): 35 MB, `libpes6play.so` de 86,8 MB con las 234
-  unidades AOT y `SDL_main`/JNI resueltos; release `app-v0.6.0`. El APK shell
+  unidades AOT y `SDL_main`/JNI resueltos; release `app-v0.6.0` (hoy reemplazado por la app 1.0.0 en `app-latest`). El APK shell
   (sin corpus) se valida en cada push y ahora enlaza todo el host gracias a los
   punteros volatile de `play.cpp`. El detalle de uso esta en
   `android/README.md`. **No es jugable aun**: sin prueba en dispositivo, arranque a menu sin verificar y,
@@ -429,3 +446,32 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
   dialogo Si/No marca "No por defecto"). Siguen sin dibujarse ni leer entrada.
 - Sin probar en dispositivo; compilacion verificada con `-fsyntax-only` de
   `hle_core`, `hle_extra`, `hle_audio`, `pmf_audio`, `atrac_decoder` y `main`.
+
+
+## Cambios de 2026-12-07 (host, CI y herramientas)
+
+- **App 1.0.0** (`aec52ef`): un solo uso (ISO/carpeta -> jugar), `GameActivity`
+  como launcher y scheduler que no cierra el juego al morir el hilo de arranque
+  (uid 1). El host corre en un hilo de 512 MB.
+- **Log en Descargas** (`PES6Recomp_log.txt`): estado Kotlin `[app]`, `[crash]`
+  con senal y backtrace nativo, ejecucion anterior conservada, traza `[seq]` de
+  escenas e hilos, `[hle-stub]` en la primera llamada a cada stub provisional y
+  hasta 256 `[miss]` (`tools/misses_desde_log.py` los resume y propone
+  candidatos de overlay; `tools/leer_log.py` filtra el log).
+- **E/S**: apertura por sector (`sce_lbn`) y `sceIoGetstat` con LBA;
+  `StartThread` copia `argp` a la pila del hilo; `sceDisplayGetVcount` sin
+  bloquear; AAudio ya no aborta si sigue en `STARTING` tras 5 s.
+- **Submodulo `third_party/PSPRecomp`**: fijado a `72e0642` (rama
+  `pes6-integrado`): dispatcher de overlays por `(overlay_id, pc)` y hook previo
+  a cada import (biblioteca y NID) para trazar llamadas HLE. Los cambios al
+  framework deben seguir siendo genericos.
+- **Oraculo PPSSPP**: `tools/oraculo_trazas.sh` y `tools/comparar_trazas.py`
+  comparan trazas del port con PPSSPPHeadless.
+- **CI `android`**: cache de objetos AOT por hash del corpus (los builds
+  posteriores solo recompilan el host), release unico `app-latest` y, desde
+  hoy, **un push nuevo ya no cancela el build en curso**: espera su turno y solo
+  se cancela si el mensaje del commit lleva la marca de cancelacion indicada en
+  `android.yml`. Un run (`128c92f`) fallo en el enlace por un submodulo sin el
+  hook (`set_runtime_pre_import_hook`); se corrigio en `2bce371`.
+- **Icono**: aro dorado simetrico, generado por `tools/generar_icono.py` desde
+  `tools/icono_fuente.png` (el medallon va dentro de la zona segura de 66/108).

@@ -13,16 +13,22 @@ Actions y el host de Termux.
    los 23 overlays con el mismo `psp_recomp` nativo, compila `pes6_native` para
    **Android arm64-v8a con NDK y Vulkan** y publica el artefacto
    `pes6_native-android-arm64`.
-2. **App Android** (`android/`, opción local): recibe el ELF ya descifrado, pide
-   las semillas al repo, genera el corpus con el mismo `--auto` en el teléfono,
-   lo comprime en `generated.zip`, lo sube al release `corpus` y lanza
-   `build-corpus.yml` con `source=release`. Sirve para generar sin CI y como
-   respaldo cuando el ELF no está en el release.
+2. **App Android** (`android/`): es solo el host jugable (ISO/carpeta -> jugar);
+   ya no genera corpus. El `generated.zip` del release `corpus` queda como
+   respaldo (`source=release`) y para el corpus local (`corpus-local`).
 3. **Host local (Termux)**: descarga el artefacto, lo ejecuta con
    `assets/` (ELF, `0_text.afs`, `0_sound.afs`, `pes6_over.afs`), mide fallos con
    `PES6_MISSES` y aplica cambios de HLE/scheduler/GE.
-4. **CI `android`**: compila el APK cuando cambia `android/`.
+4. **CI `android`**: compila el APK cuando cambian `android/`, los `src/ge`
+   de presentación, `play.cpp`, `input.*`, el submódulo o el propio workflow.
+   Cachea el AOT de overlays (por sha256 de `over.afs`) y los objetos AOT (por
+   hash del corpus), verifica el APK y lo publica en el release único
+   `app-latest` (borrando los `app-*` anteriores).
    **CI `ci`**: comprueba la cadena de host (sin corpus).
+   **Concurrencia de `android`**: un push nuevo no cancela el build en curso;
+   queda en cola (solo se conserva el último pendiente). Para detener el actual y
+   aplicar ya un cambio, el mensaje del commit debe llevar la marca de
+   cancelación definida en `android.yml`.
 
 ## Quién genera qué
 
@@ -65,13 +71,17 @@ Cada cambio de host se informa con: qué y por qué, commit, build (run y
 resultado), prueba arm64 (despachos, hilos, errores, `[ovl]`, frames) y siguiente
 paso.
 
-## Estado (2026-12-06)
+## Estado (2026-12-07)
 
 - Corpus principal generado en CI: 234 unidades y **6.632 semillas**
   (`pes6_semillas_auto.csv`, incluye destinos de tabla). El corpus sin esas
   semillas reproduce el nulo de GE en `0x08AA2EA4`.
 - Runtime: scheduler cooperativo, semáforos, delays y **vblank a 60 Hz**;
   verificado 20M despachos con 5 hilos.
-- Overlays: 23 módulos AOT; hook `registrar_overlay_aot` al montar `MWo3`.
-- GE: HLE de los 11 NID, decodificador de una palabra por comando y backend
-  Vulkan en curso (swapchain/Presenter).
+- Overlays: 23 módulos AOT compilados en el APK; el hook de montaje de `MWo3`
+  y el dispatcher `(overlay_id, pc)` están; falta probarlos en dispositivo.
+- GE: HLE de los 11 NID, decodificador, raster CPU de depuración y backend
+  Vulkan con swapchain Android; falta el renderizado real.
+- Primeras pruebas en moto g100 (Android 12): arranca, sin cierres tras los
+  arreglos de pila e `sceDisplayGetVcount`; el log queda en
+  `Descargas/PES6Recomp_log.txt` (ver ESTADO.md).

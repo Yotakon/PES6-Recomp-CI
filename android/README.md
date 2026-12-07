@@ -73,6 +73,17 @@ copiadas de esa version (licencia zlib, cabeceras originales) y no forman parte
 de la app: son el pegamento oficial de SDL3. El release compila con `-O2 -g0`
 (RelWithDebInfo sin simbolos) para que el APK no herede cientos de MB de debug.
 
+## Diagnostico
+
+- Log en `Descargas/PES6Recomp_log.txt`: `[app]` (estado Kotlin), `[crash]`
+  (excepciones y senales nativas con backtrace), la ejecucion anterior, `[seq]`,
+  `[hle-stub]` y `[miss]`. Analizarlo con `tools/leer_log.py` y
+  `tools/misses_desde_log.py`.
+- El host corre en un hilo de 512 MB (el encadenado AOT desbordaba la pila de
+  `SDL_main`).
+- El APK se publica en el release unico `app-latest`; un push nuevo no cancela
+  el build en curso (ver `docs/PROCESO.md`).
+
 ## Limitaciones
 
 - Solo ISO 9660 de PSP; no UDF/CSO.
@@ -81,3 +92,6 @@ de la app: son el pegamento oficial de SDL3. El release compila con `-O2 -g0`
 - La superficie Vulkan puede perderse al volver de segundo plano; el host la
   recrea en el siguiente evento de ventana.
 - Audio AAudio bloqueante: si el dispositivo no da 2 canales, queda en silencio.
+- Todavia no es jugable: el GE solo tiene raster CPU de depuracion y los
+  overlays no se han verificado en dispositivo.
+- Sin mando fisico, sticks ni L2/R2 (pendiente tras la 1.0.0).

@@ -27,14 +27,26 @@ overlays y los `0_text.afs`/`0_sound.afs` se leen de tu propia copia y quedan en
 
 ## Estado
 
-Fase 0-1 completas: `EBOOT.BIN` descifrado, `.text` (1.657.356 B) mapeado en sus
-direcciones reales, **6.369 funciones** heurísticas y cargador C++ funcional.
-Fase 2 en curso: **4.420 funciones** AOT (261.795 instrucciones, 63,2 % de
-`.text`), 15 lotes y 40 MB de C++; el binario enlaza y ejecuta el entry hasta la
-primera import (`sceKernelSetCompiledSdkVersion`). Faltan tablas de salto, el AOT
-de los overlays (los 36 `MWo3` ya están extraídos y analizados en `analysis/ovl`)
-y la capa de plataforma (229 imports, GE, audio, vídeo). Estado medido y
-plan en [docs/ESTADO.md](docs/ESTADO.md).
+**Actualizado el 2026-12-07.** El port **arranca en un moto g100 (Android 12) pero
+todavía no es jugable**: llega al primer frame sin caerse, el GE solo dibuja con
+un rasterizador por CPU de depuración y falta verificar el montaje de overlays
+en dispositivo.
+
+- **Corpus AOT**: ELF principal con 4.420 funciones base (4.654 con los 233
+  candidatos verificados, 62 % de `.text`) en 234 unidades, y AOT de los 23
+  overlays con código (34.980 funciones). Todo se genera y compila en CI; el
+  APK ya enlaza el corpus principal y el de overlays.
+- **HLE**: 229 imports con nombre (175 resueltos con la tabla de NID de PPSSPP) y
+  handlers reales de hilos, semáforos, event flags, E/S, savedata, red (stubs
+  definitivos), audio SAS/ATRAC3/3+, `sceMpeg` (H.264 con `AMediaCodec` y audio
+  ATRAC3+ del PMF) y `sceUtility`.
+- **Host Android**: SDL3 + Vulkan + AAudio + touch; app 1.0.0 (ISO/carpeta →
+  jugar) publicada en el release `app-latest`.
+- **Pendiente**: GE real (texturas, blending, vértices), prueba de overlays en
+  dispositivo (`game.ovl` es imprescindible para el bucle principal), mando
+  físico y verificar el arranque hasta el menú.
+
+Estado medido, riesgos y plan en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Herramientas
 
@@ -73,6 +85,18 @@ tools/nids_pspsdk.py ~/kbuild/pspdev/psp/sdk/lib/libpspmpeg.a \
     --filter profiles/pes6/analysis/pes6_imports.csv \
     --out profiles/pes6/analysis/pes6_nids_resueltos.csv
 
+# NID: tabla de PPSSPP (2.069 funciones) para nombrar los imports del juego
+tools/nids_ppsspp.py            # genera profiles/pes6/analysis/psp_nids_ppsspp.csv
+
+# Diagnóstico del log de la app (Descargas/PES6Recomp_log.txt)
+tools/leer_log.py PES6Recomp_log.txt
+tools/misses_desde_log.py PES6Recomp_log.txt   # [miss] y candidatos de overlay
+tools/comparar_trazas.py traza_port.txt traza_ppsspp.txt
+tools/oraculo_trazas.sh         # traza de referencia con PPSSPPHeadless
+
+# Iconos del APK (aro dorado simétrico) desde tools/icono_fuente.png
+tools/generar_icono.py
+
 # Cargador
 cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release && cmake --build build/host -j2
 build/host/loader_test assets/pes6_eboot.elf
@@ -83,13 +107,17 @@ build/host/loader_test assets/pes6_eboot.elf
 `android/` es la app arm64 (`com.yotakon.pes6recomp`, v1.0.0): elige ISO/carpeta,
 extrae los datos a su almacenamiento privado y juega (SDL3 + Vulkan + touch). El
 corpus AOT (principal y overlays) se genera solo en CI desde el release privado
-`corpus`; nunca se commitea. Detalle en [android/README.md](android/README.md).
+`corpus`; nunca se commitea. El APK firmado se publica en un único release,
+`app-latest`, que se reemplaza en cada build de `main`. La app escribe un log en
+`Descargas/PES6Recomp_log.txt` (estado, cierres con backtrace nativo y trazas).
+Detalle en [android/README.md](android/README.md) y [docs/PROCESO.md](docs/PROCESO.md).
 
 ## Plan
 
 Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y los datos medidos en
 [docs/HALLAZGOS.md](docs/HALLAZGOS.md). El HLE de audio esta en
-[docs/AUDIO.md](docs/AUDIO.md).
+[docs/AUDIO.md](docs/AUDIO.md); los mods por VFS en [docs/MODS.md](docs/MODS.md) y
+los hitos de aceptación en [docs/HITOS.md](docs/HITOS.md).
 
 ## Licencia
 
