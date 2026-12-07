@@ -1,6 +1,8 @@
 name: android
 
 on:
+  # La compilacion canonica del APK se hace en el repo publico
+  # Yotakon/PES6-Recomp-CI; este workflow queda para builds manuales/pruebas.
   push:
     paths:
       - "android/**"
@@ -33,6 +35,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+
+      - name: Numero de build (run + 200, igual que PES6-Recomp-CI)
+        run: echo "BN=$((GITHUB_RUN_NUMBER + 200))" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -173,6 +178,7 @@ jobs:
       - name: Compilar APK
         timeout-minutes: 30
         env:
+          PES6_BUILD_NUMBER: ${{ env.BN }}
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
           # El corpus AOT (233 unidades) puede agotar 7 GB con demasiados
           # procesos; -j2 igual que build-corpus.
