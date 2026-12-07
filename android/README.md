@@ -1,12 +1,11 @@
-# App Android: generador de corpus + modo jugar (SDL3)
+# App Android: modo jugar (SDL3)
 
-La app tiene dos partes:
+La app solo ejecuta el juego: `PlayActivity` + `libpes6play.so`. SDL3 crea la
+ventana de 512x272, el Presenter Vulkan presenta el framebuffer del guest y el
+scheduler del host corre en el hilo de SDL. AAudio reproduce el audio.
 
-1. **Generar** (pestana existente): `libpes6recomp.so` expone `psp_recomp --auto`
-   por JNI para crear el corpus en el telefono (`files/generated`).
-2. **Jugar** (nueva): `PlayActivity` + `libpes6play.so`. SDL3 crea la ventana de
-   512x272, el Presenter Vulkan presenta el framebuffer del guest y el scheduler
-   del host corre en el hilo de SDL. AAudio reproduce el audio del juego.
+El corpus AOT **ya no se genera en el telefono**: lo produce CI
+(`build-corpus.yml`) y se incluye en el APK (`android.yml`).
 
 La app nunca escribe datos del juego en almacenamiento compartido: todo se
 copia/extrae a `filesDir/assets`.
