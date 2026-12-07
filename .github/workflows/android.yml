@@ -170,6 +170,40 @@ jobs:
               env.write(f"KEY_PASSWORD={key['password']}\n")
           PY
 
+      # Cache de objetos AOT (el 90 % del tiempo de compilacion). Clave = todo lo
+      # que determina esos objetos: ELF, over.afs, PSPRecomp, cabeceras y
+      # CMake. En acierto se retrofecha lo que la clave ya garantiza identico
+      # para que Ninja no recompile; el host (play.cpp, etc.) siempre se
+      # recompila porque no entra en la clave ni se retrofecha.
+      - name: Clave de cache de objetos AOT
+        id: aot-key
+        run: |
+          set -euo pipefail
+          h=$( { sha256sum corpus/pes6_EBOOT.ELF assets/pes6_over.afs
+                 git rev-parse HEAD:third_party/PSPRecomp
+                 git ls-files -s third_party/PSPRecomp
+                 find src profiles/pes6/host -name '*.h' -o -name '*.hpp' | sort | xargs sha256sum
+                 sha256sum android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
+                 sha256sum tools/extraer_overlays.py profiles/pes6/overlays/scripts/generar_aot.sh; } | sha256sum | cut -c1-32)
+          echo "key=aot-obj-v1-$h" >> "$GITHUB_OUTPUT"
+
+      - name: Cache objetos AOT
+        id: cache-aot
+        uses: actions/cache@v4
+        with:
+          path: android/app/.cxx
+          key: ${{ steps.aot-key.outputs.key }}
+
+      - name: Retrofechar fuentes AOT (solo en acierto de cache)
+        if: steps.cache-aot.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          old='2001-01-01 00:00:00'
+          find profiles/pes6/generated profiles/pes6/overlays/generated third_party/PSPRecomp \
+            -type f -exec touch -d "$old" {} +
+          find src profiles/pes6/host \( -name '*.h' -o -name '*.hpp' \) -exec touch -d "$old" {} +
+          touch -d "$old" android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
+
       - name: Compilar APK
         timeout-minutes: 30
         env:
