@@ -19,7 +19,8 @@ Actions y el host de Termux.
 3. **Host local (Termux)**: descarga el artefacto, lo ejecuta con
    `assets/` (ELF, `0_text.afs`, `0_sound.afs`, `pes6_over.afs`), mide fallos con
    `PES6_MISSES` y aplica cambios de HLE/scheduler/GE.
-4. **CI `android`**: compila el APK cuando cambian `android/`, los `src/ge`
+4. **CI `android`** (se ejecuta en el repo público `Yotakon/pes6-recomp-ci`, ver
+   «Compilación en el repo CI público»): compila el APK cuando cambian `android/`, los `src/ge`
    de presentación, `play.cpp`, `input.*`, el submódulo o el propio workflow.
    Cachea el AOT de overlays (por sha256 de `over.afs`) y los objetos AOT (por
    hash del corpus), verifica el APK y lo publica en un release por build
@@ -29,6 +30,58 @@ Actions y el host de Termux.
    **Concurrencia de `android`**: un push nuevo cancela el build en curso
    (y reemplaza al pendiente): un cambio de código obliga a recompilar, así que
    terminar un build obsoleto solo retrasa el siguiente.
+
+## Compilación en el repo CI público
+
+El APK **no se compila en este repo privado** (`Yotakon/PES6-Recomp`) sino en el
+repo público **`Yotakon/pes6-recomp-ci`** («PES6-Recomp-CI»), donde GitHub Actions
+no consume la cuota privada. El privado conserva los datos del juego y recibe los
+APK.
+
+```
+privado (Yotakon/PES6-Recomp)          público (Yotakon/pes6-recomp-ci)
+  release `corpus` (ELF, over.afs,  --> descarga con PRIVATE_REPO_TOKEN
+  generated.zip)                         compila: psp_recomp -> AOT -> NDK -> APK
+  releases `app-v1.0.<N>`          <-- publica con PRIVATE_REPO_TOKEN
+```
+
+- **Código**: el repo público es una copia del código (sin datos del juego, sin
+  historial; primer commit «Código de PES6-Recomp»). La sincronización es manual:
+  se copian los ficheros cambiados de un repo al otro y el build se dispara con el
+  push al público (o con `workflow_dispatch`). Antes de trabajar en uno, traer lo
+  que el otro tenga de más: los dos árboles deben quedar idénticos salvo lo de la
+  siguiente lista.
+- **Diferencias intencionadas** (solo `.github/`): el repo público solo tiene los
+  workflows `android` y `ci` (el privado además `build-corpus`, `aot-auto` y
+  `keystore`); en `android.yml` del público el corpus se descarga con
+  `-R "$PRIV_REPO"` (`PRIV_REPO: Yotakon/PES6-Recomp`) y `GH_TOKEN` =
+  `secrets.PRIVATE_REPO_TOKEN` (en el privado sería `GITHUB_TOKEN` y
+  `$GITHUB_REPOSITORY`); el privado además dispara `pull_request`.
+- **Secretos del repo público**: `PRIVATE_REPO_TOKEN` (acceso a releases del
+  privado: lectura de `corpus`, escritura de `app-v*`) y `ANDROID_KEY` (JSON en
+  base64 con keystore, alias y contraseña; sin él se compila debug, no
+  reproducible).
+- **Corpus**: nunca se commitea. `android.yml` descarga de `corpus` el
+  `pes6_EBOOT.ELF` (regenera el AOT con `psp_recomp --auto` y las semillas del
+  repo; si falta, usa `generated.zip`) y `pes6_over.afs` (AOT de overlays, cacheado
+  por sha256). El ELF también se copia a los assets del APK.
+- **Versión**: en el repo público `versionCode` = `GITHUB_RUN_NUMBER + 200`
+  (para superar las builds hechas desde el privado) y `versionName` =
+  `1.0.<versionCode>`; el release se llama `app-v1.0.<N>` en el **privado**
+  («PES 6 Recomp - 1.0.<N>», asset `PES6-Recomp-1.0.<N>.apk`). Los releases
+  anteriores no se borran; solo se rehace el del mismo tag si se reintenta el run.
+- **Disparadores** (`paths`): `android/**` salvo `*.md`, `src/ge/ge_vulkan.*`,
+  `src/ge/ge_present.*`, `profiles/pes6/host/play.cpp`, `profiles/pes6/host/input.*`,
+  `third_party/PSPRecomp/**` y el propio workflow. Otros ficheros (p. ej.
+  `hle_core.cpp`) **no** disparan build: tras subirlos hay que lanzar `android`
+  con `workflow_dispatch` o tocar un fichero de la lista. Un push nuevo cancela el
+  build en curso.
+- **Flujo habitual**: 1) cambiar el código y probarlo; 2) copiarlo al repo
+  público y hacer push; 3) esperar el release en el privado; 4) instalar el APK y
+  mandar `Descargas/PES6Recomp_log.txt`.
+- **Si Actions falla en 2-3 s** con «recent account payments have failed or your
+  spending limit needs to be increased», es facturación de la cuenta (no del
+  código): solo el titular la resuelve; mientras tanto no hay APK nuevo.
 
 ## Quién genera qué
 
