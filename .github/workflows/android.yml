@@ -25,7 +25,7 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     env:
       CORPUS_TAG: corpus
     steps:
@@ -151,7 +151,7 @@ jobs:
           PY
 
       - name: Compilar APK
-        timeout-minutes: 18
+        timeout-minutes: 30
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
           # El corpus AOT (233 unidades) puede agotar 7 GB con demasiados
@@ -169,7 +169,7 @@ jobs:
       - name: Verificar APK jugable
         run: |
           set -euo pipefail
-          apk=$(ls android/app/build/outputs/apk/release/*.apk android/app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)
+          apk=$(find android/app/build/outputs/apk -type f -name "*.apk" | head -1)
           test -n "$apk"
           size=$(stat -c %s "$apk")
           echo "APK: $apk ($size B)"
