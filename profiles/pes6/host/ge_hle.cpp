@@ -371,7 +371,9 @@ void pes6_install_ge(Runtime &rt) {
             const std::uint32_t list = c.gpr[4];
             const std::uint32_t stall = c.gpr[5];
             const std::uint32_t cbid = c.gpr[6];
-            const std::uint32_t arg = c.gpr[7];
+            // gpr[7] es el PspGeListArgs* (contexto/pilas), NO el argumento del
+            // callback: ese es el finish_arg de sceGeSetCallback.
+            const std::uint32_t arg = 0u;
             const std::uint32_t id = g_next_list_id++;
             g_list_stall[id] = stall;
             const CapturedList captured =
@@ -422,7 +424,7 @@ void pes6_install_ge(Runtime &rt) {
             const auto cb = g_callbacks.find(pending.cbid);
             if (cb != g_callbacks.end()) {
                 fire_callback(rt_, c, cb->second.finish_func, pending.cbid,
-                              pending.arg ? pending.arg : cb->second.finish_arg);
+                              cb->second.finish_arg);
             }
         }
         c.gpr[2] = 0u;
@@ -435,7 +437,7 @@ void pes6_install_ge(Runtime &rt) {
             const auto cb = g_callbacks.find(entry.second.cbid);
             if (cb != g_callbacks.end()) {
                 fire_callback(rt_, c, cb->second.finish_func, entry.second.cbid,
-                              entry.second.arg ? entry.second.arg : cb->second.finish_arg);
+                              cb->second.finish_arg);
             }
         }
         c.gpr[2] = 0u;

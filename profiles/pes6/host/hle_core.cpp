@@ -1667,7 +1667,27 @@ void pes6_install_core_hle(Runtime &rt) {
     rt.register_hle("sceCtrl", 0x1F803938u, [](Runtime &rt, AllegrexContext &c) {
         const std::uint32_t dst = c.gpr[4];
         rt.memory().store32(dst, static_cast<std::uint32_t>(now_us() / 1000u));
-        rt.memory().store32(dst + 4, g_buttons);
+        std::uint32_t botones = g_buttons;
+        {
+            // Entrada guionizada para pruebas nativas (sin pantalla tactil):
+            // PES6_PAD_MASK=hex, PES6_PAD_START_MS, PES6_PAD_PERIOD_MS, PES6_PAD_HOLD_MS.
+            static const std::uint32_t mask = [] {
+                const char *e = std::getenv("PES6_PAD_MASK");
+                return e ? static_cast<std::uint32_t>(std::strtoul(e, nullptr, 16)) : 0u;
+            }();
+            if (mask != 0u) {
+                auto envu = [](const char *k, std::uint64_t d) {
+                    const char *e = std::getenv(k);
+                    return e ? std::strtoull(e, nullptr, 0) : d;
+                };
+                static const std::uint64_t ini = envu("PES6_PAD_START_MS", 14000);
+                static const std::uint64_t per = envu("PES6_PAD_PERIOD_MS", 800);
+                static const std::uint64_t hold = envu("PES6_PAD_HOLD_MS", 200);
+                const std::uint64_t t = now_us() / 1000u;
+                if (t >= ini && (t - ini) % per < hold) botones |= mask;
+            }
+        }
+        rt.memory().store32(dst + 4, botones);
         rt.memory().store8(dst + 8, static_cast<std::uint8_t>(g_lx));
         rt.memory().store8(dst + 9, static_cast<std::uint8_t>(g_ly));
         ret0(c, 1u);
