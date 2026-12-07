@@ -34,7 +34,7 @@ object AssetPreparer {
         val missing: List<String> = emptyList(),
     )
 
-    fun assetsDir(context: Context): File = File(context.filesDir, "assets")
+    fun assetsDir(context: Context): File = File(Storage.root(context), "assets")
 
     fun elfFile(context: Context): File = File(assetsDir(context), ELF_NAME)
 
