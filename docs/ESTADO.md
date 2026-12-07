@@ -11,7 +11,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 1. Cargador | Hecha | Imagen de 21 MB en direcciones reales |
 | 2. AOT del ELF principal | En curso | 4.421 funciones (234 unidades); 233 candidatos verificados; faltan 870 solo-prólogo; AOT de los 23 overlays generado y compilado en el APK por CI |
 | 3. Runtime/HLE | En curso | 229 stubs + 31 core + ModuleMgr, sceUtility y sceMpeg reales |
-| 4. GE | En curso | Decodificador y backend Vulkan offscreen; falta presentación |
+| 4. GE | En curso | Decodificador, raster CPU de depuración y `Presenter` Vulkan con swapchain Android (presenta la VRAM del guest); falta el renderizado real (matrices, blending, depth, texturas T16/T32/DXT) |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real y salida AAudio; ATRAC3+ silencioso |
 | 6. Video | En curso | sceMpeg decodifica H.264 de `assets/pes6.pmf` con AMediaCodec + AImageReader (RGBA8888 al buffer del guest); demuxer PSMF probado contra ffmpeg (2.698 AU = 2.698 frames). Audio ATRAC3+ del PMF (stream 0xBD, AU de 8+744 B) decodificado a PCM con el decoder de PPSSPP, verificado contra ffmpeg (diferencia media 0,5 sobre RMS 2.677); `sceMpegAtracDecode` entrega 2048 muestras por AU. Sin probar en dispositivo; fallback a frames/silencio |
 | 7. Host Android | En curso | App 1.0.0 (SDL3, Vulkan, touch, ISO/carpeta) en el release `app-latest`; corpus solo en CI; arranca en moto g100 sin caerse, aún no jugable |
@@ -193,7 +193,7 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
   devuelven 0. `sceNetGetLocalEtherAddr` y `sceNetEtherNtostr` dan una MAC
   local; `sceNetAdhocctlGetState` da 0 y `sceWlanGetSwitchState` 0 (WLAN off).
 - Los nombres de los NID se resuelven con `tools/nids_pspsdk.py` a partir de
-  los `.a` de pspsdk: `pes6_nids_resueltos.csv` cubre **147 de los 229**.
+  los `.a` de pspsdk: `pes6_nids_resueltos.csv` cubre **225 de los 229**.
 - Prueba de humo (`build/tmp/test_hle_extra.cpp`, no versionada):
   ModuleId=1, guardado 16 B, load 16 B, lista, estado 2/3/4, overlay por
   direccion, `sceMpegCreate`/frame negro con Y=16/Cb=128 y red con error
