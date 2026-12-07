@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-${{ github.ref }}
@@ -228,3 +228,21 @@ jobs:
           name: pes6-apk-juego
           path: ${{ steps.verificar.outputs.apk }}
           if-no-files-found: error
+
+      # Un unico release `app-latest` que se reemplaza en cada build de main;
+      # se borran los releases app-* anteriores (y sus tags). El release
+      # `corpus` no se toca.
+      - name: Publicar release app-latest
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cp "${{ steps.verificar.outputs.apk }}" PES6-Recomp.apk
+          for tag in $(gh release list -L 100 --json tagName -q '.[].tagName' | grep '^app-' || true); do
+            gh release delete "$tag" --yes --cleanup-tag || true
+          done
+          gh release create app-latest PES6-Recomp.apk \
+            --title "PES 6 Recomp (APK 1.0.0, ultima build)" \
+            --notes "APK Android ARM64 generado por CI desde ${GITHUB_SHA}. Se reemplaza en cada build de main." \
+            --target "${GITHUB_SHA}"
