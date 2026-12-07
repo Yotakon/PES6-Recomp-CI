@@ -1,16 +1,26 @@
 // Generado por tools/hle_stubs.py. Stubs HLE provisionales de PES 6.
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 
 #include "psprecomp/runtime.hpp"
 
 namespace psprecomp {
 namespace {
+// Registra una sola vez cada stub provisional que el juego llega a llamar
+// (maximo 400 lineas), para ver en el log de Android que HLE falta. Con
+// PES6_HLE_LOG=N se registran ademas las N primeras llamadas repetidas.
 int g_hle_log_budget = -1;
+std::set<std::uint64_t> g_hle_seen;
 void log_hle(const char *lib, std::uint32_t nid) {
     if (g_hle_log_budget < 0) {
         const char *env = std::getenv("PES6_HLE_LOG");
         g_hle_log_budget = env ? std::atoi(env) : 0;
+    }
+    const std::uint64_t key = (static_cast<std::uint64_t>(lib[3]) << 40) ^
+                              (static_cast<std::uint64_t>(lib[4]) << 32) ^ nid;
+    if (g_hle_seen.size() < 400 && g_hle_seen.insert(key).second) {
+        std::fprintf(stderr, "[hle-stub] %s::0x%08X (primera llamada)\n", lib, nid);
     }
     if (g_hle_log_budget > 0) {
         --g_hle_log_budget;
