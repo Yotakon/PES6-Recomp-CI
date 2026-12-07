@@ -12,12 +12,11 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 
 /**
- * Lector minimo de ISO 9660 (sector 2048) para extraer los AFS de
- * `PSP_GAME/USRDIR` y un ELF descifrado sin copiar la ISO entera.
+ * Lector minimo de ISO 9660 (sector de 2048 B) para extraer los datos de
+ * `PSP_GAME/USRDIR` sin copiar la ISO entera a la memoria.
  *
- * No soporta UDF: las ISO de PSP de un solo disco usan ISO 9660 plano. La
- * lectura es posicional sobre el descriptor de SAF, asi que funciona con
- * content:// sin permiso de almacenamiento.
+ * La lectura es posicional sobre el descriptor de SAF, asi que funciona con
+ * `content://` y sin permiso de almacenamiento. No soporta UDF/CSO.
  */
 class Iso9660 private constructor(
     private val channel: FileChannel,
@@ -56,8 +55,7 @@ class Iso9660 private constructor(
             if (got <= 0) break
             position += got
         }
-        return if (buffer.position() == length) buffer.array()
-        else buffer.array().copyOf(buffer.position())
+        return buffer.array().copyOf(buffer.position())
     }
 
     private fun le32(bytes: ByteArray, offset: Int): Long {
@@ -69,7 +67,7 @@ class Iso9660 private constructor(
     }
 
     private fun list(extent: Long, size: Long): List<Entry> {
-        if (size <= 0 || size > 8L * 1024 * 1024) return emptyList()
+        if (size <= 0 || size > 16L * 1024 * 1024) return emptyList()
         val data = readAt(extent * SECTOR, size.toInt())
         val entries = ArrayList<Entry>()
         var offset = 0
@@ -128,30 +126,35 @@ class Iso9660 private constructor(
         destination.parentFile?.mkdirs()
         val temp = File(destination.parentFile, destination.name + ".part")
         var written = 0L
-        FileOutputStream(temp).use { output ->
-            var offset = 0L
-            val chunk = 1 shl 20
-            while (offset < entry.size) {
-                val want = minOf(chunk.toLong(), entry.size - offset).toInt()
-                val bytes = readAt(entry.extent * SECTOR + offset, want)
-                if (bytes.isEmpty()) break
-                output.write(bytes)
-                output.flush()
-                written += bytes.size
-                offset += bytes.size
-                onProgress(written, entry.size)
+        try {
+            FileOutputStream(temp).use { output ->
+                var offset = 0L
+                val chunk = 1 shl 20
+                while (offset < entry.size) {
+                    val want = minOf(chunk.toLong(), entry.size - offset).toInt()
+                    val bytes = readAt(entry.extent * SECTOR + offset, want)
+                    if (bytes.isEmpty()) break
+                    output.write(bytes)
+                    written += bytes.size
+                    offset += bytes.size
+                    onProgress(written, entry.size)
+                }
             }
-        }
-        if (written != entry.size) {
+            if (written != entry.size) {
+                throw IOException(
+                    "lectura incompleta de ${entry.name} ($written/${entry.size})"
+                )
+            }
+            if (destination.exists()) destination.delete()
+            if (!temp.renameTo(destination)) {
+                temp.copyTo(destination, overwrite = true)
+                temp.delete()
+            }
+            return true
+        } catch (e: Exception) {
             temp.delete()
-            throw IOException("lectura incompleta de ${entry.name} ($written/${entry.size})")
+            throw e
         }
-        if (destination.exists()) destination.delete()
-        if (!temp.renameTo(destination)) {
-            temp.copyTo(destination, overwrite = true)
-            temp.delete()
-        }
-        return true
     }
 
     override fun close() {

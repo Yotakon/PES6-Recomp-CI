@@ -13,6 +13,7 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
 permissions:
@@ -48,21 +49,21 @@ jobs:
           ndk-version: r27c
           add-to-path: false
 
-      - name: Dependencias (cmake, ninja, glslang)
+      - name: Dependencias (cmake, ninja, glslang, binutils)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq cmake ninja-build g++ python3 python3-pip unzip glslang-tools
+          sudo apt-get install -y -qq cmake ninja-build g++ python3 python3-pip \
+            unzip glslang-tools binutils
           python3 -m pip install --quiet --break-system-packages capstone
 
-      # Solo en workflow_dispatch con corpus_tag: APK jugable. El corpus (codigo
-      # derivado del juego) se genera aqui desde el ELF y el over.afs de la
-      # release privada; nunca se commitea. Igual que build-corpus.yml.
       - name: Framework host (psp_recomp)
         run: |
           cmake -S third_party/PSPRecomp -B build/fw -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=""
           ninja -C build/fw -j2 psp_recomp
 
+      # El corpus (codigo derivado del juego) se genera en CI desde los datos
+      # del release privado `corpus`; nunca se commitea.
       - name: Corpus principal (ELF + semillas)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -77,7 +78,7 @@ jobs:
           else
             echo "ELF ausente: se usa generated.zip"
             gh release download "$TAG" --pattern generated.zip --dir corpus \
-               -R "$GITHUB_REPOSITORY" --clobber
+              -R "$GITHUB_REPOSITORY" --clobber
             unzip -q -o corpus/generated.zip -d profiles/pes6/generated
           fi
           test -f profiles/pes6/generated/generated_registry.cpp
@@ -98,7 +99,10 @@ jobs:
           gh release download "$TAG" --pattern pes6_over.afs --dir corpus \
             -R "$GITHUB_REPOSITORY" --clobber
           cp corpus/pes6_over.afs assets/pes6_over.afs
-          [ -s assets/pes6_EBOOT.ELF ] || cp corpus/pes6_EBOOT.ELF assets/pes6_EBOOT.ELF
+          [ -s corpus/pes6_EBOOT.ELF ] || \
+            gh release download "$TAG" --pattern pes6_EBOOT.ELF --dir corpus \
+              -R "$GITHUB_REPOSITORY" --clobber
+          cp corpus/pes6_EBOOT.ELF assets/pes6_EBOOT.ELF
           echo "digest=$(sha256sum assets/pes6_over.afs | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           python3 tools/extraer_overlays.py --afs assets/pes6_over.afs \
             --eboot assets/pes6_EBOOT.ELF \
@@ -129,12 +133,28 @@ jobs:
             --dir profiles/pes6/overlays/generated \
             --minimo "${{ steps.ovl-afs.outputs.count }}"
 
+      # El ELF descifrado viaja en el APK: la ISO solo trae EBOOT.BIN cifrado.
+      # La app lo copia a filesDir/assets la primera vez.
+      - name: ELF descifrado dentro del APK
+        run: |
+          set -euo pipefail
+          [ -s corpus/pes6_EBOOT.ELF ] || \
+            gh release download "${{ env.CORPUS_TAG }}" \
+              --pattern pes6_EBOOT.ELF --dir corpus \
+              -R "$GITHUB_REPOSITORY" --clobber
+          test -s corpus/pes6_EBOOT.ELF
+          mkdir -p android/app/src/main/assets
+          cp corpus/pes6_EBOOT.ELF android/app/src/main/assets/pes6_EBOOT.ELF
+          ls -l android/app/src/main/assets/pes6_EBOOT.ELF
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Keystore de firma (secreto unico ANDROID_KEY)
         env:
           ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
         run: |
           if [ -z "$ANDROID_KEY" ]; then
-            echo "sin ANDROID_KEY: se compilara debug"
+            echo "sin ANDROID_KEY: se compilara debug (APK no reproducible)"
             exit 0
           fi
           printf '%s' "$ANDROID_KEY" | base64 -d > /tmp/android_key.json
@@ -167,19 +187,44 @@ jobs:
           fi
 
       - name: Verificar APK jugable
+        id: verificar
         run: |
           set -euo pipefail
-          apk=$(find android/app/build/outputs/apk -type f -name "*.apk" | head -1)
+          apk=$(find android/app/build/outputs/apk/release -type f -name "*.apk" 2>/dev/null | head -1)
+          [ -n "$apk" ] || apk=$(find android/app/build/outputs/apk/debug -type f -name "*.apk" | head -1)
           test -n "$apk"
           size=$(stat -c %s "$apk")
           echo "APK: $apk ($size B)"
           test "$size" -gt 20000000
           unzip -l "$apk" | grep -q "lib/arm64-v8a/libpes6play.so"
+          unzip -l "$apk" | grep -q "lib/arm64-v8a/libSDL3.so"
+          unzip -l "$apk" | grep -q "assets/pes6_EBOOT.ELF"
+
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          badging=$("$aapt" dump badging "$apk")
+          echo "$badging" | head -40
+          echo "$badging" | grep -q "package: name='com.yotakon.pes6recomp' versionCode='1' versionName='1.0.0'"
+          echo "$badging" | grep -q "application-label:'PES 6 Recomp'"
+          echo "$badging" | grep -q "launchable-activity: name='com.yotakon.pes6recomp.GameActivity'"
+          icons=$(echo "$badging" | grep -c "^application-icon-")
+          echo "densidades de icono: $icons"
+          test "$icons" -ge 4
+
+          tmp=$(mktemp -d)
+          unzip -o -q "$apk" "lib/arm64-v8a/libpes6play.so" -d "$tmp"
+          case "$apk" in
+            *release*)
+              if readelf -S "$tmp/lib/arm64-v8a/libpes6play.so" | grep -q '\.debug_'; then
+                echo "libpes6play.so conserva secciones .debug_*"
+                exit 1
+              fi
+              ;;
+          esac
+
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
           name: pes6-apk-juego
-          path: |
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.verificar.outputs.apk }}
           if-no-files-found: error

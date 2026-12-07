@@ -1,138 +1,83 @@
-# App Android: modo jugar (SDL3)
+# App Android: PES 6 Recomp
 
-La app solo ejecuta el juego: `PlayActivity` + `libpes6play.so`. SDL3 crea la
-ventana de 512x272, el Presenter Vulkan presenta el framebuffer del guest y el
-scheduler del host corre en el hilo de SDL. AAudio reproduce el audio.
+Una sola app, un solo uso: **elegir ISO/carpeta -> extraer al almacenamiento
+privado -> jugar**. No genera corpus ni overlays (eso lo hace CI).
 
-El corpus AOT **ya no se genera en el telefono**: lo produce CI
-(`build-corpus.yml`) y se incluye en el APK (`android.yml`).
+- `applicationId` / `namespace`: `com.yotakon.pes6recomp`
+- `versionCode 1`, `versionName "1.0.0"`
+- Una activity: `GameActivity` (SDL3, landscape, launcher)
+- Solo `arm64-v8a`; Vulkan 1.1; Android 8+ (minSdk 26)
 
-La app nunca escribe datos del juego en almacenamiento compartido: todo se
-copia/extrae a `filesDir/assets`.
-
-## Arquitectura
+## Flujo
 
 ```
-PlayActivity (Java, extiende org.libsdl.app.SDLActivity)
-  |  superficie + eventos (SDLActivity/SDLSurface de SDL3)
-  |  overlay TouchPadView -> PlayActivity.nativeSetButtons(mask)
+GameActivity (Kotlin, extiende org.libsdl.app.SDLActivity)
+  |  primera vez: dialogo ISO / Carpeta
+  |  AssetPreparer -> filesDir/assets (nunca almacenamiento compartido)
+  |  TouchPadView -> nativeSetButtons(mask)
   v
-libpes6play.so
-  SDL_main: SDL_CreateWindow(SDL_WINDOW_VULKAN)
-            ANativeWindow* -> Presenter.init(512x272, window)
-            bucle: pump SDL + slices del scheduler cooperativo
-  Presenter (src/ge/ge_present.cpp)
-            VulkanOffscreen(..., native_window)
-            vkCreateAndroidSurfaceKHR + swapchain -> blit del frame
-  Runtime + HLE del perfil pes6
-  input.cpp -> estado atomico leido por sceCtrlReadBufferPositive
-  AAudio (profiles/pes6/host/audio_device.cpp)
+libpes6play.so (host nativo)
+  SDL_main: ventana SDL3 512x272 + Presenter Vulkan
+  scheduler cooperativo + HLE del perfil pes6 + AAudio
 ```
 
-- **Headless sigue igual**: `VulkanOffscreen` con `native_window=0` usa la
-  superficie headless de siempre; los tests `ge_vk_*` no cambian.
-- **Superficie**: `src/ge/ge_vulkan.cpp` elige el formato de swapchain antes de
-  crear la imagen de color y usa ese mismo formato (blit sin conversion), y
-  elige una cola con soporte de present si existe. Es el unico cambio en
-  `src/ge` y esta documentado en `docs/ESTADO.md`.
-- **Input**: `profiles/pes6/host/input.cpp` re-registra `sceCtrl` despues del
-  core HLE (`register_hle` reemplaza la entrada), sin tocar `hle_core.cpp`.
-  Mascara PSP: select 0x1, start 0x8, dpad 0x10/0x20/0x40/0x80, L/R
-  0x100/0x200, triangulo 0x1000, circulo 0x2000, cruz 0x4000, cuadrado 0x8000.
-- **Touch**: `TouchPadView` dibuja dpad, cruz/circulo/cuadrado/triangulo, L/R y
-  select/start. Multitouch real; los dedos fuera de un boton no se consumen y
-  llegan a SDL. Un gamepad SDL se mapea al mismo estado (`pes6_set_gamepad_buttons`).
-- **Assets**: el HLE abre rutas relativas `assets/...`; el host hace `chdir`
-  a `filesDir` y busca `assets/pes6_EBOOT.ELF`, `0_sound.afs`, `0_text.afs`,
-  `e_text.afs`, `pes6.pmf` y `over.afs`.
+### Datos que se copian
 
-## Datos del juego (nunca en el repositorio)
+| Fichero | Origen |
+| --- | --- |
+| `0_sound.afs` | ISO `PSP_GAME/USRDIR` o carpeta |
+| `0_text.afs` | ISO `PSP_GAME/USRDIR` o carpeta |
+| `e_text.afs` | ISO `PSP_GAME/USRDIR` o carpeta |
+| `over.afs` (o `pes6_over.afs`) | ISO `PSP_GAME/USRDIR` o carpeta |
+| `pes6_EBOOT.ELF` | incluido en el APK (la ISO solo trae `EBOOT.BIN` cifrado) |
+| `pes6.pmf` | opcional, si aparece |
 
-La app acepta:
+- **ISO 9660**: `Iso9660.kt` lee la ISO de forma posicional por `FileChannel`
+  (sector 2048) y extrae solo esas entradas. No soporta UDF/CSO.
+- **Carpeta SAF**: se elige `PSP_GAME/USRDIR` (o la raiz del disco) y se recorre
+  hasta 8 niveles buscando los nombres.
+- Antes de copiar se comprueba el espacio libre en `filesDir` y se avisa si no
+  cabe (0_text.afs ocupa ~640 MB).
+- Los datos ya extraidos se reutilizan en arranques posteriores; si falta algo,
+  se vuelve a pedir la ISO/carpeta.
 
-- **Carpeta SAF** (recomendado): elige `PSP_GAME/USRDIR`. `AssetPreparer`
-  recorre el arbol (hasta 6 niveles, tambien desde la raiz del disco) y copia
-  solo los ficheros necesarios a `filesDir/assets`.
-- **ISO 9660** (`ACTION_OPEN_DOCUMENT`): `Iso9660.kt` lee la ISO por
-  `FileChannel` posicional (sin copiarla) y extrae `PSP_GAME/USRDIR/*` y, si
-  existe descifrado, `PSP_GAME/SYSDIR/EBOOT.ELF`.
-- **ELF suelto**: se ofrece "Elegir ELF" en el dialogo cuando solo falta ese fichero.
+## Controles
 
-Si falta algo, se muestra un dialogo con la lista exacta de ficheros. La ISO
-original de PES 6 trae el EBOOT cifrado: hay que aportar el `pes6_EBOOT.ELF`
-descifrado (el mismo del host/CI).
+- Dpad a la izquierda; cruz/circulo/cuadrado/triangulo a la derecha; L/R arriba;
+  SELECT/START abajo. Multitouch real.
+- Mascara PSP: select `0x1`, start `0x8`, dpad `0x10/0x20/0x40/0x80`, L/R
+  `0x100/0x200`, triangulo `0x1000`, circulo `0x2000`, cruz `0x4000`,
+  cuadrado `0x8000`.
+- Un gamepad SDL se mapea al mismo estado.
 
-`0_text.afs` ocupa cientos de MB; la copia necesita ese espacio libre en el
-almacenamiento privado de la app.
+## Compilar
 
-## Compilar el APK
+El APK jugable lo compila el workflow `android` (no hace falta Gradle local):
 
-### Solo host/shell (rapido, valida SDL3 + Vulkan + input)
+1. Descarga del release privado `corpus`: `pes6_EBOOT.ELF`, `pes6_over.afs` y,
+   si hace falta, `generated.zip`.
+2. Genera el corpus AOT (`psp_recomp --auto`) y el AOT de los overlays.
+3. Copia el ELF descifrado a `android/app/src/main/assets/` para empaquetarlo.
+4. Compila `assembleRelease` firmado con el secreto `ANDROID_KEY` (si falta, cae
+   a debug) y sube el artefacto `pes6-apk-juego`.
 
-```sh
-gradle -p android assembleDebug
-```
-
-El workflow `android` lo hace en cada push que toque `android/`,
-`src/ge/ge_present.*`, `src/ge/ge_vulkan.*` o el host nuevo. Sin corpus el APK
-arranca la ventana y el overlay tactil, pero muestra:
-
-> Este APK no incluye el corpus AOT...
-
-### APK jugable (con corpus AOT)
-
-El corpus es codigo derivado del juego: se genera en CI desde los assets del
-release privado `corpus` (`pes6_EBOOT.ELF` y `pes6_over.afs`; si falta el ELF se
-usa `generated.zip`) y no se commitea.
-
-```
-Actions > android > Run workflow
-  corpus_tag: corpus
-```
-
-El job genera el corpus principal (`psp_recomp --auto`) **y el AOT de los 23
-overlays** (cache por sha256 del `.afs`), los verifica contra el manifiesto y
-compila `libpes6play.so` a `-O0` (unidades 99/93/15 a `-O2`, igual que el perfil
-de escritorio). El artifact se llama `pes6-apk-juego`; sin `corpus_tag` se llama
-`pes6-apk-host`.
-
-Requisitos del runner: NDK r27c, CMake/Ninja, `glslang-tools` (los shaders GE
-se compilan en el build con `tools/spirv_embed.py`) y Java 17.
+Verificaciones del CI: APK > 20 MB, `lib/arm64-v8a/libpes6play.so`,
+`assets/pes6_EBOOT.ELF`, `versionCode 1`, label `PES 6 Recomp`, activity
+`GameActivity`, iconos en varias densidades y `.so` sin secciones `.debug_*`.
 
 ### SDL3
 
 `android/app/src/main/cpp/CMakeLists.txt` descarga SDL3 **3.4.22** por
-`FetchContent` con SHA256 fijo. Las clases Java de `org.libsdl.app`
-(`SDLActivity`, `SDLSurface`, HID, audio...) estan copiadas de esa misma
-version en `android/app/src/main/java/org/libsdl/app/` (licencia zlib, cabeceras
-originales). Solo se compila `SDL3-shared`; tests y ejemplos estan desactivados.
+`FetchContent` con SHA256 fijo. Las clases Java de `org.libsdl.app` estan
+copiadas de esa version (licencia zlib, cabeceras originales) y no forman parte
+de la app: son el pegamento oficial de SDL3. El release compila con `-O2 -g0`
+(RelWithDebInfo sin simbolos) para que el APK no herede cientos de MB de debug.
 
-## Log
+## Limitaciones
 
-La app guarda stderr (trazas del host y del HLE) en `filesDir/pes6.log` y lo
-copia cada ~5 s, al pausar y al fallar a **Descargas/pes6_log.txt** (visible en
-el gestor de archivos; Android 10+ no permite escribir en la raiz del
-almacenamiento). Enviar ese fichero basta para diagnosticar un fallo.
-
-## Controles
-
-- Dpad a la izquierda; cruz/circulo/cuadrado/triangulo a la derecha; L/R
-  arriba; SELECT/START abajo en el centro.
-- Gamepad Bluetooth/USB: A=cruz, B=circulo, X=cuadrado, Y=triangulo, LB/RB=L/R,
-  Back/Start=Select/Start, dpad.
-- La barra de estado superior se oculta al arrancar el juego y vuelve a mostrar
-  errores (PC sin recompilar, superficie perdida, etc.).
-
-## Limitaciones conocidas
-
-- **Superficie perdida**: al volver de segundo plano Android puede destruir la
-  `Surface`; el host recrea el Presenter en el siguiente evento de ventana. Si
-  el driver no recupera, se ve negro hasta reiniciar la activity.
-- **Overlays**: el APK con `corpus_tag` incluye su AOT; el APK sin corpus usa
-  el stub y el juego se detiene en la primera funcion de overlay.
-- **ISO**: solo ISO 9660 plano (sector 2048), no UDF/CSO.
-- **Audio**: AAudio bloqueante con timeout 0, igual que el host de escritorio;
-  si el dispositivo no da 2 canales, queda en silencio.
-- **Rendimiento**: el corpus se compila a `-O0` para que el APK se pueda
-  construir; en telefono eso limita los FPS. Las unidades calientes ya van a
-  `-O2`.
+- Solo ISO 9660 de PSP; no UDF/CSO.
+- Si el `over.afs` del usuario no coincide con el del release `corpus`, el AOT
+  de overlays no encaja y el juego se para con `PC sin recompilar`.
+- La superficie Vulkan puede perderse al volver de segundo plano; el host la
+  recrea en el siguiente evento de ventana.
+- Audio AAudio bloqueante: si el dispositivo no da 2 canales, queda en silencio.

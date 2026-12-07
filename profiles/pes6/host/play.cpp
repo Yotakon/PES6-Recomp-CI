@@ -5,7 +5,7 @@
 // que el touch y el gamepad siguen vivos sin hilos adicionales. El estado de
 // botones lo publica input.cpp para que lo lea el HLE de sceCtrl.
 //
-// La app solo arranca cuando PlayActivity ha copiado/extraid las assets y llama
+// La app solo arranca cuando GameActivity ha copiado/extraid las assets y llama
 // a nativeStartGame(baseDir); hasta entonces se muestra el estado en Java.
 #include <SDL3/SDL.h>
 
@@ -293,8 +293,7 @@ void start_game() {
     }
 #if !PES6_ANDROID_HAS_GAME
     set_status(
-        "Este APK no incluye el corpus AOT. Compila el workflow android con "
-        "corpus_tag (release `corpus`) para generar un APK jugable.");
+        "Este APK no incluye el motor del juego (build sin corpus AOT).");
     return;
 #else
     try {
@@ -375,6 +374,13 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         add_thread(game, tuid, te, sp, tl, tp);
         ++alive;
     }
+    if (alive == 0) {
+        // Solo se termina cuando no queda ningun hilo vivo. El hilo de arranque
+        // (uid 1) muere en pc=0 al ceder el control al juego; eso no es el final.
+        set_status("Juego terminado: no quedan hilos");
+        game.done = true;
+        return;
+    }
 
     std::uint32_t woken = 0;
     while (psprecomp::pes6_take_woken(&woken)) {
@@ -442,9 +448,16 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         thread.wake_us = bdelay ? bwake : 0;
     } else if (thread.ctx.pc == 0) {
         thread.dead = true;
-        if (thread.uid == 1u) {
-            set_status("El hilo principal termino");
+        if (thread.uid == 4096u) {
+            // user_main es el hilo principal del juego: si muere, se acaba.
+            set_status("user_main termino");
             game.done = true;
+        } else if (thread.uid == 1u) {
+            // El hilo de arranque termina en pc=0 cuando el juego ya tiene sus
+            // propios hilos. Antes se cerraba aqui el juego entero; ahora solo
+            // se marca muerto y el scheduler sigue con el resto.
+            std::fprintf(stderr,
+                         "[sched] hilo de arranque (uid 1) termino; el juego continua\n");
         }
     } else if (runtime.stop_reason() != "yield" &&
                runtime.stop_reason().rfind("Dispatch limit", 0) != 0) {
@@ -456,7 +469,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
 }  // namespace
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_yotakon_pes6recomp_PlayActivity_nativeStartGame(JNIEnv *env, jobject,
+Java_com_yotakon_pes6recomp_GameActivity_nativeStartGame(JNIEnv *env, jobject,
                                                          jstring base_dir) {
     if (base_dir == nullptr) return;
     const char *text = env->GetStringUTFChars(base_dir, nullptr);
@@ -482,23 +495,23 @@ Java_com_yotakon_pes6recomp_PlayActivity_nativeStartGame(JNIEnv *env, jobject,
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_yotakon_pes6recomp_PlayActivity_nativeSetButtons(JNIEnv *, jobject,
+Java_com_yotakon_pes6recomp_GameActivity_nativeSetButtons(JNIEnv *, jobject,
                                                           jint mask) {
     pes6_set_buttons(static_cast<std::uint32_t>(mask));
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_yotakon_pes6recomp_PlayActivity_nativeStop(JNIEnv *, jobject) {
+Java_com_yotakon_pes6recomp_GameActivity_nativeStop(JNIEnv *, jobject) {
     g_stop.store(true);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_yotakon_pes6recomp_PlayActivity_nativeHasGame(JNIEnv *, jobject) {
+Java_com_yotakon_pes6recomp_GameActivity_nativeHasGame(JNIEnv *, jobject) {
     return PES6_ANDROID_HAS_GAME ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_yotakon_pes6recomp_PlayActivity_nativeStatus(JNIEnv *env, jobject) {
+Java_com_yotakon_pes6recomp_GameActivity_nativeStatus(JNIEnv *env, jobject) {
     return env->NewStringUTF(status_copy().c_str());
 }
 

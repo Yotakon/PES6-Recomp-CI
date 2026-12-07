@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.22)
 project(pes6recomp_jni LANGUAGES C CXX)
 
+# Gradle compila release como RelWithDebInfo (-O2 -g). El corpus AOT y SDL3
+# generan cientos de MB de simbolos: quitarlos aqui (la .so se strippea
+# tambien) es lo que mantiene el APK por debajo de ~150 MB.
+if(CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
+    set(CMAKE_C_FLAGS_RELWITHDEBINFO "-O2 -DNDEBUG")
+    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -DNDEBUG")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

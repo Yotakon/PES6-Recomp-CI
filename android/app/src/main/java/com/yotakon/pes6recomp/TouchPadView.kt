@@ -14,10 +14,11 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * Overlay tactil sobre la superficie SDL. Traduce cada dedo a un boton PSP y
- * publica la mascara combinada en el estado nativo (el mismo que lee sceCtrl).
+ * Mandos tactiles sobre la superficie SDL. Cada dedo se traduce a un boton de
+ * PSP y la mascara combinada se envia al host con nativeSetButtons(); el HLE
+ * de sceCtrl la lee igual que un gamepad.
  *
- * Los dedos que caen fuera de un boton no se consumen: el evento sigue a SDL.
+ * Los toques fuera de un boton no se consumen: siguen a SDL.
  */
 class TouchPadView(context: Context) : View(context) {
 
@@ -36,20 +37,22 @@ class TouchPadView(context: Context) : View(context) {
         const val B_SQUARE = 0x8000
     }
 
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40FFFFFF }
-    private val pressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFB74D.toInt() }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x38FFFFFF }
+    private val pressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x99FFC04D.toInt()
+    }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 3f
         color = 0x66FFFFFF
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = 0xCCFFFFFF.toInt()
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
 
-    /** pointerId -> boton. */
+    /** pointerId -> boton de PSP. */
     private val active = SparseIntArray()
     private val pressed = HashSet<Int>()
 
@@ -61,42 +64,47 @@ class TouchPadView(context: Context) : View(context) {
     private var faceCx = 0f
     private var faceCy = 0f
     private var faceRadius = 0f
-    private val shoulder = RectF()
+    private val shoulderL = RectF()
     private val shoulderR = RectF()
-    private val startRect = RectF()
     private val selectRect = RectF()
+    private val startRect = RectF()
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         width = w.toFloat()
         height = h.toFloat()
         val base = min(width, height)
-        dpadUnit = base * 0.072f
-        dpadCx = width * 0.15f
-        dpadCy = height * 0.70f
-        faceRadius = base * 0.078f
+        dpadUnit = base * 0.074f
+        dpadCx = width * 0.16f
+        dpadCy = height * 0.72f
+        faceRadius = base * 0.080f
         faceCx = width * 0.84f
-        faceCy = height * 0.70f
-        shoulder.set(0f, 0f, width * 0.22f, height * 0.13f)
-        shoulderR.set(width * 0.78f, 0f, width, height * 0.13f)
-        val barW = width * 0.12f
-        val barH = height * 0.09f
-        selectRect.set(width * 0.36f - barW / 2f, height - barH * 1.4f,
-            width * 0.36f + barW / 2f, height - barH * 0.4f)
-        startRect.set(width * 0.50f - barW / 2f, height - barH * 1.4f,
-            width * 0.50f + barW / 2f, height - barH * 0.4f)
+        faceCy = height * 0.72f
+        shoulderL.set(width * 0.02f, height * 0.03f, width * 0.20f, height * 0.12f)
+        shoulderR.set(width * 0.80f, height * 0.03f, width * 0.98f, height * 0.12f)
+        val barW = width * 0.11f
+        val barH = height * 0.075f
+        selectRect.set(
+            width * 0.38f - barW / 2f, height - barH * 1.6f,
+            width * 0.38f + barW / 2f, height - barH * 0.6f,
+        )
+        startRect.set(
+            width * 0.50f - barW / 2f, height - barH * 1.6f,
+            width * 0.50f + barW / 2f, height - barH * 0.6f,
+        )
         textPaint.textSize = base * 0.045f
     }
 
     private fun hit(x: Float, y: Float): Int {
-        if (shoulder.contains(x, y)) return B_L
+        if (shoulderL.contains(x, y)) return B_L
         if (shoulderR.contains(x, y)) return B_R
         if (selectRect.contains(x, y)) return B_SELECT
         if (startRect.contains(x, y)) return B_START
 
         val dx = x - dpadCx
         val dy = y - dpadCy
-        if (hypot(dx, dy) <= dpadUnit * 1.8f && hypot(dx, dy) >= dpadUnit * 0.35f) {
+        val distance = hypot(dx, dy)
+        if (distance <= dpadUnit * 1.9f && distance >= dpadUnit * 0.35f) {
             return if (abs(dx) > abs(dy)) {
                 if (dx > 0) B_RIGHT else B_LEFT
             } else {
@@ -104,30 +112,31 @@ class TouchPadView(context: Context) : View(context) {
             }
         }
 
-        val offsets = arrayOf(
-            floatArrayOf(0f, -faceRadius * 1.15f, B_TRIANGLE.toFloat()),
-            floatArrayOf(faceRadius * 1.15f, 0f, B_CIRCLE.toFloat()),
-            floatArrayOf(0f, faceRadius * 1.15f, B_CROSS.toFloat()),
-            floatArrayOf(-faceRadius * 1.15f, 0f, B_SQUARE.toFloat()),
+        val buttons = arrayOf(
+            floatArrayOf(0f, -faceRadius * 1.18f, B_TRIANGLE.toFloat()),
+            floatArrayOf(faceRadius * 1.18f, 0f, B_CIRCLE.toFloat()),
+            floatArrayOf(0f, faceRadius * 1.18f, B_CROSS.toFloat()),
+            floatArrayOf(-faceRadius * 1.18f, 0f, B_SQUARE.toFloat()),
         )
-        for (entry in offsets) {
-            val cx = faceCx + entry[0]
-            val cy = faceCy + entry[1]
-            if (hypot(x - cx, y - cy) <= faceRadius * 1.05f) {
-                return entry[2].toInt()
+        for (button in buttons) {
+            val cx = faceCx + button[0]
+            val cy = faceCy + button[1]
+            if (hypot(x - cx, y - cy) <= faceRadius * 1.08f) {
+                return button[2].toInt()
             }
         }
         return 0
     }
 
     private fun updateMask() {
+        pressed.clear()
         var mask = 0
         for (i in 0 until active.size()) {
-            mask = mask or active.valueAt(i)
+            val bit = active.valueAt(i)
+            pressed.add(bit)
+            mask = mask or bit
         }
-        pressed.clear()
-        for (i in 0 until active.size()) pressed.add(active.valueAt(i))
-        PlayActivity.nativeSetButtons(mask)
+        GameActivity.nativeSetButtons(mask)
         invalidate()
     }
 
@@ -174,7 +183,10 @@ class TouchPadView(context: Context) : View(context) {
     override fun onDetachedFromWindow() {
         active.clear()
         pressed.clear()
-        PlayActivity.nativeSetButtons(0)
+        try {
+            GameActivity.nativeSetButtons(0)
+        } catch (_: Throwable) {
+        }
         super.onDetachedFromWindow()
     }
 
@@ -182,57 +194,60 @@ class TouchPadView(context: Context) : View(context) {
         super.onDraw(canvas)
         drawDpad(canvas)
         drawFace(canvas)
-        drawBar(canvas, shoulder, "L", B_L)
+        drawBar(canvas, shoulderL, "L", B_L)
         drawBar(canvas, shoulderR, "R", B_R)
         drawBar(canvas, selectRect, "SELECT", B_SELECT)
         drawBar(canvas, startRect, "START", B_START)
     }
 
     private fun drawDpad(canvas: Canvas) {
-        val paints = arrayOf(
+        val buttons = arrayOf(
             floatArrayOf(0f, -dpadUnit, B_UP.toFloat()),
             floatArrayOf(dpadUnit, 0f, B_RIGHT.toFloat()),
             floatArrayOf(0f, dpadUnit, B_DOWN.toFloat()),
             floatArrayOf(-dpadUnit, 0f, B_LEFT.toFloat()),
         )
         val rect = RectF()
-        for (entry in paints) {
-            val cx = dpadCx + entry[0]
-            val cy = dpadCy + entry[1]
-            rect.set(cx - dpadUnit * 0.55f, cy - dpadUnit * 0.55f,
-                cx + dpadUnit * 0.55f, cy + dpadUnit * 0.55f)
-            val paint = if (pressed.contains(entry[2].toInt())) pressedPaint else fillPaint
-            canvas.drawRoundRect(rect, dpadUnit * 0.25f, dpadUnit * 0.25f, paint)
-            canvas.drawRoundRect(rect, dpadUnit * 0.25f, dpadUnit * 0.25f, strokePaint)
+        for (button in buttons) {
+            val cx = dpadCx + button[0]
+            val cy = dpadCy + button[1]
+            rect.set(
+                cx - dpadUnit * 0.56f, cy - dpadUnit * 0.56f,
+                cx + dpadUnit * 0.56f, cy + dpadUnit * 0.56f,
+            )
+            val paint = if (pressed.contains(button[2].toInt())) pressedPaint else fillPaint
+            canvas.drawRoundRect(rect, dpadUnit * 0.24f, dpadUnit * 0.24f, paint)
+            canvas.drawRoundRect(rect, dpadUnit * 0.24f, dpadUnit * 0.24f, strokePaint)
         }
     }
 
     private fun drawFace(canvas: Canvas) {
         val buttons = arrayOf(
-            floatArrayOf(0f, -faceRadius * 1.15f, B_TRIANGLE.toFloat()),
-            floatArrayOf(faceRadius * 1.15f, 0f, B_CIRCLE.toFloat()),
-            floatArrayOf(0f, faceRadius * 1.15f, B_CROSS.toFloat()),
-            floatArrayOf(-faceRadius * 1.15f, 0f, B_SQUARE.toFloat()),
+            floatArrayOf(0f, -faceRadius * 1.18f, B_TRIANGLE.toFloat(), "\u25B3"),
+            floatArrayOf(faceRadius * 1.18f, 0f, B_CIRCLE.toFloat(), "\u25CB"),
+            floatArrayOf(0f, faceRadius * 1.18f, B_CROSS.toFloat(), "\u2715"),
+            floatArrayOf(-faceRadius * 1.18f, 0f, B_SQUARE.toFloat(), "\u25A1"),
         )
-        for (entry in buttons) {
-            val cx = faceCx + entry[0]
-            val cy = faceCy + entry[1]
-            val paint = if (pressed.contains(entry[2].toInt())) pressedPaint else fillPaint
+        val labelPaint = Paint(textPaint).apply { textSize = faceRadius * 0.95f }
+        for (button in buttons) {
+            val cx = faceCx + button[0]
+            val cy = faceCy + button[1]
+            val paint = if (pressed.contains(button[2].toInt())) pressedPaint else fillPaint
             canvas.drawCircle(cx, cy, faceRadius, paint)
             canvas.drawCircle(cx, cy, faceRadius, strokePaint)
+            canvas.drawText(
+                button[3], cx, cy + faceRadius * 0.33f, labelPaint,
+            )
         }
-        val labelPaint = Paint(textPaint).apply { textSize = faceRadius * 0.9f }
-        canvas.drawText("\u25B3", faceCx, faceCy - faceRadius * 1.15f + faceRadius * 0.32f, labelPaint)
-        canvas.drawText("\u25CB", faceCx + faceRadius * 1.15f, faceCy + faceRadius * 0.32f, labelPaint)
-        canvas.drawText("\u2715", faceCx, faceCy + faceRadius * 1.15f + faceRadius * 0.32f, labelPaint)
-        canvas.drawText("\u25A1", faceCx - faceRadius * 1.15f, faceCy + faceRadius * 0.32f, labelPaint)
     }
 
     private fun drawBar(canvas: Canvas, rect: RectF, label: String, bit: Int) {
         val paint = if (pressed.contains(bit)) pressedPaint else fillPaint
-        canvas.drawRoundRect(rect, rect.height() * 0.3f, rect.height() * 0.3f, paint)
-        canvas.drawRoundRect(rect, rect.height() * 0.3f, rect.height() * 0.3f, strokePaint)
-        canvas.drawText(label, rect.centerX(), rect.centerY() + textPaint.textSize * 0.35f,
-            textPaint)
+        canvas.drawRoundRect(rect, rect.height() * 0.32f, rect.height() * 0.32f, paint)
+        canvas.drawRoundRect(rect, rect.height() * 0.32f, rect.height() * 0.32f, strokePaint)
+        val labelPaint = Paint(textPaint).apply { textSize = rect.height() * 0.46f }
+        canvas.drawText(
+            label, rect.centerX(), rect.centerY() + labelPaint.textSize * 0.35f, labelPaint,
+        )
     }
 }

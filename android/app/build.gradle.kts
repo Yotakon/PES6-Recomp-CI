@@ -12,8 +12,8 @@ android {
         applicationId = "com.yotakon.pes6recomp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "0.6.0"
+        versionCode = 1
+        versionName = "1.0.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -27,6 +27,11 @@ android {
         }
     }
 
+    androidResources {
+        // El ELF descifrado se copia a filesDir sin descomprimir.
+        noCompress += listOf("ELF", "elf")
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -35,6 +40,8 @@ android {
 
     packaging {
         jniLibs {
+            // Las .so se comprimen y se extraen al instalar; asi el APK baja
+            // de ~500 MB (sin comprimir) a un tamano manejable.
             useLegacyPackaging = true
         }
     }
@@ -54,6 +61,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Sin simbolos de depuracion en el APK (el corpus AOT es enorme).
+            ndk {
+                debugSymbolLevel = "none"
+            }
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }

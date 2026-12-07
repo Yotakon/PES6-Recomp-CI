@@ -80,10 +80,10 @@ build/host/loader_test assets/pes6_eboot.elf
 
 ## App Android
 
-`android/` es la app arm64 (host SDL3 + Vulkan + touch + carga de ISO/SAF). El
-corpus AOT (principal y overlays) se genera solo en CI (`build-corpus.yml`,
-`android.yml` con `corpus_tag`). **Aun no es jugable**: sin prueba en dispositivo. Detalle en
-[docs/ANDROID.md](docs/ANDROID.md).
+`android/` es la app arm64 (`com.yotakon.pes6recomp`, v1.0.0): elige ISO/carpeta,
+extrae los datos a su almacenamiento privado y juega (SDL3 + Vulkan + touch). El
+corpus AOT (principal y overlays) se genera solo en CI desde el release privado
+`corpus`; nunca se commitea. Detalle en [android/README.md](android/README.md).
 
 ## Plan
 

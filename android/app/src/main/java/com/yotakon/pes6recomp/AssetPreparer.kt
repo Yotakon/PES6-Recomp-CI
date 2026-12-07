@@ -11,16 +11,22 @@ import java.io.IOException
 import java.io.InputStream
 
 /**
- * Copia/extrae los datos necesarios para jugar al almacenamiento privado de la
- * app (`filesDir/assets`). Acepta una carpeta SAF (normalmente
- * `PSP_GAME/USRDIR`), una ISO 9660 o un ELF suelto. Nunca escribe en la SDCard.
+ * Prepara los datos de PES 6 en el almacenamiento privado de la app
+ * (`filesDir/assets`). El unico origen admitido es una carpeta SAF
+ * (normalmente `PSP_GAME/USRDIR`) o una ISO 9660 de PSP.
+ *
+ * El ELF descifrado viaja dentro del APK (`assets/pes6_EBOOT.ELF`) y se copia
+ * aqui la primera vez; la ISO de PES 6 solo trae el EBOOT cifrado.
  */
 object AssetPreparer {
 
     const val ELF_NAME = "pes6_EBOOT.ELF"
 
-    /** Nombres destino que espera el HLE (translate() de hle_core.cpp). */
-    val REQUIRED = listOf("0_sound.afs", "0_text.afs", "e_text.afs", "pes6.pmf", "over.afs")
+    /** Ficheros que el HLE abre con ruta relativa `assets/...`. */
+    val REQUIRED = listOf("0_sound.afs", "0_text.afs", "e_text.afs", "over.afs")
+
+    /** Opcionales: si aparecen se copian (intro/video). */
+    val OPTIONAL = listOf("pes6.pmf")
 
     data class Result(
         val ok: Boolean,
@@ -32,14 +38,37 @@ object AssetPreparer {
 
     fun elfFile(context: Context): File = File(assetsDir(context), ELF_NAME)
 
+    fun hasAssets(context: Context): Boolean = missingAssets(context).isEmpty()
+
     fun missingAssets(context: Context): List<String> {
         val dir = assetsDir(context)
-        return REQUIRED.filter { !File(dir, it).isFile || File(dir, it).length() == 0L }
+        val missing = ArrayList<String>()
+        for (name in REQUIRED) {
+            val file = File(dir, name)
+            if (!file.isFile || file.length() == 0L) missing.add(name)
+        }
+        val elf = elfFile(context)
+        if (!elf.isFile || elf.length() == 0L) missing.add(ELF_NAME)
+        return missing
     }
 
-    fun hasElf(context: Context): Boolean {
-        val file = elfFile(context)
-        return file.isFile && file.length() > 0L
+    /**
+     * Copia el ELF descifrado que viene en el APK si aun no esta instalado.
+     * Devuelve true si al final existe.
+     */
+    fun ensureBundledElf(context: Context, onProgress: (String) -> Unit = {}): Boolean {
+        val dest = elfFile(context)
+        if (dest.isFile && dest.length() > 0L) return true
+        dest.parentFile?.mkdirs()
+        onProgress("Instalando ELF del juego...")
+        return try {
+            context.assets.open(ELF_NAME).use { input ->
+                copyToFile(input, dest)
+            }
+            dest.length() > 0L
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** Copia recursivamente los ficheros conocidos de un arbol SAF. */
@@ -51,11 +80,11 @@ object AssetPreparer {
         val resolver = context.contentResolver
         val root = DocumentsContract.getTreeDocumentId(treeUri)
         val wanted = HashMap<String, String>()
-        for (name in REQUIRED) wanted[name] = name
+        for (name in REQUIRED + OPTIONAL) wanted[name] = name
         val found = HashMap<String, Uri>()
 
-        fun walk(parent: String, depth: Int) {
-            if (depth > 6 || found.size >= REQUIRED.size + 1) return
+        fun pushChildren(parent: String, depth: Int) {
+            if (depth > 8) return
             val childrenUri =
                 DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parent)
             val cursor: Cursor? = try {
@@ -68,38 +97,50 @@ object AssetPreparer {
                     ),
                     null, null, null,
                 )
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
             cursor?.use { c ->
-                while (c.moveToNext() && found.size < REQUIRED.size + 1) {
+                while (c.moveToNext()) {
                     val docId = c.getString(0) ?: continue
                     val name = (c.getString(1) ?: continue).lowercase()
                     val mime = c.getString(2) ?: ""
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        walk(docId, depth + 1)
+                        pushChildren(docId, depth + 1)
                         continue
                     }
                     val target = when {
                         wanted.containsKey(name) -> wanted[name]
                         name == "pes6_over.afs" -> "over.afs"
-                        name == ELF_NAME.lowercase() || name == "eboot.elf" -> ELF_NAME
+                        name == "eboot.elf" -> ELF_NAME
                         else -> null
                     } ?: continue
-                    val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-                    found[target] = uri
+                    if (!found.containsKey(target)) {
+                        found[target] =
+                            DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                    }
                 }
             }
         }
-        walk(root, 0)
+        pushChildren(root, 0)
 
         if (found.isEmpty()) {
-            return Result(false, "La carpeta no contiene 0_sound.afs / 0_text.afs / over.afs")
+            return Result(
+                false,
+                "La carpeta no contiene 0_sound.afs / 0_text.afs / e_text.afs / over.afs",
+            )
         }
 
         val dest = assetsDir(context)
         dest.mkdirs()
-        var lastReport = 0L
+        var needed = 0L
+        for ((name, uri) in found) {
+            val file = File(dest, name)
+            val size = displaySize(resolver, uri) ?: 0L
+            if (!(file.isFile && size > 0L && file.length() == size)) needed += size
+        }
+        checkSpace(dest, needed)?.let { return Result(false, it) }
+
         for ((name, uri) in found) {
             val target = File(dest, name)
             val size = displaySize(resolver, uri)
@@ -108,16 +149,17 @@ object AssetPreparer {
                 continue
             }
             onProgress("Copiando $name...")
+            var lastReport = 0L
             copyDocument(resolver, uri, target) { copied ->
                 if (copied - lastReport > 32L * 1024 * 1024) {
                     lastReport = copied
                     onProgress("Copiando $name: ${copied / (1024 * 1024)} MB")
                 }
             }
-            lastReport = 0L
         }
 
-        val missing = missingAssets(context) + if (hasElf(context)) emptyList() else listOf(ELF_NAME)
+        ensureBundledElf(context, onProgress)
+        val missing = missingAssets(context)
         return if (missing.isEmpty()) {
             Result(true, "Datos copiados en ${dest.absolutePath}")
         } else {
@@ -133,13 +175,36 @@ object AssetPreparer {
     ): Result {
         val dest = assetsDir(context)
         dest.mkdirs()
+        val wanted = LinkedHashMap<String, String>()
+        for (name in REQUIRED + OPTIONAL) wanted[name] = name
+        // La ISO de PES 6 usa over.afs; otros volcados lo llaman pes6_over.afs.
+        wanted["pes6_over.afs"] = "over.afs"
+
         Iso9660.open(context.contentResolver, isoUri).use { iso ->
+            val entries = LinkedHashMap<String, Iso9660.Entry>()
+            for ((source, target) in wanted) {
+                if (entries.containsKey(target)) continue
+                val path = "PSP_GAME/USRDIR/$source"
+                val entry = iso.find(path) ?: continue
+                if (!entry.directory) entries[target] = entry
+            }
+            if (entries.isEmpty()) {
+                return Result(
+                    false,
+                    "La ISO no contiene PSP_GAME/USRDIR (¿es una ISO de PSP?)",
+                )
+            }
+
+            var needed = 0L
+            for ((name, entry) in entries) {
+                val file = File(dest, name)
+                if (!(file.isFile && file.length() == entry.size)) needed += entry.size
+            }
+            checkSpace(dest, needed)?.let { return Result(false, it) }
+
             val missing = ArrayList<String>()
             for (name in REQUIRED) {
-                val candidates = if (name == "over.afs")
-                    listOf("PSP_GAME/USRDIR/over.afs", "PSP_GAME/USRDIR/pes6_over.afs")
-                else listOf("PSP_GAME/USRDIR/$name")
-                val entry = candidates.firstNotNullOfOrNull { iso.find(it) }
+                val entry = entries[name]
                 if (entry == null) {
                     missing.add(name)
                     continue
@@ -149,7 +214,7 @@ object AssetPreparer {
                     onProgress("$name ya estaba extraido")
                     continue
                 }
-                onProgress("Extrayendo $name...")
+                onProgress("Extrayendo $name (${entry.size / (1024 * 1024)} MB)...")
                 var lastReport = 0L
                 iso.extract(entry, target) { copied, total ->
                     if (copied - lastReport > 32L * 1024 * 1024 || copied == total) {
@@ -159,38 +224,41 @@ object AssetPreparer {
                     }
                 }
             }
-            val elfEntry = iso.find("PSP_GAME/SYSDIR/EBOOT.ELF")
-            if (elfEntry != null) {
-                val target = elfFile(context)
-                if (!target.isFile || target.length() != elfEntry.size) {
-                    onProgress("Extrayendo ELF descifrado...")
-                    iso.extract(elfEntry, target)
-                }
-            } else if (!hasElf(context)) {
-                missing.add(ELF_NAME)
+
+            for (name in OPTIONAL) {
+                val entry = entries[name] ?: continue
+                val target = File(dest, name)
+                if (target.isFile && target.length() == entry.size) continue
+                onProgress("Extrayendo $name...")
+                iso.extract(entry, target)
             }
+
+            if (!ensureBundledElf(context, onProgress)) missing.add(ELF_NAME)
             return if (missing.isEmpty()) {
                 Result(true, "ISO extraida en ${dest.absolutePath}")
             } else {
                 Result(
                     false,
-                    "La ISO no contiene: ${missing.joinToString(", ")}. " +
-                        "Elige un EBOOT.ELF descifrado.",
+                    "La ISO no contiene: ${missing.joinToString(", ")}",
                     missing,
                 )
             }
         }
     }
 
-    fun installElf(context: Context, uri: Uri, onProgress: (String) -> Unit): Result {
-        val target = elfFile(context)
-        target.parentFile?.mkdirs()
-        onProgress("Copiando ELF...")
-        copyDocument(context.contentResolver, uri, target)
-        return if (target.length() > 0L) {
-            Result(true, "ELF instalado: ${target.length()} B")
+    private fun checkSpace(dest: File, needed: Long): String? {
+        if (needed <= 0L) return null
+        val usable = try {
+            dest.usableSpace
+        } catch (_: Exception) {
+            0L
+        }
+        val margin = 64L * 1024 * 1024
+        return if (usable > 0L && needed + margin > usable) {
+            "Espacio insuficiente: hacen falta ${(needed + margin) / (1024 * 1024)} MB " +
+                "y quedan ${usable / (1024 * 1024)} MB libres"
         } else {
-            Result(false, "El ELF copiado esta vacio")
+            null
         }
     }
 
@@ -200,21 +268,27 @@ object AssetPreparer {
         target: File,
         onBytes: (Long) -> Unit = {},
     ) {
+        val input: InputStream = resolver.openInputStream(uri)
+            ?: throw IOException("no se pudo abrir $uri")
+        input.use { copyToFile(it, target, onBytes) }
+    }
+
+    private fun copyToFile(
+        input: InputStream,
+        target: File,
+        onBytes: (Long) -> Unit = {},
+    ) {
         val temp = File(target.parentFile, target.name + ".part")
         var copied = 0L
         try {
-            val input: InputStream = resolver.openInputStream(uri)
-                ?: throw IOException("no se pudo abrir $uri")
-            input.use { source ->
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(1 shl 20)
-                    while (true) {
-                        val read = source.read(buffer)
-                        if (read <= 0) break
-                        output.write(buffer, 0, read)
-                        copied += read
-                        onBytes(copied)
-                    }
+            temp.outputStream().use { output ->
+                val buffer = ByteArray(1 shl 20)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    output.write(buffer, 0, read)
+                    copied += read
+                    onBytes(copied)
                 }
             }
             if (target.exists()) target.delete()
@@ -233,7 +307,7 @@ object AssetPreparer {
             resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
