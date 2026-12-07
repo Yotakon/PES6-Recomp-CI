@@ -600,6 +600,11 @@ static bool pes6_procesar_cabecera_ram(Runtime &rt, std::uint32_t addr,
 //   0x0887A040: descriptor; [a0+0x44] = puntero a la imagen.
 void pes6_hook_overlay_mount(Runtime &rt, AllegrexContext &ctx,
                              std::uint32_t pc) {
+    if (std::getenv("PES6_OVL_LOG") != nullptr &&
+        (pc == 0x08879D74u || pc == 0x0887A17Cu || pc == 0x0887A040u)) {
+        std::fprintf(stderr, "[ovl] hook pc=0x%08X a0=0x%08X a1=0x%08X\n", pc,
+                     ctx.gpr[4], ctx.gpr[5]);
+    }
     switch (pc) {
     case 0x08879D74u: {
         OverlayInfo info;
