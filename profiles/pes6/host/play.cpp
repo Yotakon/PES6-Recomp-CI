@@ -43,6 +43,12 @@
 #include "psprecomp/runtime.hpp"
 
 namespace psprecomp {
+using RuntimePreImportHook = void (*)(Runtime &, AllegrexContext &, std::string_view,
+                                      std::uint32_t);
+void set_runtime_pre_import_hook(RuntimePreImportHook hook) noexcept;
+}  // namespace psprecomp
+
+namespace psprecomp {
 void register_generated_functions(Runtime &runtime);
 void register_pes6_hle(Runtime &runtime);
 void register_pes6_resume(Runtime &runtime);
@@ -209,12 +215,6 @@ void pump_events(SDL_Window *window) {
 }
 
 // ---- Traza de llamadas HLE (anillo de las ultimas) y detector de bloqueos ------
-namespace psprecomp {
-using RuntimePreImportHook = void (*)(Runtime &, AllegrexContext &, std::string_view,
-                                      std::uint32_t);
-void set_runtime_pre_import_hook(RuntimePreImportHook hook) noexcept;
-}  // namespace psprecomp
-
 namespace {
 struct TrazaHle {
     std::uint64_t t_us;
