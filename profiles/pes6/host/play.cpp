@@ -406,6 +406,14 @@ void start_game() {
         psprecomp::pes6_install_input(*game->runtime);
 
         psprecomp::set_runtime_pre_dispatch_hook(pre_dispatch);
+        // El gestor de overlays puede llamarse desde cadenas nativas que no pasan
+        // por el pre-despacho: sin este enganche el modulo no se monta y su AOT
+        // no se resuelve ("No recompiled function registered at 0x08D18E68").
+        psprecomp::set_runtime_pre_chained_call_hook(
+            [](psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
+               std::uint32_t target, std::uint32_t) {
+                psprecomp::pes6_hook_overlay_mount(rt, ctx, target);
+            });
         psprecomp::set_runtime_miss_hook(miss_hook);
 
         g_miss_count = 0;
