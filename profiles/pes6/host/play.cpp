@@ -31,6 +31,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -207,6 +208,75 @@ void pump_events(SDL_Window *window) {
     }
 }
 
+// ---- Traza de llamadas HLE (anillo de las ultimas) y detector de bloqueos ------
+namespace psprecomp {
+using RuntimePreImportHook = void (*)(Runtime &, AllegrexContext &, std::string_view,
+                                      std::uint32_t);
+void set_runtime_pre_import_hook(RuntimePreImportHook hook) noexcept;
+}  // namespace psprecomp
+
+namespace {
+struct TrazaHle {
+    std::uint64_t t_us;
+    std::int32_t hilo;
+    char lib[20];
+    std::uint32_t nid, a0, a1, a2, a3, ra;
+};
+constexpr std::size_t kTrazaHle = 256;
+TrazaHle g_traza[kTrazaHle];
+std::uint64_t g_traza_n = 0;
+struct CuentaHle { char lib[20]; std::uint64_t n; };
+std::map<std::uint32_t, CuentaHle> g_cuentas_hle;  // por NID
+
+void traza_hle_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &c, std::string_view lib,
+                    std::uint32_t nid) {
+    TrazaHle &e = g_traza[g_traza_n++ % kTrazaHle];
+    e.t_us = psprecomp::pes6_now_us();
+    e.hilo = psprecomp::runtime_thread_uid();
+    std::snprintf(e.lib, sizeof e.lib, "%.*s", static_cast<int>(lib.size()), lib.data());
+    e.nid = nid;
+    e.a0 = c.gpr[4];
+    e.a1 = c.gpr[5];
+    e.a2 = c.gpr[6];
+    e.a3 = c.gpr[7];
+    e.ra = c.gpr[31];
+    CuentaHle &cuenta = g_cuentas_hle[nid];
+    if (cuenta.n++ == 0) std::memcpy(cuenta.lib, e.lib, sizeof cuenta.lib);
+    // Arranque completo en el log (comparable con la traza de PPSSPP).
+    if (g_traza_n <= 600u) {
+        std::fprintf(stderr, "[hle-ini] #%llu t=%llums hilo=%d %s::%08X a0=%08X a1=%08X a2=%08X ra=%08X\n",
+                     static_cast<unsigned long long>(g_traza_n),
+                     static_cast<unsigned long long>(e.t_us / 1000u), e.hilo, e.lib, nid, e.a0,
+                     e.a1, e.a2, e.ra);
+    }
+}
+
+// Cuantas veces se llamo a cada import (cobertura de HLE en el juego real).
+void volcar_cuentas_hle() {
+    for (const auto &kv : g_cuentas_hle) {
+        std::fprintf(stderr, "[hle-cuentas] %s::%08X x%llu\n", kv.second.lib, kv.first,
+                     static_cast<unsigned long long>(kv.second.n));
+    }
+}
+
+// Vuelca las ultimas `n` llamadas (las mas antiguas primero). Los nombres de los
+// NID se resuelven fuera con tools/leer_log.py y psp_nids_ppsspp.csv.
+void volcar_traza_hle(const char *motivo, std::size_t n) {
+    std::fprintf(stderr, "[hle-traza] ---- %s (ultimas %zu de %llu llamadas) ----\n", motivo,
+                 std::min<std::uint64_t>(n, std::min<std::uint64_t>(g_traza_n, kTrazaHle)),
+                 static_cast<unsigned long long>(g_traza_n));
+    const std::uint64_t total = std::min<std::uint64_t>(g_traza_n, kTrazaHle);
+    const std::uint64_t cuantas = std::min<std::uint64_t>(n, total);
+    for (std::uint64_t i = g_traza_n - cuantas; i < g_traza_n; ++i) {
+        const TrazaHle &e = g_traza[i % kTrazaHle];
+        std::fprintf(stderr,
+                     "[hle-traza] t=%llums hilo=%d %s::%08X a0=%08X a1=%08X a2=%08X a3=%08X ra=%08X\n",
+                     static_cast<unsigned long long>(e.t_us / 1000u), e.hilo, e.lib, e.nid, e.a0,
+                     e.a1, e.a2, e.a3, e.ra);
+    }
+}
+}  // namespace
+
 struct HostThread {
     std::uint32_t uid{};
     std::uint32_t entry{};
@@ -310,6 +380,7 @@ void start_game() {
     try {
         auto game = std::make_unique<Game>();
         game->runtime = std::make_unique<psprecomp::Runtime>();
+        psprecomp::set_runtime_pre_import_hook(traza_hle_hook);
         auto elf = psprecomp::Elf32Image::from_file("assets/pes6_EBOOT.ELF");
         const auto relocs = elf.load_and_relocate(game->runtime->memory());
         const auto module = elf.find_module_info(game->runtime->memory());
@@ -403,6 +474,23 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         static std::uint32_t last_state = 0xFFFFFFFFu;
         const std::uint64_t t_us = psprecomp::pes6_now_us();
         const std::uint32_t state = runtime.memory().load8(0x08A0C9A0u);
+        // Detector de bloqueos: si el estado de escena no cambia en 10 s se vuelca
+        // el anillo de llamadas HLE (otra vez cada 30 s mientras siga igual).
+        static std::uint64_t estado_desde_us = 0, ultimo_volcado_us = 0;
+        if (state != last_state) {
+            estado_desde_us = t_us;
+            ultimo_volcado_us = 0;
+        } else if (t_us - estado_desde_us >= 10000000u &&
+                   (ultimo_volcado_us == 0 || t_us - ultimo_volcado_us >= 30000000u)) {
+            ultimo_volcado_us = t_us;
+            volcar_traza_hle("estado de escena sin cambios", 120);
+            volcar_cuentas_hle();
+            for (const auto &t : threads) {
+                if (t.dead || !t.blocked) continue;
+                std::fprintf(stderr, "[seq]   espera uid=%u pc=%08X %s sema=%u\n", t.uid, t.ctx.pc,
+                             t.is_delay ? "delay" : "semaforo/otro", t.sema);
+            }
+        }
         if (state != last_state || t_us - last_diag_us >= 1000000u) {
             last_state = state;
             last_diag_us = t_us;
