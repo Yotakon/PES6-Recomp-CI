@@ -546,6 +546,19 @@ def _semillas_desde_main(ov, main_csv=None):
     return sorted(out)
 
 
+def _semillas_prologos(elf_path, ov):
+    """Direcciones del texto con `addiu $sp,$sp,-N` (prologo de funcion)."""
+    with open(elf_path, "rb") as fh:
+        blob = fh.read(0x100 + ov.text_size)
+    texto = blob[0x100:0x100 + ov.text_size]
+    out = set()
+    for i in range(0, len(texto) - 3, 4):
+        w = struct.unpack_from("<I", texto, i)[0]
+        if (w & 0xFFFF8000) == 0x27BD8000 and w != 0x27BD0000:
+            out.add(ov.text_base + i)
+    return out
+
+
 def necesita_aot(ov):
     """True solo para modulos presentes con texto de codigo (no datos/heap)."""
     return ov.present and ov.text_size > 0x40 and ov.estado() == "codigo"
@@ -618,8 +631,14 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
         semillas = os.path.join(salida, "seeds.txt")
         os.makedirs(salida, exist_ok=True)
         reducido = semillas_main or ov.name in reducidos
-        direcciones = (_semillas_desde_main(ov, main_csv) if reducido
-                       else sorted(ov.funcs))
+        if reducido:
+            # Semillas del EBOOT + prologos `addiu sp,sp,-N` del texto: sin
+            # capstone y en <1 s. En game.ovl recupera ~3.000 funciones que
+            # solo se alcanzan por punteros (+12 % de instrucciones).
+            direcciones = sorted(set(_semillas_desde_main(ov, main_csv))
+                                 | _semillas_prologos(elf, ov))
+        else:
+            direcciones = sorted(ov.funcs)
         if direcciones:
             with open(semillas, "w") as fh:
                 for addr in direcciones:

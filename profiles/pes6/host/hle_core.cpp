@@ -207,7 +207,9 @@ bool procesar_modulo_overlay(Runtime &rt, const OverlayInfo &info, bool montar) 
     }
     g_overlay_base_registrado[id] = info.load;
 
-    const bool ya = g_overlay_aot_registrado.count(id) != 0;
+    // Modulos de datos/heap (texto de 0x40 B): no tienen AOT ni deben dar error.
+    const bool sin_codigo = info.text <= 0x40u;
+    const bool ya = sin_codigo || g_overlay_aot_registrado.count(id) != 0;
     bool ok = ya;
     if (!ya) {
         // Registrar fuera del mapa global del EBOOT: las entradas van a la
@@ -564,7 +566,11 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
                      caller_ra,
                      g_fd_path.count(fd) ? g_fd_path[fd].c_str() : "?");
     }
-    if (got && !por_indice) registrar_overlay_desde_lectura(rt, dst, got);
+    // Solo over.afs contiene modulos MWo3: no escanear cada lectura de otros ficheros.
+    const auto ruta = g_fd_path.find(fd);
+    const bool es_over = ruta != g_fd_path.end() && ruta->second.size() >= 8u &&
+                         ruta->second.compare(ruta->second.size() - 8u, 8u, "over.afs") == 0;
+    if (got && !por_indice && es_over) registrar_overlay_desde_lectura(rt, dst, got);
     return static_cast<std::int64_t>(got);
 }
 
