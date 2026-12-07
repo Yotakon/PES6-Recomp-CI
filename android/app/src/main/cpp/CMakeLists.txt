@@ -185,6 +185,13 @@ set(PES6_AOT_OPT "-O0")
 if(PES6_ANDROID_HAS_GAME)
     set_source_files_properties(${PES6_AOT} PROPERTIES COMPILE_OPTIONS
         "${PES6_AOT_OPT};-g0")
+    # Los overlays (69 unidades, game.ovl con 12.000 funciones) tambien van a
+    # -O0 -g0: Gradle compila en RelWithDebInfo (-O2 -g) y sin esto el build
+    # no termina en el runner.
+    if(PES6_OVL_AOT)
+        set_source_files_properties(${PES6_OVL_AOT} PROPERTIES COMPILE_OPTIONS
+            "${PES6_AOT_OPT};-g0")
+    endif()
     set_source_files_properties(
         "${PES6_PROFILE_DIR}/host/resume_stubs.cpp" PROPERTIES COMPILE_OPTIONS
         "${PES6_AOT_OPT};-g0")
