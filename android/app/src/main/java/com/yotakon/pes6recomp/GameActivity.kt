@@ -28,6 +28,8 @@ class GameActivity : SDLActivity() {
     companion object {
         private const val REQ_TREE = 5101
         private const val REQ_ISO = 5102
+        private const val REQ_ALLFILES = 5103
+        private const val REQ_PERM = 5104
 
         init {
             try {
@@ -51,6 +53,7 @@ class GameActivity : SDLActivity() {
     private var dialog: AlertDialog? = null
     private var started = false
     private var preparing = false
+    private var afterPermission: (() -> Unit)? = null
 
     override fun getLibraries(): Array<String> = arrayOf("SDL3", "pes6play")
 
@@ -167,7 +170,7 @@ class GameActivity : SDLActivity() {
                 } else {
                     showDataDialog(
                         "Elige la ISO de PES 6 (PSP) o la carpeta PSP_GAME/USRDIR. " +
-                            "Los datos se copian al almacenamiento privado de la app.",
+                            "Se creara la carpeta PES6Recomp en la raiz del almacenamiento (datos y logs).",
                     )
                 }
             }
@@ -191,7 +194,7 @@ class GameActivity : SDLActivity() {
         started = true
         setStatus("Iniciando juego...")
         logExporter.note("nativeStartGame")
-        nativeStartGame(filesDir.absolutePath)
+        nativeStartGame(Storage.root(this).absolutePath)
     }
 
     private fun showDataDialog(message: String) {
@@ -238,8 +241,58 @@ class GameActivity : SDLActivity() {
         startActivityForResult(intent, REQ_ISO)
     }
 
+    /** Pide acceso a todos los archivos (carpeta PES6Recomp en la raiz) y continua. */
+    private fun requireStorage(next: () -> Unit) {
+        if (Storage.hasAllFiles(this)) {
+            next()
+            return
+        }
+        afterPermission = next
+        setStatus("Concede el acceso a archivos para crear la carpeta PES6Recomp")
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            try {
+                startActivityForResult(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    ),
+                    REQ_ALLFILES,
+                )
+            } catch (_: Exception) {
+                startActivityForResult(
+                    Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+                    REQ_ALLFILES,
+                )
+            }
+        } else {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_PERM,
+            )
+        }
+    }
+
+    private fun permissionDone() {
+        val next = afterPermission ?: return
+        afterPermission = null
+        if (!Storage.hasAllFiles(this)) {
+            logExporter.note("sin permiso de archivos: se usa almacenamiento privado")
+        }
+        next()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_PERM) permissionDone()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_ALLFILES) {
+            permissionDone()
+            return
+        }
         if (resultCode != RESULT_OK) {
             if (!started && dialog?.isShowing != true) prepareOrStart()
             return
@@ -248,14 +301,18 @@ class GameActivity : SDLActivity() {
         when (requestCode) {
             REQ_TREE -> {
                 persist(uri)
-                runPrepare("Copiando carpeta...") {
-                    AssetPreparer.prepareFromTree(this, uri) { message -> setStatus(message) }
+                requireStorage {
+                    runPrepare("Copiando carpeta...") {
+                        AssetPreparer.prepareFromTree(this, uri) { message -> setStatus(message) }
+                    }
                 }
             }
             REQ_ISO -> {
                 persist(uri)
-                runPrepare("Extrayendo ISO...") {
-                    AssetPreparer.prepareFromIso(this, uri) { message -> setStatus(message) }
+                requireStorage {
+                    runPrepare("Extrayendo ISO...") {
+                        AssetPreparer.prepareFromIso(this, uri) { message -> setStatus(message) }
+                    }
                 }
             }
         }

@@ -20,6 +20,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <sys/stat.h>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -726,7 +727,8 @@ void install_crash_handler(const std::string &base_dir) {
     static bool done = false;
     if (done) return;
     done = true;
-    std::snprintf(g_crash_path, sizeof g_crash_path, "%s/pes6_app.log", base_dir.c_str());
+    ::mkdir((base_dir + "/logs").c_str(), 0777);
+    std::snprintf(g_crash_path, sizeof g_crash_path, "%s/logs/pes6_app.log", base_dir.c_str());
     install_thread_altstack();
     struct sigaction sa{};
     sa.sa_sigaction = crash_handler;
@@ -753,7 +755,8 @@ Java_com_yotakon_pes6recomp_GameActivity_nativeStartGame(JNIEnv *env, jobject,
         // a Descargas/PES6Recomp_log.txt para poder enviarlo facilmente.
         static bool log_open = false;
         if (!log_open) {
-            const std::string path = g_base_dir + "/pes6.log";
+            ::mkdir((g_base_dir + "/logs").c_str(), 0777);
+            const std::string path = g_base_dir + "/logs/pes6.log";
             if (std::freopen(path.c_str(), "w", stderr) != nullptr) {
                 std::setvbuf(stderr, nullptr, _IOLBF, 0);
                 log_open = true;

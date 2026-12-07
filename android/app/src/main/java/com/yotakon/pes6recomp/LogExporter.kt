@@ -12,7 +12,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Copia el log del host nativo (filesDir/pes6.log) a Descargas/PES6Recomp_log.txt
+ * Copia el log del host nativo a PES6Recomp/logs/PES6Recomp_log.txt (o a Descargas sin permiso)
  * cada pocos segundos y al cerrar, para poder enviarlo sin adb.
  * Android 10+: MediaStore (sin permisos). Android 8-9: carpeta de la app.
  */
@@ -27,9 +27,9 @@ class LogExporter(private val context: Context, private val status: () -> String
     fun rotate() {
         try {
             for (name in listOf("pes6_app", "pes6")) {
-                val cur = File(context.filesDir, "$name.log")
+                val cur = File(Storage.logsDir(context), "$name.log")
                 if (cur.exists() && cur.length() > 0) {
-                    cur.copyTo(File(context.filesDir, "${name}_prev.log"), overwrite = true)
+                    cur.copyTo(File(Storage.logsDir(context), "${name}_prev.log"), overwrite = true)
                 }
                 cur.delete()
             }
@@ -41,7 +41,7 @@ class LogExporter(private val context: Context, private val status: () -> String
     fun note(text: String) {
         try {
             val stamp = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
-            File(context.filesDir, "pes6_app.log").appendText("[app] $stamp $text\n")
+            File(Storage.logsDir(context), "pes6_app.log").appendText("[app] $stamp $text\n")
         } catch (_: Throwable) {
         }
     }
@@ -79,19 +79,19 @@ class LogExporter(private val context: Context, private val status: () -> String
                 append("Estado: ${status()}\n")
                 append("----\n")
                 for (name in listOf("pes6_app_prev", "pes6_prev")) {
-                    val prev = File(context.filesDir, "$name.log")
+                    val prev = File(Storage.logsDir(context), "$name.log")
                     if (prev.exists()) {
                         append("==== ejecucion anterior ($name) ====\n")
                         append(prev.readText(Charsets.UTF_8).takeLast(100_000))
                         append("==== fin ejecucion anterior ====\n")
                     }
                 }
-                val app = File(context.filesDir, "pes6_app.log")
+                val app = File(Storage.logsDir(context), "pes6_app.log")
                 if (app.exists()) {
                     append(app.readText(Charsets.UTF_8).takeLast(200_000))
                     append("----\n")
                 }
-                val file = File(context.filesDir, "pes6.log")
+                val file = File(Storage.logsDir(context), "pes6.log")
                 if (file.exists()) {
                     val max = 1_000_000L
                     file.inputStream().use { input ->
@@ -109,6 +109,10 @@ class LogExporter(private val context: Context, private val status: () -> String
     }
 
     private fun write(data: ByteArray) {
+        // Con la carpeta PES6Recomp en la raiz el log vive en PES6Recomp/logs.
+        val logs = Storage.logsDir(context)
+        File(logs, "PES6Recomp_log.txt").writeBytes(data)
+        if (Storage.root(context) != context.filesDir) return
         if (Build.VERSION.SDK_INT >= 29) {
             val resolver = context.contentResolver
             val target = uri ?: run {
