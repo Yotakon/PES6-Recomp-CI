@@ -381,3 +381,13 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
   hasta incluir el AOT de overlays, estos son stubs. Limitaciones:
   overlays sin AOT (stub), ISO solo 9660 y posible perdida de swapchain al
   volver de segundo plano (se recrea el Presenter).
+
+## Pendientes (2026-12-07)
+
+- **Mando fisico, sticks y L2/R2 (Android)**: pendiente para despues de la
+  1.0.0. SDL3 `GameController` con hotplug; dpad/cruz/circulo/cuadrado/
+  triangulo/L/R/Start/Select a `sceCtrl`; sticks a `lx/ly` (0-255, centro 128,
+  deadzone); L2/R2 como alias de L/R o para abrir el menu overlay. Antes hay que
+  verificar que bits extra espera el juego (`sub_08994E68` y HLE de `sceCtrl`).
+- **Menu launcher/overlay**: concepto de pantalla de configuracion previa al
+  juego y boton flotante/combo para abrirla en partida; no entra en 1.0.0.
