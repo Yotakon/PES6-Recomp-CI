@@ -388,6 +388,37 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         return;
     }
 
+    {
+        // Diagnostico para el log (stderr -> Descargas): maquina de estados de
+        // escenas del juego (0x0888D298, estado en 0x08A0C9A0, tabla en
+        // 0x089A168C) y las tres listas de tareas que esperan los estados 2/4
+        // (cabezas en 0x089F5E08/10/18, ver 0x08829C58). Una linea por segundo
+        // mas una por cada cambio de estado, con el PC de cada hilo.
+        static std::uint64_t last_diag_us = 0;
+        static std::uint32_t last_state = 0xFFFFFFFFu;
+        const std::uint64_t t_us = psprecomp::pes6_now_us();
+        const std::uint32_t state = runtime.memory().load8(0x08A0C9A0u);
+        if (state != last_state || t_us - last_diag_us >= 1000000u) {
+            last_state = state;
+            last_diag_us = t_us;
+            std::fprintf(stderr,
+                         "[seq] t=%llums estado=%u listas=%08X,%08X,%08X "
+                         "sceneflags=%02X/%08X\n",
+                         static_cast<unsigned long long>(t_us / 1000u), state,
+                         runtime.memory().load32(0x089F5E08u),
+                         runtime.memory().load32(0x089F5E10u),
+                         runtime.memory().load32(0x089F5E18u),
+                         runtime.memory().load8(0x08A0C998u),
+                         runtime.memory().load32(0x08A0C99Cu));
+            for (const auto &t : threads) {
+                if (t.dead) continue;
+                std::fprintf(stderr, "[seq]   hilo uid=%u pc=%08X %s%s\n", t.uid,
+                             t.ctx.pc, t.blocked ? "bloqueado" : "listo",
+                             t.blocked && t.is_delay ? "(delay)" : "");
+            }
+        }
+    }
+
     std::uint32_t woken = 0;
     while (psprecomp::pes6_take_woken(&woken)) {
         for (auto &thread : threads) {
