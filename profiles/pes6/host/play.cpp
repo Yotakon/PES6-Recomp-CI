@@ -521,7 +521,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             // Diagnostico de la cola de carga "kt" (hilos 0x0882CE90/60/14): estado
             // de las colas, de las peticiones enlazadas y de cada hilo (3 volcados).
             static int kt_volcados = 0;
-            if (kt_volcados < 3 && t_us >= 14000000u) {
+            if (kt_volcados < 3 && t_us >= 6000000u) {
                 ++kt_volcados;
                 auto &m = runtime.memory();
                 std::fprintf(stderr, "[kt] --- volcado %d: tabla 0x089F5E00..0x089F5E80\n", kt_volcados);
