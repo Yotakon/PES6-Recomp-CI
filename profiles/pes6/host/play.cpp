@@ -518,6 +518,37 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
                          runtime.memory().load32(0x089F5E18u),
                          runtime.memory().load8(0x08A0C998u),
                          runtime.memory().load32(0x08A0C99Cu));
+            // Diagnostico de la cola de carga "kt" (hilos 0x0882CE90/60/14): estado
+            // de las colas, de las peticiones enlazadas y de cada hilo (3 volcados).
+            static int kt_volcados = 0;
+            if (kt_volcados < 3 && t_us >= 14000000u) {
+                ++kt_volcados;
+                auto &m = runtime.memory();
+                std::fprintf(stderr, "[kt] --- volcado %d: tabla 0x089F5E00..0x089F5E80\n", kt_volcados);
+                for (std::uint32_t a = 0x089F5E00u; a < 0x089F5E80u; a += 16u) {
+                    std::fprintf(stderr, "[kt] %08X: %08X %08X %08X %08X\n", a, m.load32(a),
+                                 m.load32(a + 4u), m.load32(a + 8u), m.load32(a + 12u));
+                }
+                for (std::uint32_t q = 1u; q <= 3u; ++q) {
+                    std::uint32_t req = m.load32(0x089F5E00u + q * 8u);
+                    for (int n = 0; n < 3 && req != 0u && req < 0x0A000000u; ++n) {
+                        std::fprintf(stderr, "[kt] cola%u req%d @%08X:", q, n, req);
+                        for (std::uint32_t o = 0; o < 0x90u; o += 4u) {
+                            if (o % 32u == 0u) std::fprintf(stderr, "\n[kt]   +%02X:", o);
+                            std::fprintf(stderr, " %08X", m.load32(req + o));
+                        }
+                        std::fprintf(stderr, "\n");
+                        req = m.load32(req);  // siguiente (+0)
+                    }
+                }
+                for (const auto &t : threads) {
+                    if (t.dead) continue;
+                    std::fprintf(stderr,
+                                 "[kt] hilo uid=%u pc=%08X ra=%08X sp=%08X a0=%08X v0=%08X s0=%08X %s sema=%u\n",
+                                 t.uid, t.ctx.pc, t.ctx.gpr[31], t.ctx.gpr[29], t.ctx.gpr[4],
+                                 t.ctx.gpr[2], t.ctx.gpr[16], t.blocked ? "bloq" : "listo", t.sema);
+                }
+            }
             for (const auto &t : threads) {
                 if (t.dead) continue;
                 std::fprintf(stderr, "[seq]   hilo uid=%u pc=%08X %s%s\n", t.uid,
