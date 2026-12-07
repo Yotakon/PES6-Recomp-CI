@@ -580,7 +580,20 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
     runtime.context() = thread.ctx;
     psprecomp::set_runtime_thread_identity(static_cast<std::int32_t>(thread.uid),
                                            "android");
-    runtime.run(thread.ctx.pc, chunk);
+    try {
+        runtime.run(thread.ctx.pc, chunk);
+    } catch (const std::exception &e) {
+        // Un acceso fuera de RAM u otro error del guest llegaba sin capturar al
+        // hilo de SDL_main y abortaba la app (std::terminate) sin dejar estado.
+        // Ahora se registra completo en el log y se muestra la primera linea.
+        thread.ctx = runtime.context();
+        std::fprintf(stderr, "[play] excepcion en hilo uid=%u: %s\n", thread.uid, e.what());
+        std::string first = e.what();
+        first = first.substr(0, first.find('\n'));
+        set_status("Excepcion: " + first);
+        game.done = true;
+        return;
+    }
     thread.ctx = runtime.context();
 
     std::uint32_t buid = 0, bsema = 0;
