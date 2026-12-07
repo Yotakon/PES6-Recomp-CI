@@ -32,91 +32,6 @@ struct Segment {
     std::uint64_t file_len = 0;               // bytes reales; el resto es 0
 };
 
-struct VirtualFile {
-    std::vector<Segment> segments;            // ordenados por vstart
-    std::uint64_t size = 0;
-    std::uint64_t pos = 0;
-    std::map<std::string, int> fds;           // cache de descriptores
-
-    ~VirtualFile() {
-        for (auto &kv : fds) {
-            if (kv.second >= 0) ::close(kv.second);
-        }
-    }
-
-    int fd_for(const std::string &path) {
-        const auto it = fds.find(path);
-        if (it != fds.end()) return it->second;
-        const int fd = ::open(path.c_str(), O_RDONLY);
-        fds[path] = fd;
-        return fd;
-    }
-
-    const Segment *find(std::uint64_t at) const {
-        std::size_t lo = 0, hi = segments.size();
-        while (lo < hi) {
-            const std::size_t mid = (lo + hi) / 2;
-            if (segments[mid].vstart + segments[mid].len <= at) lo = mid + 1;
-            else hi = mid;
-        }
-        return lo < segments.size() && segments[lo].vstart <= at ? &segments[lo] : nullptr;
-    }
-
-    ssize_t read(char *buf, std::size_t n) {
-        std::size_t done = 0;
-        while (done < n && pos < size) {
-            const Segment *s = find(pos);
-            if (!s) break;
-            const std::uint64_t in_seg = pos - s->vstart;
-            const std::size_t chunk = static_cast<std::size_t>(
-                std::min<std::uint64_t>(n - done, s->len - in_seg));
-            if (s->source == 0) {
-                std::memcpy(buf + done, s->mem->data() + in_seg, chunk);
-            } else {
-                // Parte real del fichero + relleno de ceros hasta `len`.
-                std::size_t copied = 0;
-                if (in_seg < s->file_len) {
-                    const std::size_t real = static_cast<std::size_t>(
-                        std::min<std::uint64_t>(chunk, s->file_len - in_seg));
-                    const int fd = fd_for(s->path);
-                    if (fd < 0) return -1;
-                    while (copied < real) {
-                        const ssize_t r = ::pread(fd, buf + done + copied, real - copied,
-                                                  static_cast<off_t>(s->file_off + in_seg + copied));
-                        if (r <= 0) return -1;
-                        copied += static_cast<std::size_t>(r);
-                    }
-                }
-                if (copied < chunk) std::memset(buf + done + copied, 0, chunk - copied);
-            }
-            done += chunk;
-            pos += chunk;
-        }
-        return static_cast<ssize_t>(done);
-    }
-};
-
-ssize_t cookie_read(void *c, char *buf, std::size_t n) {
-    return static_cast<VirtualFile *>(c)->read(buf, n);
-}
-ssize_t cookie_write(void *, const char *, std::size_t) { return -1; }
-int cookie_seek(void *c, off64_t *offset, int whence) {
-    auto *v = static_cast<VirtualFile *>(c);
-    std::int64_t base = 0;
-    if (whence == SEEK_CUR) base = static_cast<std::int64_t>(v->pos);
-    else if (whence == SEEK_END) base = static_cast<std::int64_t>(v->size);
-    else if (whence != SEEK_SET) return -1;
-    const std::int64_t target = base + *offset;
-    if (target < 0) return -1;
-    v->pos = static_cast<std::uint64_t>(target);
-    *offset = target;
-    return 0;
-}
-int cookie_close(void *c) {
-    delete static_cast<VirtualFile *>(c);
-    return 0;
-}
-
 struct Replacement {
     std::size_t index;
     std::string path;
@@ -177,6 +92,94 @@ std::string stem_of(const std::string &host_path) {
 
 }  // namespace
 
+struct VfsFile::Impl {
+    std::vector<Segment> segments;            // ordenados por vstart
+    std::uint64_t size = 0;
+    std::uint64_t pos = 0;
+    std::map<std::string, int> fds;           // cache de descriptores
+
+    ~Impl() {
+        for (auto &kv : fds) {
+            if (kv.second >= 0) ::close(kv.second);
+        }
+    }
+
+    int fd_for(const std::string &path) {
+        const auto it = fds.find(path);
+        if (it != fds.end()) return it->second;
+        const int fd = ::open(path.c_str(), O_RDONLY);
+        fds[path] = fd;
+        return fd;
+    }
+
+    const Segment *find(std::uint64_t at) const {
+        std::size_t lo = 0, hi = segments.size();
+        while (lo < hi) {
+            const std::size_t mid = (lo + hi) / 2;
+            if (segments[mid].vstart + segments[mid].len <= at) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo < segments.size() && segments[lo].vstart <= at ? &segments[lo] : nullptr;
+    }
+
+    ssize_t read(char *buf, std::size_t n) {
+        std::size_t done = 0;
+        while (done < n && pos < size) {
+            const Segment *s = find(pos);
+            if (!s) break;
+            const std::uint64_t in_seg = pos - s->vstart;
+            const std::size_t chunk = static_cast<std::size_t>(
+                std::min<std::uint64_t>(n - done, s->len - in_seg));
+            if (s->source == 0) {
+                std::memcpy(buf + done, s->mem->data() + in_seg, chunk);
+            } else {
+                // Parte real del fichero + relleno de ceros hasta `len`.
+                std::size_t copied = 0;
+                if (in_seg < s->file_len) {
+                    const std::size_t real = static_cast<std::size_t>(
+                        std::min<std::uint64_t>(chunk, s->file_len - in_seg));
+                    const int fd = fd_for(s->path);
+                    if (fd < 0) return -1;
+                    while (copied < real) {
+                        const ssize_t r = ::pread(fd, buf + done + copied, real - copied,
+                                                  static_cast<off_t>(s->file_off + in_seg + copied));
+                        if (r <= 0) return -1;
+                        copied += static_cast<std::size_t>(r);
+                    }
+                }
+                if (copied < chunk) std::memset(buf + done + copied, 0, chunk - copied);
+            }
+            done += chunk;
+            pos += chunk;
+        }
+        return static_cast<ssize_t>(done);
+    }
+};
+
+
+VfsFile::VfsFile() : impl_(new Impl()) {}
+VfsFile::~VfsFile() = default;
+
+std::int64_t VfsFile::read(void *dst, std::size_t len) {
+    return static_cast<std::int64_t>(impl_->read(static_cast<char *>(dst), len));
+}
+
+std::int64_t VfsFile::seek(std::int64_t offset, int whence) {
+    std::int64_t base = 0;
+    if (whence == SEEK_CUR) base = static_cast<std::int64_t>(impl_->pos);
+    else if (whence == SEEK_END) base = static_cast<std::int64_t>(impl_->size);
+    else if (whence != SEEK_SET) return -1;
+    const std::int64_t target = base + offset;
+    if (target < 0) return -1;
+    impl_->pos = static_cast<std::uint64_t>(target);
+    return target;
+}
+
+std::uint64_t VfsFile::tell() const { return impl_->pos; }
+std::uint64_t VfsFile::size() const { return impl_->size; }
+
+
+
 std::string vfs_mods_root() {
     if (const char *e = std::getenv("PES6_MODS")) {
         if (*e) return e;
@@ -184,22 +187,23 @@ std::string vfs_mods_root() {
     return "mods";
 }
 
-std::FILE *vfs_open_with_root(const std::string &host_path, const std::string &mods_root,
-                              std::size_t *replaced) {
+std::shared_ptr<VfsFile> vfs_open_with_root(const std::string &host_path,
+                                            const std::string &mods_root,
+                                            std::size_t *replaced) {
     if (replaced) *replaced = 0;
     const std::string stem = stem_of(host_path);
     // over.afs queda fuera: el AOT de overlays corresponde a los modulos reales.
     const bool eligible = !stem.empty() && stem.find("over") == std::string::npos;
     std::map<std::size_t, Replacement> repl;
     if (eligible) repl = collect_replacements(mods_root, stem);
-    if (repl.empty()) return std::fopen(host_path.c_str(), "rb");
+    if (repl.empty()) return nullptr;
 
     const int base_fd = ::open(host_path.c_str(), O_RDONLY);
     if (base_fd < 0) return nullptr;
     struct stat st {};
     if (::fstat(base_fd, &st) != 0 || st.st_size < static_cast<off_t>(kBlock)) {
         ::close(base_fd);
-        return std::fopen(host_path.c_str(), "rb");
+        return nullptr;
     }
     const std::uint64_t orig_size = static_cast<std::uint64_t>(st.st_size);
 
@@ -209,14 +213,14 @@ std::FILE *vfs_open_with_root(const std::string &host_path, const std::string &m
         first_pair[0] > 0x1000u || std::uint64_t(first_pair[0]) * kBlock > orig_size) {
         ::close(base_fd);
         std::fprintf(stderr, "[vfs] %s: tabla de bloques invalida; sin mods\n", host_path.c_str());
-        return std::fopen(host_path.c_str(), "rb");
+        return nullptr;
     }
     const std::uint64_t table_bytes = std::uint64_t(first_pair[0]) * kBlock;
     auto table = std::make_shared<std::vector<std::uint8_t>>(table_bytes);
     if (::pread(base_fd, table->data(), table->size(), 0) !=
         static_cast<ssize_t>(table->size())) {
         ::close(base_fd);
-        return std::fopen(host_path.c_str(), "rb");
+        return nullptr;
     }
     ::close(base_fd);
 
@@ -228,14 +232,15 @@ std::FILE *vfs_open_with_root(const std::string &host_path, const std::string &m
         ++count;
     }
 
-    auto *vf = new VirtualFile();
+    auto vf = std::make_shared<VfsFile>();
+    auto *impl = vf->impl_.get();
     {
         Segment s;
         s.vstart = 0;
         s.len = table_bytes;
         s.source = 0;
         s.mem = table;  // se parchea mas abajo (mismo buffer compartido)
-        vf->segments.push_back(s);
+        impl->segments.push_back(s);
     }
     {
         Segment s;
@@ -245,7 +250,7 @@ std::FILE *vfs_open_with_root(const std::string &host_path, const std::string &m
         s.path = host_path;
         s.file_off = table_bytes;
         s.file_len = orig_size - table_bytes;
-        vf->segments.push_back(s);
+        impl->segments.push_back(s);
     }
 
     std::uint64_t cursor = align_up(orig_size, kBlock);
@@ -259,7 +264,7 @@ std::FILE *vfs_open_with_root(const std::string &host_path, const std::string &m
         }
         const std::uint64_t blocks = align_up(r.size, kBlock) / kBlock;
         // Si hay hueco entre el final original y `cursor`, se rellena de ceros.
-        std::uint64_t prev_end = vf->segments.back().vstart + vf->segments.back().len;
+        std::uint64_t prev_end = impl->segments.back().vstart + impl->segments.back().len;
         if (cursor > prev_end) {
             Segment pad;
             pad.vstart = prev_end;
@@ -267,7 +272,7 @@ std::FILE *vfs_open_with_root(const std::string &host_path, const std::string &m
             pad.source = 1;
             pad.path = host_path;
             pad.file_len = 0;
-            vf->segments.push_back(pad);
+            impl->segments.push_back(pad);
         }
         Segment s;
         s.vstart = cursor;
@@ -276,7 +281,7 @@ std::FILE *vfs_open_with_root(const std::string &host_path, const std::string &m
         s.path = r.path;
         s.file_off = 0;
         s.file_len = r.size;
-        vf->segments.push_back(s);
+        impl->segments.push_back(s);
         const std::uint32_t pair[2] = {static_cast<std::uint32_t>(cursor / kBlock),
                                        static_cast<std::uint32_t>(blocks)};
         std::memcpy(table->data() + r.index * 8, pair, 8);
@@ -286,30 +291,17 @@ std::FILE *vfs_open_with_root(const std::string &host_path, const std::string &m
                      r.index, r.path.c_str(), static_cast<unsigned long long>(r.size),
                      static_cast<unsigned long long>(blocks));
     }
-    if (applied == 0) {
-        delete vf;
-        return std::fopen(host_path.c_str(), "rb");
-    }
-    vf->size = vf->segments.back().vstart + vf->segments.back().len;
+    if (applied == 0) return nullptr;
+    impl->size = impl->segments.back().vstart + impl->segments.back().len;
     if (replaced) *replaced = applied;
 
-    cookie_io_functions_t fn{};
-    fn.read = cookie_read;
-    fn.write = cookie_write;
-    fn.seek = cookie_seek;
-    fn.close = cookie_close;
-    std::FILE *f = fopencookie(vf, "rb", fn);
-    if (!f) {
-        delete vf;
-        return std::fopen(host_path.c_str(), "rb");
-    }
-    std::setvbuf(f, nullptr, _IONBF, 0);
     std::fprintf(stderr, "[vfs] %s: %zu entradas sustituidas, tamanio virtual %llu B\n",
-                 stem.c_str(), applied, static_cast<unsigned long long>(vf->size));
-    return f;
+                 stem.c_str(), applied,
+                 static_cast<unsigned long long>(impl->size));
+    return vf;
 }
 
-std::FILE *vfs_open_readonly(const std::string &host_path) {
+std::shared_ptr<VfsFile> vfs_open_readonly(const std::string &host_path) {
     return vfs_open_with_root(host_path, vfs_mods_root(), nullptr);
 }
 

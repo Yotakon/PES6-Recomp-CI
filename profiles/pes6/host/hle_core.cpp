@@ -42,6 +42,8 @@ std::uint32_t g_heap_next = kHeapStart;           // crece hacia arriba
 std::map<std::uint32_t, std::uint32_t> g_blocks;  // uid -> direccion
 std::uint32_t g_next_uid = 0x1000u;
 std::map<int, FILE *> g_files;
+// Ficheros virtuales (mods de .afs): read/seek sin FILE* para bionic.
+std::map<int, std::shared_ptr<VfsFile>> g_vfs;
 std::set<int> g_devices;  // fds de dispositivos (umd0:, ...) sin fichero host
 std::map<int, std::int64_t> g_async_res;
 std::map<int, std::string> g_fd_path;
@@ -485,15 +487,20 @@ int abrir_archivo(Runtime &rt, std::uint32_t path_ptr, int flags) {
     const std::string host = translate(path);
     const char *mode = (flags & 3) == 1 ? "rb" : (flags & 3) == 2 ? "wb" : "rb+";
     // Solo lectura: pasa por el VFS de mods (0_text.afs, 0_sound.afs...).
-    FILE *f = std::strcmp(mode, "rb") == 0 ? vfs_open_readonly(host)
-                                           : std::fopen(host.c_str(), mode);
-    if (f == nullptr) {
-        std::fprintf(stderr, "[hle] open FAIL '%s' -> %s (flags %d)\n",
-                     path.c_str(), host.c_str(), flags);
-        return -1;
+    std::shared_ptr<VfsFile> vf;
+    FILE *f = nullptr;
+    if (std::strcmp(mode, "rb") == 0) vf = vfs_open_readonly(host);
+    if (!vf) {
+        f = std::fopen(host.c_str(), mode);
+        if (f == nullptr) {
+            std::fprintf(stderr, "[hle] open FAIL '%s' -> %s (flags %d)\n",
+                         path.c_str(), host.c_str(), flags);
+            return -1;
+        }
     }
     const int fd = g_next_fd++;
-    g_files[fd] = f;
+    if (vf) g_vfs[fd] = std::move(vf);
+    else g_files[fd] = f;
     g_fd_path[fd] = path;
     std::fprintf(stderr, "[hle] open '%s' fd=%d\n", path.c_str(), fd);
     if (path.size() >= 8u && path.compare(path.size() - 8u, 8u, "over.afs") == 0) {
@@ -511,11 +518,21 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
         return static_cast<std::int64_t>(len);
     }
     const auto it = g_files.find(fd);
-    if (it == g_files.end()) return -1;
+    const auto vit = g_vfs.find(fd);
+    if (it == g_files.end() && vit == g_vfs.end()) return -1;
     auto *dst = rt.memory().raw_pointer(dst_addr, len);
     if (dst == nullptr) return -1;
-    const long inicio = std::ftell(it->second);
-    const std::size_t got = std::fread(dst, 1, len, it->second);
+    long inicio = 0;
+    std::size_t got = 0;
+    if (vit != g_vfs.end()) {
+        inicio = static_cast<long>(vit->second->tell());
+        const std::int64_t r = vit->second->read(dst, len);
+        if (r < 0) return -1;
+        got = static_cast<std::size_t>(r);
+    } else {
+        inicio = std::ftell(it->second);
+        got = std::fread(dst, 1, len, it->second);
+    }
     const long fin = inicio + static_cast<long>(got);
     bool por_indice = false;
     const auto oi = g_overlay_index.find(fd);
@@ -552,6 +569,15 @@ std::int64_t leer_archivo(Runtime &rt, int fd, std::uint32_t dst_addr,
 }
 
 std::int64_t buscar_archivo(int fd, std::int32_t off, int whence) {
+    const auto vit = g_vfs.find(fd);
+    if (vit != g_vfs.end()) {
+        const std::int64_t pos = vit->second->seek(off, whence);
+        if (std::getenv("PES6_IO_LOG")) {
+            std::fprintf(stderr, "[io] seek(vfs) fd=%d off=%d whence=%d -> %lld\n",
+                         fd, off, whence, static_cast<long long>(pos));
+        }
+        return pos;
+    }
     const auto it = g_files.find(fd);
     if (it == g_files.end()) return -1;
     std::fseek(it->second, off, whence);
@@ -569,6 +595,7 @@ std::int64_t cerrar_archivo(int fd) {
         std::fclose(it->second);
         g_files.erase(it);
     }
+    g_vfs.erase(fd);
     g_fd_path.erase(fd);
     g_devices.erase(fd);
     // No borrar g_async_res: el juego hace sceIoCloseAsync y luego
@@ -1550,6 +1577,10 @@ void pes6_install_core_hle(Runtime &rt) {
         ret0(c, static_cast<std::uint32_t>(got));
     });
     rt.register_hle("IoFileMgrForUser", 0x42EC03ACu, [](Runtime &rt, AllegrexContext &c) {
+        if (g_vfs.count(static_cast<int>(c.gpr[4])) != 0) {
+            ret0(c, static_cast<std::uint32_t>(-1));  // VFS de solo lectura
+            return;
+        }
         const auto it = g_files.find(static_cast<int>(c.gpr[4]));
         if (it == g_files.end()) { ret0(c, static_cast<std::uint32_t>(-1)); return; }
         const std::uint32_t len = c.gpr[6];

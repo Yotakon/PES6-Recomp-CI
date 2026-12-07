@@ -2,6 +2,9 @@
 //   g++ -std=c++20 -O1 -I profiles/pes6/host tools/vfs_test.cpp \
 //       profiles/pes6/host/vfs.cpp -o /tmp/vfs_test
 //   /tmp/vfs_test /ruta/e_text.afs
+//
+// El VFS ya no usa FILE* (bionic no tiene fopencookie): la API devuelve un
+// VfsFile con read/seek/tell/size y el HLE de IO lo consulta directamente.
 #include <sys/stat.h>
 
 #include <cstdint>
@@ -10,6 +13,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <vector>
 
 #include "vfs.hpp"
@@ -22,10 +26,26 @@ static int g_fail = 0;
         else { std::printf("ok: %s\n", msg); }                        \
     } while (0)
 
-static std::vector<std::uint8_t> read_all(std::FILE *f, std::uint64_t off, std::size_t n) {
+using VfsPtr = std::shared_ptr<ppsrecomp::VfsFile>;
+
+static std::vector<std::uint8_t> read_vfs(VfsPtr f, std::uint64_t off,
+                                          std::size_t n) {
     std::vector<std::uint8_t> b(n);
+    if (!f || f->seek(static_cast<std::int64_t>(off), SEEK_SET) < 0) return {};
+    const std::int64_t got = f->read(b.data(), n);
+    if (got < 0) return {};
+    b.resize(static_cast<std::size_t>(got));
+    return b;
+}
+
+static std::vector<std::uint8_t> read_file(const std::string &path,
+                                           std::uint64_t off, std::size_t n) {
+    std::vector<std::uint8_t> b(n);
+    std::FILE *f = std::fopen(path.c_str(), "rb");
+    if (!f) return {};
     std::fseek(f, static_cast<long>(off), SEEK_SET);
     const std::size_t got = std::fread(b.data(), 1, n, f);
+    std::fclose(f);
     b.resize(got);
     return b;
 }
@@ -37,13 +57,18 @@ int main(int argc, char **argv) {
     const fs::path root = fs::temp_directory_path() / "pes6_vfs_test";
     fs::remove_all(root);
 
-    // 1) Sin mods: fichero normal, tamano identico.
+    struct stat st {};
+    if (::stat(afs.c_str(), &st) != 0) {
+        std::fprintf(stderr, "no existe %s\n", afs.c_str());
+        return 2;
+    }
+    const long orig_size = static_cast<long>(st.st_size);
+
+    // 1) Sin mods: no hay VFS (el llamante usa fopen normal).
     std::size_t rep = 99;
-    std::FILE *plain = psprecomp::vfs_open_with_root(afs, root.string(), &rep);
-    CHECK(plain && rep == 0, "sin mods devuelve el fichero normal");
-    std::fseek(plain, 0, SEEK_END);
-    const long orig_size = std::ftell(plain);
-    auto table = read_all(plain, 0, 0x100);
+    VfsPtr plain = psprecomp::vfs_open_with_root(afs, root.string(), &rep);
+    CHECK(!plain && rep == 0, "sin mods no se crea VFS");
+    auto table = read_file(afs, 0, 0x100);
     std::uint32_t t[64];
     std::memcpy(t, table.data(), 0x100);
 
@@ -61,13 +86,11 @@ int main(int argc, char **argv) {
     fs::create_directories(root / "_off" / "afs" / stem);
     std::ofstream(root / "_off" / "afs" / stem / "00002.bin", std::ios::binary) << "x";
 
-    std::FILE *v = psprecomp::vfs_open_with_root(afs, root.string(), &rep);
+    VfsPtr v = psprecomp::vfs_open_with_root(afs, root.string(), &rep);
     CHECK(v && rep == 2, "dos entradas sustituidas (el mod _off se ignora)");
-    std::fseek(v, 0, SEEK_END);
-    const long vsize = std::ftell(v);
-    CHECK(vsize > orig_size, "el fichero virtual crece");
+    CHECK(v && v->size() > static_cast<std::uint64_t>(orig_size), "el fichero virtual crece");
 
-    auto vt = read_all(v, 0, 0x100);
+    auto vt = read_vfs(v, 0, 0x100);
     std::uint32_t nt[64];
     std::memcpy(nt, vt.data(), 0x100);
     CHECK(nt[0] == t[0] && nt[1] == t[1], "entrada 0 intacta en la tabla");
@@ -76,36 +99,34 @@ int main(int argc, char **argv) {
     CHECK(nt[3] == (0x1000 + 7 + 0x7FF) / 0x800, "entrada 1: el mod 'b' gana (2 bloques)");
     CHECK(nt[7] == 1, "entrada 3: 1 bloque");
 
-    auto e1 = read_all(v, std::uint64_t(nt[2]) * 0x800, nt[3] * 0x800);
+    auto e1 = read_vfs(v, std::uint64_t(nt[2]) * 0x800, nt[3] * 0x800);
     bool ok1 = e1.size() == nt[3] * 0x800u;
     for (std::size_t i = 0; ok1 && i < e1.size(); ++i) {
         const std::uint8_t want = i < b1.size() ? 0xBB : 0x00;
         if (e1[i] != want) ok1 = false;
     }
     CHECK(ok1, "contenido de la entrada 1 = mod b + relleno de ceros");
-    auto e3 = read_all(v, std::uint64_t(nt[6]) * 0x800, 0x800);
+    auto e3 = read_vfs(v, std::uint64_t(nt[6]) * 0x800, 0x800);
     CHECK(e3.size() == 0x800 && e3[0] == 0xCC && e3[99] == 0xCC && e3[100] == 0,
           "entrada 3 = mod a + relleno");
 
     // 3) Una entrada no sustituida es identica byte a byte (entrada 2).
-    auto o2 = read_all(plain, std::uint64_t(t[4]) * 0x800, t[5] * 0x800);
-    auto v2 = read_all(v, std::uint64_t(nt[4]) * 0x800, nt[5] * 0x800);
+    auto o2 = read_file(afs, std::uint64_t(t[4]) * 0x800, t[5] * 0x800);
+    auto v2 = read_vfs(v, std::uint64_t(nt[4]) * 0x800, nt[5] * 0x800);
     CHECK(!o2.empty() && o2 == v2, "entrada 2 identica a la original");
 
     // 4) Lecturas cruzando segmentos y seek relativo/final.
     const std::uint64_t tbl = std::uint64_t(t[0]) * 0x800;
-    auto cross_o = read_all(plain, tbl - 64, 256);
-    auto cross_v = read_all(v, tbl - 64, 256);
+    auto cross_o = read_file(afs, tbl - 64, 256);
+    auto cross_v = read_vfs(v, tbl - 64, 256);
     CHECK(cross_o.size() == 256 && cross_o.size() == cross_v.size() &&
               std::memcmp(cross_o.data() + 64, cross_v.data() + 64, 192) == 0,
           "lectura que cruza tabla/datos coincide fuera de la tabla");
-    std::fseek(v, -16, SEEK_END);
-    CHECK(std::ftell(v) == vsize - 16, "seek desde el final");
+    CHECK(v->seek(-16, SEEK_END) == static_cast<std::int64_t>(v->size()) - 16,
+          "seek desde el final");
     char tail[32];
-    CHECK(std::fread(tail, 1, 32, v) == 16, "lectura al final devuelve solo lo que queda");
+    CHECK(v->read(tail, 32) == 16, "lectura al final devuelve solo lo que queda");
 
-    std::fclose(v);
-    std::fclose(plain);
     fs::remove_all(root);
     std::printf(g_fail ? "\n%d fallos\n" : "\ntodo correcto\n", g_fail);
     return g_fail ? 1 : 0;

@@ -157,9 +157,9 @@ struct AvcStreamDecoder::Impl {
             finish(true);
             return;
         }
-        AMediaFormat_setString(fmt, AMEDIAFORMAT_KEY_MIME, "video/avc");
-        AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_WIDTH, static_cast<std::int32_t>(video.width));
-        AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_HEIGHT, static_cast<std::int32_t>(video.height));
+        AMediaFormat_setString(fmt, "mime", "video/avc");
+        AMediaFormat_setInt32(fmt, "width", static_cast<std::int32_t>(video.width));
+        AMediaFormat_setInt32(fmt, "height", static_cast<std::int32_t>(video.height));
         if (!video.sps.empty()) AMediaFormat_setBuffer(fmt, "csd-0", video.sps.data(), video.sps.size());
         if (!video.pps.empty()) AMediaFormat_setBuffer(fmt, "csd-1", video.pps.data(), video.pps.size());
         if (AMediaCodec_configure(codec, fmt, window, nullptr, 0) != AMEDIA_OK ||
