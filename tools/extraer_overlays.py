@@ -113,11 +113,12 @@ class Overlay:
 
     @property
     def text_base(self):
-        # El cargador copia el MWo3 a `load` y el texto empieza 0x40 B despues
-        # (la cabecera util ocupa 0x40; los otros 0x40 del fichero son relleno).
-        # Evidencia: los lui/addiu del propio modulo apuntan a data en
-        # load+0x40+text y el campo `end` del MWo3 coincide exacto.
-        return self.load + HUECO_DATOS
+        # El cargador copia el fichero entero (cabecera MWo3 de 0x80 B + texto +
+        # datos, contiguos) a `load`: el texto empieza en load+0x80.
+        # Evidencia (RAM de PPSSPP a los 14 s, bootset): los destinos de los jal
+        # del modulo caen en prologos con base load+0x80 (29/41) y no con
+        # load+0x40 (1/41), y la tabla de saltos queda en load+0x80+offset.
+        return self.load + CABECERA
 
     @property
     def data_addr(self):
