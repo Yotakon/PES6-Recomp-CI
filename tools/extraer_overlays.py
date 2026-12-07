@@ -639,7 +639,11 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
             direcciones = sorted(set(_semillas_desde_main(ov, main_csv))
                                  | _semillas_prologos(elf, ov))
         else:
-            direcciones = sorted(ov.funcs)
+            # Las funciones heuristicas se completan con los destinos que el
+            # EBOOT llama dentro del overlay: hojas diminutas (`lui; jr ra; sb`)
+            # no las detecta la heuristica y quedaban sin AOT
+            # (`No recompiled function registered at 0x08AB4470`).
+            direcciones = sorted(set(ov.funcs) | set(_semillas_desde_main(ov, main_csv)))
         if direcciones:
             with open(semillas, "w") as fh:
                 for addr in direcciones:
@@ -949,6 +953,14 @@ def main():
         if a.sin_analizar:
             sys.exit("--generar-aot necesita el mapa de funciones (sin "
                      "--sin-analizar)")
+        # Los destinos EBOOT->overlay deben existir antes de elegir semillas
+        # (en un modo --solo el CSV de salida aun no se habia escrito).
+        os.makedirs(outdir, exist_ok=True)
+        escribir_csv(os.path.join(outdir, "main_a_ovl.csv"),
+                     ["veces", "target", "candidatos", "funcion", "zona",
+                      "desde_aot"],
+                     [(f[0], "0x%08X" % f[1], f[2], f[3], f[4], f[5])
+                      for f in filas_main])
         generar_aot(overlays, a.generar_aot, a.psp_recomp,
                     int(a.span, 0), a.verbose, a.semillas_main,
                     solo=bool(a.solo),
