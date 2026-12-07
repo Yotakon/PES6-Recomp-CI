@@ -261,19 +261,22 @@ void add_thread(Game &game, std::uint32_t uid, std::uint32_t pc, std::uint32_t s
 }
 
 #if !PES6_ANDROID_HAS_GAME
-// El APK shell no ejecuta el juego, pero enlaza igualmente todo el host. Esto
-// detecta en CI una fuente olvidada en CMake antes de compilar el APK jugable.
-[[maybe_unused]] void force_link_game_host() {
-    (void)&psprecomp::pes6_install_core_hle;
-    (void)&psprecomp::pes6_install_audio_hle;
-    (void)&psprecomp::pes6_install_ge;
-    (void)&psprecomp::pes6_register_leaf_returns;
-    (void)&psprecomp::pes6_install_input;
-    (void)&psprecomp::pes6_hook_overlay_mount;
-    (void)&psprecomp::register_generated_functions;
-    (void)&psprecomp::register_pes6_hle;
-    (void)&psprecomp::register_pes6_resume;
-}
+// El APK shell no ejecuta el juego, pero enlaza igualmente todo el host. Las
+// variables volatile conservan la reubicacion de cada instalador, asi que el
+// enlazador detecta en CI cualquier fuente olvidada en CMake antes de compilar
+// el APK jugable.
+using InstallFn = void (*)(psprecomp::Runtime &);
+using HookFn = void (*)(psprecomp::Runtime &, psprecomp::AllegrexContext &,
+                        std::uint32_t);
+[[maybe_unused]] volatile InstallFn g_link_core = &psprecomp::pes6_install_core_hle;
+[[maybe_unused]] volatile InstallFn g_link_audio = &psprecomp::pes6_install_audio_hle;
+[[maybe_unused]] volatile InstallFn g_link_ge = &psprecomp::pes6_install_ge;
+[[maybe_unused]] volatile InstallFn g_link_leaves = &psprecomp::pes6_register_leaf_returns;
+[[maybe_unused]] volatile InstallFn g_link_input = &psprecomp::pes6_install_input;
+[[maybe_unused]] volatile InstallFn g_link_generated = &psprecomp::register_generated_functions;
+[[maybe_unused]] volatile InstallFn g_link_hle = &psprecomp::register_pes6_hle;
+[[maybe_unused]] volatile InstallFn g_link_resume = &psprecomp::register_pes6_resume;
+[[maybe_unused]] volatile HookFn g_link_overlay = &psprecomp::pes6_hook_overlay_mount;
 #endif
 
 void start_game() {
