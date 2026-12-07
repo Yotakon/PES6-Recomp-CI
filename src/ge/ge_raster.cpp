@@ -176,7 +176,15 @@ const std::uint8_t *resolve_region(std::uint32_t address, std::size_t length,
 // Los registros de direccion del GE solo guardan 24/28 bits. Los datos de PES 6
 // viven en RAM (0x08......) o, para algunas listas, en EDRAM (0x04......); se
 // elige la region donde la palabra es legible. Si ninguna responde se asume RAM.
+// Registro BASE (0x10) vigente: el GE forma las direcciones con los bits 16-19
+// de BASE como bits 24-27 (0x04 = EDRAM, 0x08 = RAM) mas el offset de 24 bits.
+std::uint32_t g_base_reg = 0u;
+
 std::uint32_t guest_address_for(std::uint32_t imm) {
+    if ((g_base_reg & 0x000F0000u) != 0u) {
+        const std::uint32_t exact = ((g_base_reg & 0x000F0000u) << 8u) | (imm & 0x00FFFFFFu);
+        if (read_exact(exact, 4u) != nullptr) return exact;
+    }
     const std::uint32_t ram = 0x08000000u | imm;
     if (read_exact(ram, 4u) != nullptr) return ram;
     const std::uint32_t edram = 0x04000000u | imm;
@@ -936,6 +944,7 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
     g_stats.used_vertex_color = false;
     g_stats.used_texture_color = false;
 
+    g_base_reg = regs[0x10] & 0x00FFFFFFu;
     Segment current{cmds, len, 0u};
     std::vector<Segment> returns;
     std::uint32_t vaddr = guest_address_for(regs[0x01] & 0x00FFFFFFu);
@@ -963,6 +972,7 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
         const std::uint32_t opcode = word >> 24u;
         const std::uint32_t imm = word & 0x00FFFFFFu;
         regs[opcode] = imm;
+        if (opcode == 0x10u) g_base_reg = imm;
         if (trace) {
             std::fprintf(stderr, "[raster-trace] op=%02X imm=%06X pc=%zu\n", opcode,
                          imm, current.pc - 4u);

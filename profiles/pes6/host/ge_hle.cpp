@@ -97,9 +97,7 @@ void rasterize_captured(psprecomp::Runtime &rt, const CapturedList &captured,
     pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
 #else
     // Sin backend Vulkan no hay `ge_present` enlazado (CI x86_64 sin Vulkan).
-    (void)id;
-    (void)list;
-    return;
+    // Con PES6_GE_RASTER_SCRATCH=1 se sigue en modo de prueba (sin presentador).
 #endif
     // Con PES6_GE_RASTER_SCRATCH=1 se rasteriza aunque el juego aun no haya
     // llamado a sceDisplaySetFrameBuf, sobre un framebuffer 512x272 5551 de
