@@ -391,3 +391,22 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
   verificar que bits extra espera el juego (`sub_08994E68` y HLE de `sceCtrl`).
 - **Menu launcher/overlay**: concepto de pantalla de configuracion previa al
   juego y boton flotante/combo para abrirla en partida; no entra en 1.0.0.
+
+## Primeras pruebas en dispositivo (2026-12-07, moto g100, Android 12)
+
+- Log en `Descargas/PES6Recomp_log.txt`: estado Kotlin (`[app]`), `[crash]` con
+  senal y backtrace nativo, ejecucion anterior conservada y traza `[seq]`.
+- Cierre al arrancar: desbordamiento de pila. El encadenado AOT
+  (`invoke_chained_call`, hasta 48 niveles entre `recomp_unit_0037/0038`, codigo
+  `-O0`) agotaba la pila de ~1 MiB del hilo de `SDL_main`. Corregido: el host
+  corre en un hilo de 512 MB (`e9dc7bd`).
+- Con la pila corregida el juego corre sin caerse, pero quedaba en `estado=0`
+  (~1 frame/s, 3 listas GE por segundo): el NID `0x9C6EAAD7` es
+  `sceDisplayGetVcount`, no una espera de vblank. Dormir en cada llamada y no
+  devolver un contador creciente dejaba el tiempo de frame del juego en 0.
+  Corregido en `0f19248` (contador `now_us()/16666` sin bloquear).
+- Auditoria de NID del HLE (hilos, semaforos, event flags, IO, audio, sas,
+  atrac, mpeg, umd, utils): el resto coincide con la tabla de NID de PSP.
+- Sin llamadas a stubs provisionales (`[hle-stub]`) en los primeros 30 s.
+- Siguiente: ver con el APK posterior a `0f19248` si `[seq]` cambia de estado y
+  si aparecen lecturas de `over.afs` (montaje de overlays).

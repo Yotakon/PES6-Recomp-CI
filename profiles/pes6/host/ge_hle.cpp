@@ -310,8 +310,16 @@ CapturedList capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
         std::fprintf(stderr, "[ge] volcada %s (%zu palabras)\n", path.c_str(),
                      words);
     }
-    std::fprintf(stderr, "[ge] %s id=%u list=0x%08X stall=0x%08X %s\n", tag, id,
-                 list, stall, stats.json(static_cast<std::uint32_t>(got)).c_str());
+    // Solo las primeras listas llevan el JSON de estadisticas (varios cientos de
+    // bytes cada una): a 3 listas por frame llenaban el log de Android en minutos.
+    static unsigned s_logged = 0;
+    if (s_logged < 40u) {
+        ++s_logged;
+        std::fprintf(stderr, "[ge] %s id=%u list=0x%08X stall=0x%08X %s\n", tag, id,
+                     list, stall, stats.json(static_cast<std::uint32_t>(got)).c_str());
+    } else if ((++s_logged % 600u) == 0u) {
+        std::fprintf(stderr, "[ge] %u listas procesadas (ultima id=%u)\n", s_logged, id);
+    }
     if (const char *trace = std::getenv("PES6_GE_TRACE")) {
         const long limit = std::strtol(trace, nullptr, 0);
         if (limit > 0) {
