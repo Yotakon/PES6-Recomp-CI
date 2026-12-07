@@ -474,3 +474,36 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
   hook (`set_runtime_pre_import_hook`); se corrigio en `2bce371`.
 - **Icono**: aro dorado simetrico, generado por `tools/generar_icono.py` desde
   `tools/icono_fuente.png` (el medallon va dentro de la zona segura de 66/108).
+
+
+## Aprendido el 2026-12-07 (tarde): overlays, GE y pruebas
+
+- **Overlays MWo3**: cabecera de 0x80 B; el texto real empieza en `load+0x80`
+  (no `+0x40`). `tools/extraer_overlays.py` y las semillas
+  (`tools/semillas_desde_overlays.py`, `analysis/pes6_semillas_auto.csv`, 8543)
+  lo usan asi. Un destino sin registrar en el AOT corrompe el estado en
+  silencio: la solucion son semillas, no parches.
+- **Android necesita el hook de llamadas encadenadas**
+  (`set_runtime_pre_chained_call_hook` -> `pes6_hook_overlay_mount`), igual que
+  el host nativo; sin el, `No recompiled function registered at 0x08D18E68`.
+- **Lecturas fuera de RAM**: PPSSPP devuelve 0; el host hace lo mismo con
+  `GuestMemory::tolerate_invalid` (submodulo `e4515cc`).
+- **GE finish callback**: el 4o argumento de `sceGeListEnQueue` es un
+  `PspGeListArgs*`, no el argumento del callback. Pasarlo hacia que el callback
+  hiciera `jalr` a basura al pulsar un boton (`Unsupported Allegrex instruction
+  0x00000000 at 0x089D62E8`). Ahora siempre se usa el `finish_arg` de
+  `sceGeSetCallback` (`ge_hle.cpp`).
+- **Por que no se vio en pruebas**: el host nativo no tenia entrada. Ahora
+  `PES6_PAD_MASK` (hex, ej. 4000 = Cruz), `PES6_PAD_START_MS`,
+  `PES6_PAD_PERIOD_MS` y `PES6_PAD_HOLD_MS` simulan pulsaciones en
+  `pes6_native`. Regla: toda prueba local debe correrse tambien con entrada.
+- **Carpeta de la app**: `PES6Recomp/` en la raiz del almacenamiento con
+  `assets/` y `logs/` (`PES6Recomp_log.txt`, `pes6.log`, `pes6_app.log`);
+  requiere acceso a todos los archivos (API >= 30). Respaldo: `filesDir`.
+- **CI**: `android.yml` solo se dispara con cambios en `android/**` y
+  `src/ge/ge_vulkan|ge_present`; un cambio solo en `profiles/pes6/host/*.cpp` no
+  lo lanza: usar `gh workflow run android.yml`. Los commits solo de
+  documentacion llevan `[skip ci]`.
+- **Pendiente decidido**: probar la version Android de verdad compilando
+  x86_64 y ejecutandola en un emulador Android con KVM en GitHub Actions
+  (toque en pantalla, capturas y logs sin usar el movil). Aun no implementado.
