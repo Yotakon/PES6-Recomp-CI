@@ -1,0 +1,116 @@
+name: boot-trace
+
+# Compila pes6_native x86_64 con el corpus principal y el AOT de overlays y lo
+# ejecuta para ver donde se detiene el arranque. Solo usa el ELF y over.afs del
+# release; sin 0_text.afs/0_sound.afs/pes6.pmf el juego se detendra en la
+# primera lectura de esos ficheros. Si estan en el release, se descargan.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release con pes6_EBOOT.ELF y pes6_over.afs"
+        required: false
+        default: corpus
+        type: string
+      dispatches:
+        description: "Despachos a ejecutar (--run)"
+        required: false
+        default: "200000000"
+        type: string
+      input_script:
+        description: "Guion PES6_INPUT_SCRIPT (ruta en el repo, opcional)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Dependencias
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build g++ python3 python3-pip glslang-tools
+          python3 -m pip install --quiet --break-system-packages capstone
+
+      - name: Framework host (psp_recomp)
+        run: |
+          cmake -S third_party/PSPRecomp -B build/fw -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=""
+          ninja -C build/fw -j2 psp_recomp
+
+      - name: Assets del release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets corpus
+          for f in pes6_EBOOT.ELF pes6_over.afs; do
+            gh release download "$TAG" --pattern "$f" --dir assets \
+              -R "$GITHUB_REPOSITORY" --clobber
+          done
+          # Opcionales: si no estan, el arranque se detiene al pedirlos.
+          for f in 0_text.afs 0_sound.afs e_text.afs pes6.pmf; do
+            gh release download "$TAG" --pattern "$f" --dir assets \
+              -R "$GITHUB_REPOSITORY" --clobber 2>/dev/null \
+              && echo "asset opcional: $f" || echo "sin $f en el release"
+          done
+          ls -l assets
+
+      - name: Corpus principal (ELF + semillas)
+        run: |
+          set -euo pipefail
+          mkdir -p profiles/pes6/generated
+          build/fw/psp_recomp assets/pes6_EBOOT.ELF --auto profiles/pes6/generated \
+            0x08804000 8192 profiles/pes6/analysis/pes6_semillas_auto.csv
+          test -f profiles/pes6/generated/generated_registry.cpp
+
+      - name: AOT de overlays
+        run: |
+          set -euo pipefail
+          python3 tools/extraer_overlays.py --afs assets/pes6_over.afs \
+            --eboot assets/pes6_EBOOT.ELF \
+            --manifiesto-esperado corpus/overlays_esperado.json
+          PSP_RECOMP=build/fw/psp_recomp \
+            bash profiles/pes6/overlays/scripts/generar_aot.sh
+          python3 profiles/pes6/overlays/scripts/verificar_aot.py \
+            --esperado corpus/overlays_esperado.json \
+            --generado profiles/pes6/overlays/generated/registro_overlays.json \
+            --dir profiles/pes6/overlays/generated
+
+      - name: Compilar pes6_native (x86_64)
+        run: |
+          cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DPES6_BUILD_PROFILE=ON
+          ninja -C build/host -j2 pes6_native
+
+      - name: Ejecutar arranque
+        env:
+          DISPATCHES: ${{ inputs.dispatches }}
+          SCRIPT: ${{ inputs.input_script }}
+        run: |
+          mkdir -p evidencia
+          if [ -n "$SCRIPT" ]; then export PES6_INPUT_SCRIPT="$SCRIPT"; fi
+          set +e
+          BIN=$(find build/host -name pes6_native -type f | head -n1)
+          echo "binario: $BIN"
+          timeout 5400 "$BIN" assets/pes6_EBOOT.ELF \
+            --run "$DISPATCHES" > evidencia/stdout.txt 2> evidencia/stderr.txt
+          echo "exit=$?" | tee evidencia/exit.txt
+          echo "== stdout (cola) =="; tail -n 40 evidencia/stdout.txt
+          echo "== stderr (cola) =="; tail -n 60 evidencia/stderr.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-trace
+          path: evidencia/
