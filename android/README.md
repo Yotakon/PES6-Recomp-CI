@@ -81,7 +81,7 @@ de la app: son el pegamento oficial de SDL3. El release compila con `-O2 -g0`
   `tools/misses_desde_log.py`.
 - El host corre en un hilo de 512 MB (el encadenado AOT desbordaba la pila de
   `SDL_main`).
-- El APK se publica en el release unico `app-latest`; un push nuevo no cancela
+- El APK se publica en el release unico `app-latest`; un push nuevo cancela
   el build en curso (ver `docs/PROCESO.md`).
 
 ## Limitaciones

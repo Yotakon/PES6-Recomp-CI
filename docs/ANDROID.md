@@ -24,7 +24,7 @@ del APK.
 - El APK firmado sale del workflow `android` y se publica en el release único
   `app-latest` (se reemplaza en cada build de `main`; los `app-v*` antiguos se
   borran).
-- Un push nuevo no cancela el build en curso: espera su turno (ver PROCESO.md).
+- Un push nuevo cancela el build en curso (ver PROCESO.md).
 - La app escribe `Descargas/PES6Recomp_log.txt` con estado, cierres (señal y
   backtrace nativo), la ejecución anterior y las trazas `[seq]`, `[hle-stub]`
   y `[miss]`; se analiza con `tools/leer_log.py` y `tools/misses_desde_log.py`.

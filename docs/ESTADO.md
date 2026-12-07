@@ -468,10 +468,9 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
 - **Oraculo PPSSPP**: `tools/oraculo_trazas.sh` y `tools/comparar_trazas.py`
   comparan trazas del port con PPSSPPHeadless.
 - **CI `android`**: cache de objetos AOT por hash del corpus (los builds
-  posteriores solo recompilan el host), release unico `app-latest` y, desde
-  hoy, **un push nuevo ya no cancela el build en curso**: espera su turno y solo
-  se cancela si el mensaje del commit lleva la marca de cancelacion indicada en
-  `android.yml`. Un run (`128c92f`) fallo en el enlace por un submodulo sin el
+  posteriores solo recompilan el host), release unico `app-latest` y, un push
+  nuevo vuelve a **cancelar el build en curso** (se probo dejarlo terminar y se
+  revirtio: un build obsoleto solo retrasa el siguiente). Un run (`128c92f`) fallo en el enlace por un submodulo sin el
   hook (`set_runtime_pre_import_hook`); se corrigio en `2bce371`.
 - **Icono**: aro dorado simetrico, generado por `tools/generar_icono.py` desde
   `tools/icono_fuente.png` (el medallon va dentro de la zona segura de 66/108).

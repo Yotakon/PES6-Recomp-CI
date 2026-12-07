@@ -25,10 +25,9 @@ Actions y el host de Termux.
    hash del corpus), verifica el APK y lo publica en el release único
    `app-latest` (borrando los `app-*` anteriores).
    **CI `ci`**: comprueba la cadena de host (sin corpus).
-   **Concurrencia de `android`**: un push nuevo no cancela el build en curso;
-   queda en cola (solo se conserva el último pendiente). Para detener el actual y
-   aplicar ya un cambio, el mensaje del commit debe llevar la marca de
-   cancelación definida en `android.yml`.
+   **Concurrencia de `android`**: un push nuevo cancela el build en curso
+   (y reemplaza al pendiente): un cambio de código obliga a recompilar, así que
+   terminar un build obsoleto solo retrasa el siguiente.
 
 ## Quién genera qué
 
