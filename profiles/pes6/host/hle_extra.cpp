@@ -586,7 +586,8 @@ MpegState g_mpeg;
 
 // Decoder real (hilo propio). Se recrea en cada RegistStream de video.
 constexpr const char *kPmfPath = "assets/pes6.pmf";
-constexpr int kFrameWaitMs = 250;
+constexpr int kFirstFrameWaitMs = 250;  // arranque de MediaCodec
+constexpr int kFrameWaitMs = 8;         // luego no se bloquea el scheduler
 AvcStreamDecoder g_avc;
 std::size_t g_au_index = 0u;
 AvcFrame g_last_frame;
@@ -703,7 +704,7 @@ void write_black_rgba(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_wid
 // repite el ultimo (o negro) para no parar al juego.
 void deliver_frame(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_width) {
     AvcFrame f;
-    if (avc_active() && g_avc.pop_frame(f, kFrameWaitMs)) {
+    if (avc_active() && g_avc.pop_frame(f, g_have_last_frame ? kFrameWaitMs : kFirstFrameWaitMs)) {
         g_last_frame = std::move(f);
         g_have_last_frame = true;
     }

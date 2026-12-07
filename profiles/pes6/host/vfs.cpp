@@ -2,10 +2,12 @@
 
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -70,13 +72,18 @@ std::map<std::size_t, Replacement> collect_replacements(const fs::path &root,
     for (const auto &mod : mods) {
         const fs::path dir = root / mod / "afs" / stem;
         if (!fs::is_directory(dir, ec)) continue;
+        // Orden por nombre: si dos ficheros tienen el mismo indice gana el ultimo.
+        std::vector<fs::path> files;
         for (const auto &f : fs::directory_iterator(dir, ec)) {
-            if (!f.is_regular_file(ec)) continue;
+            if (f.is_regular_file(ec)) files.push_back(f.path());
+        }
+        std::sort(files.begin(), files.end());
+        for (const auto &fp : files) {
             std::size_t idx = 0;
-            if (!parse_index(f.path().filename().string(), idx)) continue;
-            const std::uint64_t sz = f.file_size(ec);
+            if (!parse_index(fp.filename().string(), idx)) continue;
+            const std::uint64_t sz = fs::file_size(fp, ec);
             if (ec || sz == 0) continue;
-            out[idx] = Replacement{idx, f.path().string(), sz};
+            out[idx] = Replacement{idx, fp.string(), sz};
         }
     }
     return out;
@@ -193,7 +200,7 @@ std::shared_ptr<VfsFile> vfs_open_with_root(const std::string &host_path,
     if (replaced) *replaced = 0;
     const std::string stem = stem_of(host_path);
     // over.afs queda fuera: el AOT de overlays corresponde a los modulos reales.
-    const bool eligible = !stem.empty() && stem.find("over") == std::string::npos;
+    const bool eligible = !stem.empty() && stem != "over";
     std::map<std::size_t, Replacement> repl;
     if (eligible) repl = collect_replacements(mods_root, stem);
     if (repl.empty()) return nullptr;
