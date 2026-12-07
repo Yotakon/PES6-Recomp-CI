@@ -46,6 +46,7 @@ bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
+void pes6_thread_ended(std::uint32_t uid);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
 
@@ -472,6 +473,7 @@ int main(int argc, char **argv) {
                 t.wake_us = bdelay ? bwake : 0;
             } else if (t.ctx.pc == 0) {
                 t.dead = true;
+                psprecomp::pes6_thread_ended(t.uid);
             } else if (runtime.stop_reason() != "yield" &&
                        runtime.stop_reason().rfind("Dispatch limit", 0) != 0) {
                 std::printf("[hilo %u] parada: %s (pc=0x%08X)\n", t.uid,

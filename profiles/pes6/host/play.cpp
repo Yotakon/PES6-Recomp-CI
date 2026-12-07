@@ -67,6 +67,7 @@ bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
+void pes6_thread_ended(std::uint32_t uid);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
 
@@ -592,6 +593,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         thread.wake_us = bdelay ? bwake : 0;
     } else if (thread.ctx.pc == 0) {
         thread.dead = true;
+        psprecomp::pes6_thread_ended(thread.uid);
         if (thread.uid == 4096u) {
             // user_main es el hilo principal del juego: si muere, se acaba.
             set_status("user_main termino");

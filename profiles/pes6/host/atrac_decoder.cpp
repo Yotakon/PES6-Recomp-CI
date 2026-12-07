@@ -22,6 +22,8 @@ constexpr std::uint8_t kAtrac3PlusGuid[16] = {
 constexpr std::int32_t kCodecDelay = 0x170;
 
 constexpr std::uint32_t kFormatExtensible = 0xFFFE;
+constexpr std::uint32_t kFormatAtrac3 = 0x0270;
+constexpr std::int32_t kCodecDelayAtrac3 = 0x45;
 
 std::uint16_t read16(const std::uint8_t *p) {
     std::uint16_t value;
@@ -86,14 +88,29 @@ bool parse_stream(const std::uint8_t *data, std::size_t size, StreamInfo &info) 
             const std::uint16_t channels = read16(body_ptr + 2);
             const std::uint32_t sample_rate = read32(body_ptr + 4);
             const std::uint16_t block_align = read16(body_ptr + 12);
-            if (format_tag != kFormatExtensible) return false;
-            // El GUID solo esta si el chunk es WAVEFORMATEXTENSIBLE completo.
-            if (chunk_size < 40u ||
-                std::memcmp(body_ptr + 24, kAtrac3PlusGuid, sizeof(kAtrac3PlusGuid)) != 0) {
-                return false;
-            }
-            // Perfil PES 6: solo estereo 44,1 kHz con bloques de 744 B.
-            if (channels != 2u || sample_rate != kSampleRate || block_align != kBlockAlign) {
+            if (channels != 1u && channels != 2u) return false;
+            if (sample_rate != kSampleRate) return false;
+            if (block_align == 0u || block_align > 2048u) return false;
+            if (format_tag == kFormatExtensible) {
+                // El GUID solo esta si el chunk es WAVEFORMATEXTENSIBLE completo.
+                if (chunk_size < 40u ||
+                    std::memcmp(body_ptr + 24, kAtrac3PlusGuid, sizeof(kAtrac3PlusGuid)) != 0) {
+                    return false;
+                }
+                info.plus = true;
+                info.frames_per_block = static_cast<std::uint32_t>(kFramesPerBlock);
+                info.codec_delay = kCodecDelay;
+            } else if (format_tag == kFormatAtrac3) {
+                // ATRAC3: fmt de 32 B (18 + cbSize=14 de extradata).
+                if (chunk_size < 18u) return false;
+                const std::uint16_t cb = read16(body_ptr + 16);
+                if (cb > sizeof(info.extra) || chunk_size < 18u + cb) return false;
+                info.plus = false;
+                info.frames_per_block = 1024u;
+                info.codec_delay = kCodecDelayAtrac3;
+                info.extra_size = cb;
+                std::memcpy(info.extra, body_ptr + 18, cb);
+            } else {
                 return false;
             }
             info.channels = channels;
@@ -145,7 +162,7 @@ bool parse_stream(const std::uint8_t *data, std::size_t size, StreamInfo &info) 
 
     // PPSSPP: firstValidSample = 0x170 + fact[1].
     info.first_sample_offset = fact_first;
-    info.first_valid_sample = kCodecDelay + fact_first;
+    info.first_valid_sample = info.codec_delay + fact_first;
     if (info.first_valid_sample < 0) info.first_valid_sample = 0;
 
     if (fact_extended && smpl_has_loop) {
@@ -155,7 +172,7 @@ bool parse_stream(const std::uint8_t *data, std::size_t size, StreamInfo &info) 
 
     // Limite decodificable: bloques presentes x 2048 muestras.
     const std::int64_t decoded_samples =
-        static_cast<std::int64_t>(info.total_blocks) * static_cast<std::int64_t>(kFramesPerBlock);
+        static_cast<std::int64_t>(info.total_blocks) * static_cast<std::int64_t>(info.frames_per_block);
     std::int64_t valid_end;
     if (fact_present && fact_samples > 0u) {
         valid_end = static_cast<std::int64_t>(info.first_valid_sample) +
@@ -169,9 +186,9 @@ bool parse_stream(const std::uint8_t *data, std::size_t size, StreamInfo &info) 
 
     if (smpl_has_loop) {
         const std::uint32_t loop_start =
-            static_cast<std::uint32_t>(static_cast<std::int64_t>(smpl_start) + kCodecDelay);
+            static_cast<std::uint32_t>(static_cast<std::int64_t>(smpl_start) + info.codec_delay);
         const std::uint32_t loop_end =
-            static_cast<std::uint32_t>(static_cast<std::int64_t>(smpl_end) + kCodecDelay);
+            static_cast<std::uint32_t>(static_cast<std::int64_t>(smpl_end) + info.codec_delay);
         if (loop_start < loop_end && loop_end <= static_cast<std::uint32_t>(valid_end)) {
             info.has_loop = true;
             info.loop_start = loop_start;
@@ -186,6 +203,7 @@ Stream::~Stream() { close(); }
 
 Stream::Stream(Stream &&other) noexcept
     : decoder_(other.decoder_),
+      decoder3_(other.decoder3_),
       info_(other.info_),
       decode_pos_(other.decode_pos_),
       valid_end_(other.valid_end_),
@@ -218,6 +236,7 @@ Stream &Stream::operator=(Stream &&other) noexcept {
     planes_[1] = other.planes_[1];
     block_pcm_ = other.block_pcm_;
     other.decoder_ = nullptr;
+    other.decoder3_ = nullptr;
     other.planes_[0] = nullptr;
     other.planes_[1] = nullptr;
     other.block_pcm_ = nullptr;
@@ -230,8 +249,13 @@ bool Stream::open(const std::uint8_t *riff, std::size_t riff_size) {
     if (!parse_stream(riff, riff_size, info_)) return false;
 
     int block_align = info_.block_align;
-    decoder_ = atrac3p_alloc(info_.channels, &block_align);
-    if (decoder_ == nullptr) return false;
+    if (info_.plus) {
+        decoder_ = atrac3p_alloc(info_.channels, &block_align);
+        if (decoder_ == nullptr) return false;
+    } else {
+        decoder3_ = atrac3_alloc(info_.channels, &block_align, info_.extra, info_.extra_size);
+        if (decoder3_ == nullptr) return false;
+    }
 
     planes_[0] = new (std::nothrow) float[kFramesPerBlock];
     planes_[1] = new (std::nothrow) float[kFramesPerBlock];
@@ -244,7 +268,7 @@ bool Stream::open(const std::uint8_t *riff, std::size_t riff_size) {
     decode_pos_ = info_.first_valid_sample;
     valid_end_ = info_.first_valid_sample + static_cast<std::int32_t>(info_.total_samples);
     block_cursor_ = 0;
-    skip_frames_ = info_.first_valid_sample / static_cast<std::int32_t>(kFramesPerBlock);
+    skip_frames_ = info_.first_valid_sample / static_cast<std::int32_t>(info_.frames_per_block);
     loop_count_ = 0;
     block_frames_ = 0;
     return true;
@@ -254,6 +278,10 @@ void Stream::close() noexcept {
     if (decoder_ != nullptr) {
         atrac3p_free(decoder_);
         decoder_ = nullptr;
+    }
+    if (decoder3_ != nullptr) {
+        atrac3_free(decoder3_);
+        decoder3_ = nullptr;
     }
     delete[] planes_[0];
     delete[] planes_[1];
@@ -287,18 +315,22 @@ bool Stream::finished() const noexcept {
 
 bool Stream::decode_block(const std::uint8_t *block) {
     int frames = 0;
-    const int result = atrac3p_decode_frame(decoder_, planes_, &frames, block,
-                                            static_cast<int>(info_.block_align));
-    if (result < 0 || frames <= 0 || frames > static_cast<int>(kFramesPerBlock)) {
+    const int fpb = static_cast<int>(info_.frames_per_block);
+    const int result = info_.plus
+        ? atrac3p_decode_frame(decoder_, planes_, &frames, block,
+                               static_cast<int>(info_.block_align))
+        : atrac3_decode_frame(decoder3_, planes_, &frames, block,
+                              static_cast<int>(info_.block_align));
+    if (result < 0 || frames <= 0 || frames > fpb) {
         // Un bloque corrupto no debe cortar la musica: se entrega silencio y se
         // sigue con el siguiente. PPSSPP hace algo equivalente en el HLE.
         std::memset(planes_[0], 0, kFramesPerBlock * sizeof(float));
         std::memset(planes_[1], 0, kFramesPerBlock * sizeof(float));
-        frames = static_cast<int>(kFramesPerBlock);
+        frames = fpb;
     }
 
     const float *left = planes_[0];
-    const float *right = planes_[1];
+    const float *right = info_.channels == 1u ? planes_[0] : planes_[1];
     for (int i = 0; i < frames; ++i) {
         block_pcm_[i * 2] = clamp16(left[i]);
         block_pcm_[i * 2 + 1] = clamp16(right[i]);
@@ -309,7 +341,7 @@ bool Stream::decode_block(const std::uint8_t *block) {
 
 void Stream::rewind_to_loop() {
     const std::int32_t seek = static_cast<std::int32_t>(info_.loop_start);
-    std::int32_t block = seek / static_cast<std::int32_t>(kFramesPerBlock);
+    std::int32_t block = seek / static_cast<std::int32_t>(info_.frames_per_block);
     if (block < 0) block = 0;
 
     // Decodificar (y descartar) el bloque anterior ceba el solapamiento
@@ -329,7 +361,7 @@ void Stream::rewind_to_loop() {
 std::size_t Stream::decode(const std::uint8_t *frames, std::size_t bytes,
                            std::int16_t *out, std::size_t out_frames, bool &end) {
     end = false;
-    if (decoder_ == nullptr || frames == nullptr || out == nullptr || out_frames == 0u) {
+    if (!is_open() || frames == nullptr || out == nullptr || out_frames == 0u) {
         end = true;
         return 0u;
     }
@@ -366,7 +398,7 @@ std::size_t Stream::decode(const std::uint8_t *frames, std::size_t bytes,
     ++block_cursor_;
 
     const std::size_t offset =
-        static_cast<std::size_t>(decode_pos_) % kFramesPerBlock;
+        static_cast<std::size_t>(decode_pos_) % info_.frames_per_block;
     if (offset >= block_frames_) {
         end = true;
         return 0u;

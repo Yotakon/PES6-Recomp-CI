@@ -169,9 +169,9 @@ Se añade `profiles/pes6/host/hle_extra.cpp`, registrado al final de
   callbacks, alarmas, sleep/wakeup, prioridad, exit y delete de hilo.
 - **sceMpeg (24 NID)**: `Init/Finish`, `QueryMemSize`, `Create/Delete`,
   ringbuffer (`QueryMemSize/Construct/Destruct/Put/AvailableSize`), streams,
-  `InitAu/GetAvcAu/GetAtracAu`, y `AvcDecode*` con **frames negros YCbCr
-  512x272**. No hay decoder H.264: tras 900 frames `GetAvcAu` devuelve
-  `0x80618001` para cerrar la cinemática. `AtracDecode` es silencio.
+  `InitAu/GetAvcAu/GetAtracAu`, y `AvcDecode*` decodifica H.264 real con
+  `AMediaCodec` (`avc_decoder.cpp`); `AtracDecode` entrega el audio ATRAC3+ del
+  PMF (ver la fila de vídeo de la tabla de fases). Sin probar en dispositivo.
 - **Red (27 NID)**: `sceNet`, `sceNetAdhoc`, `sceNetAdhocctl`,
   `sceNetAdhocMatching` y `sceWlanDrv` son stubs definitivos. Init/Connect/
   Create/Start/Send/Recv devuelven `0x80410B01`; Term/Stop/Delete/Disconnect
@@ -410,3 +410,22 @@ Se añade un host de juego dentro del APK, sin tocar el corpus ni el HLE de
 - Sin llamadas a stubs provisionales (`[hle-stub]`) en los primeros 30 s.
 - Siguiente: ver con el APK posterior a `0f19248` si `[seq]` cambia de estado y
   si aparecen lecturas de `over.afs` (montaje de overlays).
+
+
+## Revision del HLE (2026-12-07)
+
+- **`sceKernelWaitThreadEnd`/`CB`**: ahora bloquean hasta que el hilo termina
+  (`ExitThread`, `Delete/TerminateDeleteThread` o retorno a `pc=0` en el
+  scheduler, via `pes6_thread_ended`). Hilo dormido, ya terminado o desconocido
+  devuelve 0; con timeout 0 y el hilo vivo, `0x8002012E`.
+- **Event flags**: ya eran reales (`install_thread_extras` sustituye las
+  entradas viejas); se borraron los `ret0` muertos que sobraban en `hle_core.cpp`.
+- **ATRAC**: el decoder acepta ATRAC3+ y ATRAC3 (fmt `0x270`, 1024 muestras por
+  bloque, retardo 0x45), mono o estereo, 44.100 Hz y cualquier `block_align`
+  hasta 2048. La salida es siempre estereo s16 (el mono se duplica). Lo que no
+  sea ATRAC3/3+ a 44.100 Hz sigue en silencio.
+- **MsgDialog/OSK**: permanecen en estado 2 un tiempo minimo (0,4 s y 0,3 s)
+  antes de pasar a 3; MsgDialog escribe `buttonPressed` (Si/OK, o No si el
+  dialogo Si/No marca "No por defecto"). Siguen sin dibujarse ni leer entrada.
+- Sin probar en dispositivo; compilacion verificada con `-fsyntax-only` de
+  `hle_core`, `hle_extra`, `hle_audio`, `pmf_audio`, `atrac_decoder` y `main`.

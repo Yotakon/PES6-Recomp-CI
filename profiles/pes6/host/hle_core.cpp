@@ -432,6 +432,18 @@ std::uint64_t siguiente_vblank() {
 struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
 std::map<std::uint32_t, ThreadInfo> g_threads;
 std::map<std::uint32_t, std::uint32_t> g_thread_priority;
+// Fin de hilos: sceKernelWaitThreadEnd bloquea hasta que el hilo termina.
+std::set<std::uint32_t> g_thread_started;
+std::set<std::uint32_t> g_thread_done;
+std::map<std::uint32_t, std::vector<std::uint32_t>> g_thread_end_waiters;
+void thread_finish(std::uint32_t uid) {
+    g_thread_started.erase(uid);
+    g_thread_done.insert(uid);
+    auto it = g_thread_end_waiters.find(uid);
+    if (it == g_thread_end_waiters.end()) return;
+    for (std::uint32_t w : it->second) g_woken.push_back(w);
+    g_thread_end_waiters.erase(it);
+}
 
 struct EventFlagState {
     std::uint32_t attr = 0;
@@ -1104,6 +1116,8 @@ bool pes6_overlay_loader_probe(Runtime &rt, std::uint32_t gp) {
     return ejecutado && (texto_en_load || texto_en_load80 || cabecera_en_load);
 }
 
+void pes6_thread_ended(std::uint32_t uid) { thread_finish(uid); }
+
 bool pes6_take_woken(std::uint32_t *uid) {
     if (g_woken.empty()) return false;
     *uid = g_woken.front();
@@ -1288,6 +1302,28 @@ void install_thread_extras(Runtime &rt) {
         c.gpr[2] = 0u;
     });
 
+    // sceKernelWaitThreadEnd(+CB): bloquea hasta que el hilo termina.
+    for (std::uint32_t nid : {0x278C0DF5u, 0x840E8133u}) {
+        rt.register_hle("ThreadManForUser", nid, [](Runtime &rt, AllegrexContext &c) {
+            const std::uint32_t uid = c.gpr[4];
+            if (g_thread_started.count(uid) == 0u || g_thread_done.count(uid) != 0u) {
+                c.gpr[2] = 0u;  // dormido, terminado o desconocido: estado de salida 0
+                return;
+            }
+            const std::uint32_t timeout_ptr = c.gpr[5];
+            if (timeout_ptr != 0u && rt.memory().load32(timeout_ptr) == 0u) {
+                c.gpr[2] = 0x8002012Eu;  // timeout 0 y el hilo sigue vivo
+                return;
+            }
+            g_thread_end_waiters[uid].push_back(
+                static_cast<std::uint32_t>(runtime_thread_uid()));
+            g_block = {true, false, 0u, 0u,
+                       static_cast<std::uint32_t>(runtime_thread_uid())};
+            rt.request_yield();
+            c.gpr[2] = 0u;
+        });
+    }
+
     // Callbacks y alarmas: se aceptan y se registran; CheckCallback los ejecuta.
     rt.register_hle("ThreadManForUser", 0xE81CAF8Fu, [](Runtime &rt, AllegrexContext &c) {
         const std::uint32_t uid = g_next_callback++;
@@ -1344,6 +1380,7 @@ void install_thread_extras(Runtime &rt) {
         c.gpr[2] = 0u;
     });
     rt.register_hle("ThreadManForUser", 0xAA73C935u, [](Runtime &, AllegrexContext &c) {
+        thread_finish(static_cast<std::uint32_t>(runtime_thread_uid()));
         c.pc = 0u;
         c.gpr[2] = 0u;
     });
@@ -1351,6 +1388,7 @@ void install_thread_extras(Runtime &rt) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) {
             g_threads.erase(c.gpr[4]);
             g_thread_priority.erase(c.gpr[4]);
+            thread_finish(c.gpr[4]);
             if (c.gpr[4] == static_cast<std::uint32_t>(runtime_thread_uid())) c.pc = 0u;
             c.gpr[2] = 0u;
         });
@@ -1502,6 +1540,8 @@ void pes6_install_core_hle(Runtime &rt) {
         const std::uint32_t uid = c.gpr[4];
         const auto it = g_threads.find(uid);
         if (it != g_threads.end()) {
+            g_thread_done.erase(uid);
+            g_thread_started.insert(uid);
             // Bring-up: el hilo At3 decodifica en codigo guest y con el AOT a
             // -O0 consume ~50 s por slice. Como ATRAC3+ es silencio, se puede
             // omitir para llegar al primer frame sin 50 s por vuelta.
@@ -1535,7 +1575,7 @@ void pes6_install_core_hle(Runtime &rt) {
         }
         ret0(c);
     });
-    for (std::uint32_t nid : {0x278C0DF5u, 0xCEADEB47u, 0x68DA9E36u}) {
+    for (std::uint32_t nid : {0xCEADEB47u, 0x68DA9E36u}) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) { ret0(c); });
     }
     rt.register_hle("ThreadManForUser", 0xD6DA4BA1u, [](Runtime &, AllegrexContext &c) {
@@ -1594,8 +1634,6 @@ void pes6_install_core_hle(Runtime &rt) {
         }
         ret0(c);
     });
-    rt.register_hle("ThreadManForUser", 0x1FB15A32u, [](Runtime &, AllegrexContext &c) { ret0(c); });
-    rt.register_hle("ThreadManForUser", 0x402FCF22u, [](Runtime &, AllegrexContext &c) { ret0(c); });
     for (std::uint32_t nid : {0xCEADEB47u, 0x68DA9E36u}) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &rt, AllegrexContext &c) {
             const std::uint64_t us = c.gpr[4];

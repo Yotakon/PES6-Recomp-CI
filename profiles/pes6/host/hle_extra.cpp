@@ -29,6 +29,9 @@
 #include "psprecomp/runtime.hpp"
 
 namespace psprecomp {
+
+std::uint64_t pes6_now_us();
+
 namespace {
 
 constexpr std::uint32_t kMainModuleId = 1u;
@@ -118,6 +121,30 @@ std::uint32_t poll_status(UtilState &state) {
     case UtilState::None: return 0u;
     case UtilState::Init: state = UtilState::Running; return 2u;
     case UtilState::Running: state = UtilState::Finished; return 3u;
+    case UtilState::Finished: return 3u;
+    case UtilState::Shutdown: return 4u;
+    }
+    return 0u;
+}
+
+// Dialogos y OSK: se mantienen en estado 2 (visible) un tiempo minimo, para que
+// el juego vea al menos algunos frames con el dialogo activo antes de pasar a 3.
+constexpr std::uint64_t kMsgDialogMinUs = 400000u;
+constexpr std::uint64_t kOskMinUs = 300000u;
+std::uint64_t g_msg_start_us = 0u;
+std::uint64_t g_osk_start_us = 0u;
+
+std::uint32_t poll_status_timed(UtilState &state, std::uint64_t start_us,
+                                std::uint64_t min_us) {
+    switch (state) {
+    case UtilState::None: return 0u;
+    case UtilState::Init: state = UtilState::Running; return 2u;
+    case UtilState::Running:
+        if (pes6_now_us() - start_us >= min_us) {
+            state = UtilState::Finished;
+            return 3u;
+        }
+        return 2u;
     case UtilState::Finished: return 3u;
     case UtilState::Shutdown: return 4u;
     }
@@ -403,8 +430,15 @@ void msg_dialog_init(Runtime &rt, AllegrexContext &ctx) {
     if (params != 0u) {
         wr32(rt, params + 28u, kOk);
         const std::uint32_t mode = rd32(rt, params + 48u);
-        std::fprintf(stderr, "[hle] MsgDialog init mode=%u\n", mode);
+        const std::uint32_t options = rd32(rt, params + 56u);
+        // pspUtilityMsgDialogParams.buttonPressed: 1 = Si/OK, 2 = No. En los
+        // dialogos Si/No (opcion 0x10) se elige el valor por defecto del juego.
+        const bool yes_no = (options & 0x10u) != 0u;
+        const bool default_no = yes_no && (options & 0x100u) != 0u;
+        wr32(rt, params + 60u, default_no ? 2u : 1u);
+        std::fprintf(stderr, "[hle] MsgDialog init mode=%u opciones=0x%X\n", mode, options);
     }
+    g_msg_start_us = pes6_now_us();
     g_msg_state = UtilState::Init;
     ctx.gpr[2] = kOk;
 }
@@ -426,6 +460,7 @@ void osk_init(Runtime &rt, AllegrexContext &ctx) {
         }
         std::fprintf(stderr, "[hle] OSK init (%u campos)\n", count);
     }
+    g_osk_start_us = pes6_now_us();
     g_osk_state = UtilState::Init;
     ctx.gpr[2] = kOk;
 }
@@ -511,7 +546,7 @@ void install_utility(Runtime &rt) {
     rt.register_hle("sceUtility", 0x2AD8E239u, msg_dialog_init);
     rt.register_hle("sceUtility", 0x9A1C91D7u,
                     [](Runtime &, AllegrexContext &c) {
-                        c.gpr[2] = poll_status(g_msg_state);
+                        c.gpr[2] = poll_status_timed(g_msg_state, g_msg_start_us, kMsgDialogMinUs);
                     });
     rt.register_hle("sceUtility", 0x95FC253Bu,
                     [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
@@ -526,7 +561,7 @@ void install_utility(Runtime &rt) {
     rt.register_hle("sceUtility", 0xF6269B82u, osk_init);
     rt.register_hle("sceUtility", 0xF3F76017u,
                     [](Runtime &, AllegrexContext &c) {
-                        c.gpr[2] = poll_status(g_osk_state);
+                        c.gpr[2] = poll_status_timed(g_osk_state, g_osk_start_us, kOskMinUs);
                     });
     rt.register_hle("sceUtility", 0x4B85C861u,
                     [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
