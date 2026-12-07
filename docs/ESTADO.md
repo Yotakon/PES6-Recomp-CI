@@ -14,7 +14,7 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | 4. GE | En curso | Decodificador y backend Vulkan offscreen; falta presentación |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real y salida AAudio; ATRAC3+ silencioso |
 | 6. Video | En curso | sceMpeg HLE nulo (ciclo de vida y frames negros; sin H.264) |
-| 7. Host Android | Sin empezar | Solo bootstrap de consola |
+| 7. Host Android | En curso | APK 0.6.0 con host SDL3 (Vulkan, touch, ISO); el corpus se genera solo en CI; falta prueba en dispositivo |
 
 El proyecto esta mas cerca de "analisis + cargador + generador" que de un port
 ejecutable: falta toda la capa de plataforma y compilar/ejecutar los overlays.

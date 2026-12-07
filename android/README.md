@@ -52,8 +52,7 @@ La app acepta:
 
 - **Carpeta SAF** (recomendado): elige `PSP_GAME/USRDIR`. `AssetPreparer`
   recorre el arbol (hasta 6 niveles, tambien desde la raiz del disco) y copia
-  solo los ficheros necesarios a `filesDir/assets`. Tambien reutiliza el ELF
-  que haya dejado la pestana Generar en `files/pes6_EBOOT.ELF`.
+  solo los ficheros necesarios a `filesDir/assets`.
 - **ISO 9660** (`ACTION_OPEN_DOCUMENT`): `Iso9660.kt` lee la ISO por
   `FileChannel` posicional (sin copiarla) y extrae `PSP_GAME/USRDIR/*` y, si
   existe descifrado, `PSP_GAME/SYSDIR/EBOOT.ELF`.
