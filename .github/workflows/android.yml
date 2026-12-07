@@ -1,0 +1,292 @@
+name: android
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - "!android/**/*.md"
+      - "src/ge/ge_vulkan.*"
+      - "src/ge/ge_present.*"
+      - "profiles/pes6/host/play.cpp"
+      - "profiles/pes6/host/input.*"
+      - "third_party/PSPRecomp/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Un push nuevo cancela la compilacion en curso (y reemplaza a la pendiente):
+# cada cambio de codigo obliga a recompilar, asi que terminar un build ya
+# obsoleto solo retrasa el siguiente.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      CORPUS_TAG: corpus
+      # Repo PRIVADO con el corpus (datos del juego) y donde se publican los APK.
+      PRIV_REPO: Yotakon/PES6-Recomp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Numero de build (run + 200, para superar las builds del repo privado)
+        run: echo "BN=$((GITHUB_RUN_NUMBER + 200))" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      # NDK r27c: lo usan SDL3 y el corpus AOT. La app fija ndkVersion.
+      - uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Dependencias (cmake, ninja, glslang, binutils)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build g++ python3 python3-pip \
+            unzip glslang-tools binutils
+          python3 -m pip install --quiet --break-system-packages capstone
+
+      - name: Framework host (psp_recomp)
+        run: |
+          cmake -S third_party/PSPRecomp -B build/fw -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=""
+          ninja -C build/fw -j2 psp_recomp
+
+      # El corpus (codigo derivado del juego) se genera en CI desde los datos
+      # del release privado `corpus`; nunca se commitea.
+      - name: Corpus principal (ELF + semillas)
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          TAG: ${{ env.CORPUS_TAG }}
+        run: |
+          set -euo pipefail
+          mkdir -p corpus profiles/pes6/generated
+          if gh release download "$TAG" --pattern pes6_EBOOT.ELF --dir corpus \
+               -R "$PRIV_REPO" --clobber && [ -s corpus/pes6_EBOOT.ELF ]; then
+            build/fw/psp_recomp corpus/pes6_EBOOT.ELF --auto profiles/pes6/generated \
+              0x08804000 8192 profiles/pes6/analysis/pes6_semillas_auto.csv
+          else
+            echo "ELF ausente: se usa generated.zip"
+            gh release download "$TAG" --pattern generated.zip --dir corpus \
+              -R "$PRIV_REPO" --clobber
+            unzip -q -o corpus/generated.zip -d profiles/pes6/generated
+          fi
+          test -f profiles/pes6/generated/generated_registry.cpp
+          units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_unit_*.cpp' | wc -l)
+          echo "unidades AOT: $units"
+          test "$units" -ge 200
+
+      # Sin el AOT de los overlays el juego se detiene en la primera funcion de
+      # overlay (stub). Se genera desde over.afs y se cachea por su sha256.
+      - name: over.afs (digest y modulos esperados)
+        id: ovl-afs
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          TAG: ${{ env.CORPUS_TAG }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets corpus
+          gh release download "$TAG" --pattern pes6_over.afs --dir corpus \
+            -R "$PRIV_REPO" --clobber
+          cp corpus/pes6_over.afs assets/pes6_over.afs
+          [ -s corpus/pes6_EBOOT.ELF ] || \
+            gh release download "$TAG" --pattern pes6_EBOOT.ELF --dir corpus \
+              -R "$PRIV_REPO" --clobber
+          cp corpus/pes6_EBOOT.ELF assets/pes6_EBOOT.ELF
+          echo "digest=$(sha256sum assets/pes6_over.afs | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          python3 tools/extraer_overlays.py --afs assets/pes6_over.afs \
+            --eboot assets/pes6_EBOOT.ELF \
+            --manifiesto-esperado corpus/overlays_esperado.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          m = json.load(open("corpus/overlays_esperado.json"))
+          print("count=%d" % m["modulos_codigo"])
+          PY
+
+      - name: Cache AOT de overlays
+        id: cache-overlays
+        uses: actions/cache@v4
+        with:
+          path: profiles/pes6/overlays/generated
+          key: overlays-aot-v2-${{ env.CORPUS_TAG }}-${{ steps.ovl-afs.outputs.digest }}--${{ hashFiles('tools/extraer_overlays.py', 'profiles/pes6/overlays/scripts/generar_aot.sh', 'profiles/pes6/overlays/scripts/verificar_aot.py', 'third_party/PSPRecomp/tools/codegen_main.cpp') }}
+
+      - name: Overlays (over.afs -> AOT por modulo)
+        run: |
+          set -euo pipefail
+          if [ ! -f profiles/pes6/overlays/generated/registro_overlays.cpp ]; then
+            PSP_RECOMP=build/fw/psp_recomp \
+              bash profiles/pes6/overlays/scripts/generar_aot.sh
+          fi
+          python3 profiles/pes6/overlays/scripts/verificar_aot.py \
+            --esperado corpus/overlays_esperado.json \
+            --generado profiles/pes6/overlays/generated/registro_overlays.json \
+            --dir profiles/pes6/overlays/generated \
+            --minimo "${{ steps.ovl-afs.outputs.count }}"
+
+      # El ELF descifrado viaja en el APK: la ISO solo trae EBOOT.BIN cifrado.
+      # La app lo copia a filesDir/assets la primera vez.
+      - name: ELF descifrado dentro del APK
+        run: |
+          set -euo pipefail
+          [ -s corpus/pes6_EBOOT.ELF ] || \
+            gh release download "${{ env.CORPUS_TAG }}" \
+              --pattern pes6_EBOOT.ELF --dir corpus \
+              -R "$PRIV_REPO" --clobber
+          test -s corpus/pes6_EBOOT.ELF
+          mkdir -p android/app/src/main/assets
+          cp corpus/pes6_EBOOT.ELF android/app/src/main/assets/pes6_EBOOT.ELF
+          ls -l android/app/src/main/assets/pes6_EBOOT.ELF
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+
+      - name: Keystore de firma (secreto unico ANDROID_KEY)
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+        run: |
+          if [ -z "$ANDROID_KEY" ]; then
+            echo "sin ANDROID_KEY: se compilara debug (APK no reproducible)"
+            exit 0
+          fi
+          printf '%s' "$ANDROID_KEY" | base64 -d > /tmp/android_key.json
+          python3 - <<'PY'
+          import base64, json, os
+          key = json.load(open('/tmp/android_key.json'))
+          os.makedirs('android/keystore', exist_ok=True)
+          with open('android/keystore/pes6recomp.jks', 'wb') as fh:
+              fh.write(base64.b64decode(key['keystore']))
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write(f"KEYSTORE_PASSWORD={key['password']}\n")
+              env.write(f"KEY_ALIAS={key['alias']}\n")
+              env.write(f"KEY_PASSWORD={key['password']}\n")
+          PY
+
+      # Cache de objetos AOT (el 90 % del tiempo de compilacion). Clave = todo lo
+      # que determina esos objetos: ELF, over.afs, PSPRecomp, cabeceras y
+      # CMake. En acierto se retrofecha lo que la clave ya garantiza identico
+      # para que Ninja no recompile; el host (play.cpp, etc.) siempre se
+      # recompila porque no entra en la clave ni se retrofecha.
+      - name: Clave de cache de objetos AOT
+        id: aot-key
+        run: |
+          set -euo pipefail
+          h=$( { sha256sum corpus/pes6_EBOOT.ELF assets/pes6_over.afs
+                 git rev-parse HEAD:third_party/PSPRecomp
+                 git ls-files -s third_party/PSPRecomp
+                 find src profiles/pes6/host -name '*.h' -o -name '*.hpp' | sort | xargs sha256sum
+                 sha256sum android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
+                 sha256sum tools/extraer_overlays.py profiles/pes6/overlays/scripts/generar_aot.sh
+                 sha256sum profiles/pes6/analysis/pes6_semillas_auto.csv; } | sha256sum | cut -c1-32)
+          echo "key=aot-obj-v2-$h" >> "$GITHUB_OUTPUT"
+
+      - name: Cache objetos AOT
+        id: cache-aot
+        uses: actions/cache@v4
+        with:
+          path: android/app/.cxx
+          key: ${{ steps.aot-key.outputs.key }}
+
+      - name: Retrofechar fuentes AOT (solo en acierto de cache)
+        if: steps.cache-aot.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          old='2001-01-01 00:00:00'
+          find profiles/pes6/generated profiles/pes6/overlays/generated third_party/PSPRecomp \
+            -type f -exec touch -d "$old" {} +
+          find src profiles/pes6/host \( -name '*.h' -o -name '*.hpp' \) -exec touch -d "$old" {} +
+          touch -d "$old" android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
+
+      - name: Compilar APK
+        timeout-minutes: 30
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
+          # versionCode = numero de run; versionName = 1.0.<run>
+          PES6_BUILD_NUMBER: ${{ env.BN }}
+          # El corpus AOT (233 unidades) puede agotar 7 GB con demasiados
+          # procesos; -j2 igual que build-corpus.
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
+        run: |
+          if [ -f android/keystore/pes6recomp.jks ]; then
+            gradle -p android assembleRelease --no-daemon --console=plain \
+              --max-workers=2
+          else
+            gradle -p android assembleDebug --no-daemon --console=plain \
+              --max-workers=2
+          fi
+
+      - name: Verificar APK jugable
+        id: verificar
+        run: |
+          set -euo pipefail
+          apk=$(find android/app/build/outputs/apk/release -type f -name "*.apk" 2>/dev/null | head -1)
+          [ -n "$apk" ] || apk=$(find android/app/build/outputs/apk/debug -type f -name "*.apk" | head -1)
+          test -n "$apk"
+          size=$(stat -c %s "$apk")
+          echo "APK: $apk ($size B)"
+          test "$size" -gt 20000000
+          unzip -l "$apk" | grep -q "lib/arm64-v8a/libpes6play.so"
+          unzip -l "$apk" | grep -q "lib/arm64-v8a/libSDL3.so"
+          unzip -l "$apk" | grep -q "assets/pes6_EBOOT.ELF"
+
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          badging=$("$aapt" dump badging "$apk")
+          echo "$badging" | head -40
+          echo "$badging" | grep -q "package: name='com.yotakon.pes6recomp' versionCode='${{ env.BN }}' versionName='1.0.${{ env.BN }}'"
+          echo "$badging" | grep -q "application-label:'PES 6 Recomp'"
+          echo "$badging" | grep -q "launchable-activity: name='com.yotakon.pes6recomp.GameActivity'"
+          icons=$(echo "$badging" | grep -c "^application-icon-")
+          echo "densidades de icono: $icons"
+          test "$icons" -ge 4
+
+          tmp=$(mktemp -d)
+          unzip -o -q "$apk" "lib/arm64-v8a/libpes6play.so" -d "$tmp"
+          case "$apk" in
+            *release*)
+              if readelf -S "$tmp/lib/arm64-v8a/libpes6play.so" | grep -q '\.debug_'; then
+                echo "libpes6play.so conserva secciones .debug_*"
+                exit 1
+              fi
+              ;;
+          esac
+
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+
+      # Un release por build, sin borrar los anteriores: tag app-v1.0.<run>,
+      # titulo "PES 6 Recomp - 1.0.<run>" y APK "PES6 Recomp - 1.0.<run>.apk"
+      # (etiqueta visible; GitHub cambia los espacios del nombre de fichero por
+      # puntos, asi que el fichero se sube como PES6-Recomp-1.0.<run>.apk). El
+      # release `corpus` no se toca.
+      - name: Publicar release versionado
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          VERSION: 1.0.${{ env.BN }}
+          GH_REPO: Yotakon/PES6-Recomp
+        run: |
+          set -euo pipefail
+          tag="app-v${VERSION}"
+          file="PES6-Recomp-${VERSION}.apk"
+          cp "${{ steps.verificar.outputs.apk }}" "$file"
+          # Reintento del mismo run: se rehace solo ese release.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --yes --cleanup-tag
+          fi
+          gh release create "$tag" "${file}#PES6 Recomp - ${VERSION}.apk" \
+            --title "PES 6 Recomp - ${VERSION}" \
+            --notes "APK Android ARM64 ${VERSION} (versionCode ${{ env.BN }}) generado por CI publico (PES6-Recomp-CI) desde ${GITHUB_SHA}." \
+            --target main \
+            --latest

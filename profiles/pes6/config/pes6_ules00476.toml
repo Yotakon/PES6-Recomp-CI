@@ -1,0 +1,25 @@
+[game]
+name = "Pro Evolution Soccer 6"
+disc_id = "ULES-00476"
+region = "PAL"
+module = "we10psp"
+ram_mb = 32
+load_base = "0x08804000"
+# sha256 del ELF ya descifrado (tools/descifrar_eboot.sh)
+expected_sha256 = "c3975f60d20a2510788c2441f23e212e0d7eb688b744f33ca330edd1ef19d9ab"
+
+[input]
+executable = "assets/pes6_EBOOT.ELF"
+game_root = "assets"
+functions_csv = "profiles/pes6/analysis/pes6_functions.csv"
+nids_csv = "profiles/pes6/analysis/pes6_imports.csv"
+
+[output]
+report_json = "build/pes6/analysis/report.json"
+generated_dir = "profiles/pes6/generated"
+
+[policy]
+missing_function = "stop"
+unsupported_instruction = "stop"
+allow_interpreter_fallback = false
+allow_jit_fallback = false

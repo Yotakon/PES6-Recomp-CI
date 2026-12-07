@@ -1,0 +1,500 @@
+// Bootstrap del perfil PES 6: carga el ELF, registra el AOT y ejecuta la entry
+// con contexto inicial (sp/gp/ra). Los hilos que el juego crea se ejecutan
+// secuencialmente con su propio stack.
+//
+//   pes6_native [EBOOT.ELF] [--run N] [--probar 0xADDR]
+//                (PES6_TRACE=N traza despachos)
+//   --probar entra en un bloque AOT suelto con un stack sintetico (humo para
+//   destinos de tabla de salto).
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <exception>
+#include <chrono>
+#include <map>
+#include <vector>
+#include <thread>
+
+#include "psprecomp/allegrex_context.hpp"
+#include "psprecomp/elf32.hpp"
+#include "psprecomp/runtime.hpp"
+#include "audio_device.hpp"
+
+#ifdef PES6_HAVE_VULKAN
+#include "ge/ge_present.hpp"
+#endif
+
+namespace psprecomp {
+void register_generated_functions(Runtime &runtime);
+void register_pes6_hle(Runtime &runtime);
+void register_pes6_resume(Runtime &runtime);
+void pes6_install_core_hle(Runtime &runtime);
+void pes6_install_audio_hle(Runtime &runtime);
+void pes6_install_ge(Runtime &runtime);
+void pes6_hook_overlay_mount(Runtime &runtime, AllegrexContext &ctx,
+                             std::uint32_t pc);
+bool pes6_overlay_selftest(Runtime &runtime);
+bool pes6_overlay_loader_probe(Runtime &runtime, std::uint32_t gp);
+void pes6_register_leaf_returns(Runtime &runtime);
+bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
+                              std::uint32_t *arglen, std::uint32_t *argp);
+const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
+std::uint64_t pes6_now_us();
+std::uint64_t pes6_time_scale();
+bool pes6_take_frame_pending();
+bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
+                     std::uint64_t *wake_us);
+bool pes6_take_woken(std::uint32_t *uid);
+void pes6_thread_ended(std::uint32_t uid);
+std::size_t pes6_dropped_threads();
+}  // namespace psprecomp
+
+namespace {
+
+// Mapa de RAM del guest (32 MB): imagen 0x08804000-0x09C0C000, heap HLE
+// 0x09C10000-0x09F00000, stacks de hilos y k0/k1 en 0x09F00000-0x0A000000.
+// Ver hle_core.cpp.
+constexpr std::uint32_t kMainSp = 0x09FFFFC0u;
+constexpr std::uint32_t kThreadSpTop = 0x09FF0000u;
+constexpr std::uint32_t kThreadSpStride = 0x20000u;  // 128 KB por hilo
+constexpr std::uint32_t kThreadSpFloor = 0x09F00000u;
+constexpr std::uint32_t kK0 = 0x09FFF000u;
+constexpr std::uint32_t kK1 = 0x09FFF400u;
+constexpr int kThreadRuns = 8;
+
+struct RunInit {
+    bool pending = false;
+    std::uint32_t sp = 0;
+    std::uint32_t a0 = 0;
+    std::uint32_t a1 = 0;
+};
+
+#ifdef PES6_HAVE_VULKAN
+pes6::ge::Presenter g_presenter;
+psprecomp::Runtime *g_present_runtime = nullptr;
+std::uint64_t g_present_next = 0;
+
+// Presenta el framebuffer del guest. Solo hace algo si el juego llamo a
+// sceDisplaySetFrameBuf (stride != 0). La direccion se canonicaliza y se elige
+// la region correcta (RAM 0x08.. o VRAM 0x04..).
+void present_once(psprecomp::Runtime &rt) {
+    std::uint32_t address = 0, stride = 0, format = 0;
+    pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+    if (std::getenv("PES6_PRESENT_STATS")) {
+        std::fprintf(stderr, "[present-tick] addr=0x%08X stride=%u fmt=%u\n",
+                     address, stride, format);
+    }
+    if (stride == 0) return;
+    const std::uint32_t canon = address & 0x1FFFFFFFu;
+    const std::uint8_t *base = nullptr;
+    std::size_t size = 0, offset = 0;
+    if (canon >= 0x08000000u && canon < 0x0A000000u) {
+        const auto &ram = rt.memory().bytes();
+        base = ram.data();
+        size = ram.size();
+        offset = canon - 0x08000000u;
+    } else if (canon >= 0x04000000u && canon < 0x04400000u) {
+        const auto &vram = rt.memory().vram_bytes();
+        base = vram.data();
+        size = vram.size();
+        offset = canon - 0x04000000u;
+    }
+    if (base == nullptr) return;
+    g_presenter.set_framebuffer(static_cast<std::uint32_t>(offset), stride, format);
+    const bool ok = g_presenter.present(base, size);
+    if (std::getenv("PES6_PRESENT_STATS")) {
+        std::fprintf(stderr, "[present] addr=0x%08X canon=0x%08X stride=%u fmt=%u ok=%d\n",
+                     address, canon, stride, format, ok ? 1 : 0);
+    }
+    if (const char *out = std::getenv("PES6_FRAME_OUT")) {
+        g_presenter.save_ppm(out);
+    }
+}
+#endif
+
+RunInit g_init;
+std::uint32_t g_gp = 0;
+std::uint32_t g_last_pc = 0;
+std::FILE *g_misses = nullptr;
+bool g_skip_misses = true;
+std::uint64_t g_trace_left = 0;
+bool g_loader_probe_pending = false;
+bool g_loader_probe_done = false;
+
+void init_hook(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
+               std::uint32_t pc, std::int32_t) {
+    g_last_pc = pc;
+    // Prueba del cargador guest: espera a que el gestor de modulos del juego
+    // haya inicializado su tabla y ejecuta una copia real desde un buffer.
+    if (g_loader_probe_pending && !g_loader_probe_done &&
+        rt.memory().load32(0x08A07DFCu) != 0u &&
+        rt.memory().load32(0x08A07E00u) != 0u) {
+        g_loader_probe_done = true;
+        (void)psprecomp::pes6_overlay_loader_probe(rt, g_gp);
+        rt.stop("ovl-loader-probe");
+        return;
+    }
+    if (pc == 0x08825790u && std::getenv("PES6_STATE_LOG")) {
+        std::fprintf(stderr,
+                     "[state] 0x%08X 60A0=%02X 60A1=%02X counter=%u\n",
+                     rt.memory().load32(0x089ECF88u), rt.memory().load8(0x089D60A0u),
+                     rt.memory().load8(0x089D60A1u), rt.memory().load32(0x089D6070u));
+    }
+    pes6_hook_overlay_mount(rt, ctx, pc);
+#ifdef PES6_HAVE_VULKAN
+    if (g_present_runtime != nullptr) {
+        ++g_present_next;
+        if (g_present_next >= 250000u) {
+            g_present_next = 0;
+            present_once(rt);
+        }
+    }
+#endif
+    if (g_trace_left) {
+        --g_trace_left;
+        std::fprintf(stderr, "[trace] pc=0x%08X ra=0x%08X sp=0x%08X\n", pc,
+                     ctx.gpr[31], ctx.gpr[29]);
+    }
+    if (!g_init.pending) return;
+    g_init.pending = false;
+    ctx.gpr[28] = g_gp;
+    ctx.gpr[29] = g_init.sp;
+    ctx.gpr[4] = g_init.a0;
+    ctx.gpr[5] = g_init.a1;
+    ctx.gpr[31] = 0u;
+    // k0/k1: el codigo de Sony los usa como punteros de trabajo tras un syscall.
+    // Van en el tramo alto de la RAM, fuera de heap y stacks.
+    ctx.gpr[26] = kK0;
+    ctx.gpr[27] = kK1;
+}
+
+// Despacho sin funcion: se anota y, si el modo skip esta activo, se emula el
+// retorno a $ra para seguir ejecutando y recoger mas fallos en la misma pasada.
+std::map<std::uint32_t, unsigned> g_miss_count;
+// PES6_MAX_MISS permite recolectar muchos PC sin traducir en una sola pasada
+// (se emula el retorno a $ra); util para sembrar en lote antes de regenerar.
+const unsigned kMaxMissPerPc = [] {
+    const char *t = std::getenv("PES6_MAX_MISS");
+    const auto v = t != nullptr ? std::strtoul(t, nullptr, 0) : 0ul;
+    return static_cast<unsigned>(v != 0ul ? v : 4ul);
+}();
+
+bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
+               std::uint32_t pc) {
+    if (g_misses != nullptr) {
+        std::fprintf(g_misses, "0x%08X,0x%08X,0x%08X,0x%08X\n", pc, g_last_pc,
+                     ctx.gpr[31], ctx.gpr[29]);
+    }
+    if (!g_skip_misses) return false;
+    if (++g_miss_count[pc] > kMaxMissPerPc) return false;
+    if (ctx.gpr[31] == 0u || ctx.gpr[31] == pc) return false;
+    ctx.pc = ctx.gpr[31];
+    return true;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+    const char *elf_path = "assets/pes6_EBOOT.ELF";
+    std::uint64_t dispatches = 0;
+    std::uint32_t probar = 0;
+
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--run") == 0 && i + 1 < argc) {
+            dispatches = std::strtoull(argv[++i], nullptr, 0);
+        } else if (std::strcmp(argv[i], "--probar") == 0 && i + 1 < argc) {
+            probar = static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 0));
+        } else if (argv[i][0] != '-') {
+            elf_path = argv[i];
+        }
+    }
+
+    try {
+        g_loader_probe_pending = std::getenv("PES6_OVL_LOADER_PROBE") != nullptr;
+        psprecomp::Runtime runtime;
+        auto elf = psprecomp::Elf32Image::from_file(elf_path);
+        const auto relocs = elf.load_and_relocate(runtime.memory());
+        const auto module = elf.find_module_info(runtime.memory());
+        std::size_t imports = 0;
+        if (module) imports = elf.scan_imports(runtime.memory(), *module).size();
+
+        psprecomp::register_generated_functions(runtime);
+        psprecomp::register_pes6_hle(runtime);
+        psprecomp::register_pes6_resume(runtime);
+        psprecomp::pes6_install_core_hle(runtime);
+        psprecomp::pes6_install_audio_hle(runtime);
+        psprecomp::pes6_install_ge(runtime);
+        psprecomp::pes6_register_leaf_returns(runtime);
+
+        const auto entry = elf.runtime_entry();
+        std::printf("entry 0x%08X  funciones %zu  imports %zu  relocs %u\n",
+                    entry, runtime.function_count(), imports, relocs.total);
+
+        // Autotest del dispatcher por overlay con el over.afs y el AOT reales.
+        // No arranca el juego; se usa cuando el guion no llega a montar un
+        // modulo. PES6_OVL_SELFTEST=1 -> select+defaultdataset (misma ventana).
+        if (std::getenv("PES6_OVL_SELFTEST") != nullptr) {
+            const bool ok = psprecomp::pes6_overlay_selftest(runtime);
+            std::printf("selftest overlays: %s\n", ok ? "OK" : "FALLO");
+            return ok ? 0 : 1;
+        }
+
+        if (!dispatches && !probar) return 0;
+
+        g_gp = module ? module->gp : 0u;
+
+#ifdef PES6_HAVE_VULKAN
+        if (std::getenv("PES6_PRESENT") != nullptr) {
+            if (g_presenter.init(512, 272)) {
+                g_present_runtime = &runtime;
+                std::fprintf(stderr, "[ge] present 512x272 swapchain=%s\n",
+                             g_presenter.has_swapchain() ? "si" : "no");
+            } else {
+                std::fprintf(stderr, "[ge] backend Vulkan no disponible\n");
+            }
+        }
+#endif
+
+        // Prueba de humo de un bloque AOT suelto (p.ej. un destino de tabla):
+        // se entra en `probar` con un stack sintetico cuyo $ra guardado es
+        // 0xDEADBEE0; si el bloque se ejecuta, la parada es ese centinela.
+        if (probar) {
+            psprecomp::AllegrexContext c{};
+            c.pc = probar;
+            c.gpr[28] = g_gp;
+            c.gpr[29] = 0x09E80000u;
+            c.gpr[4] = 0u;
+            c.gpr[5] = 0u;
+            runtime.memory().store32(c.gpr[29], 0xDEADBEE0u);
+            runtime.context() = c;
+            runtime.run(probar, 2000);
+            std::printf("probar 0x%08X -> pc=0x%08X parada: %s\n", probar,
+                        runtime.context().pc, runtime.stop_reason().c_str());
+            psprecomp::report_counted_pcs();
+            return 0;
+        }
+
+        if (const char *trace = std::getenv("PES6_TRACE")) {
+            g_trace_left = std::strtoull(trace, nullptr, 0);
+        }
+        psprecomp::set_runtime_pre_dispatch_hook(init_hook);
+        // El dispatcher por overlay necesita ver el montaje aunque el gestor
+        // del juego llame a 0x08879D74/0x0887A17C desde una cadena nativa, que
+        // no pasa por el pre-despacho exterior. Se engancha siempre; el coste
+        // es un switch de tres PCs por llamada encadenada. Para medir el
+        // rendimiento sin el, PES6_NO_OVL_MOUNT_HOOK=1 (los overlays dejarian
+        // de activarse y su AOT no se resolveria por id).
+        if (std::getenv("PES6_NO_OVL_MOUNT_HOOK") == nullptr) {
+            psprecomp::set_runtime_pre_chained_call_hook(
+                [](psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
+                   std::uint32_t target, std::uint32_t) {
+                    psprecomp::pes6_hook_overlay_mount(rt, ctx, target);
+                });
+        }
+
+        // La salida de audio se abre solo cuando se va a ejecutar el juego
+        // (no en --probar ni en la consulta de informacion). Si falla, el HLE
+        // sigue con PES6_AUDIO_DUMP o en silencio.
+        struct AudioDeviceGuard {
+            AudioDeviceGuard() { psprecomp::pes6_audio_open_device(); }
+            ~AudioDeviceGuard() { psprecomp::pes6_audio_close_device(); }
+        } audio_device;
+
+        if (const char *miss_path = std::getenv("PES6_MISSES")) {
+            g_misses = std::fopen(miss_path, "w");
+            if (g_misses != nullptr) {
+                std::fprintf(g_misses, "pc,last,ra,sp\n");
+                std::fprintf(stderr, "[miss] registro en %s (skip=%d)\n", miss_path,
+                             g_skip_misses ? 1 : 0);
+            }
+        }
+        if (std::getenv("PES6_NO_SKIP") != nullptr) g_skip_misses = false;
+        psprecomp::set_runtime_miss_hook(miss_hook);
+
+        struct HostThread {
+            std::uint32_t uid{};
+            std::uint32_t entry{};
+            psprecomp::AllegrexContext ctx{};
+            bool ready{false};
+            bool dead{false};
+            bool blocked{false};
+            bool is_delay{false};
+            std::uint32_t sema{};
+            std::uint64_t wake_us{};
+        };
+        std::vector<HostThread> hilos;
+        const auto nuevo_hilo = [&](std::uint32_t uid, std::uint32_t pc, std::uint32_t sp,
+                                    std::uint32_t a0, std::uint32_t a1) {
+            HostThread t;
+            t.uid = uid;
+            t.entry = pc;
+            t.ready = true;
+            t.ctx.pc = pc;
+            t.ctx.gpr[28] = g_gp;
+            t.ctx.gpr[29] = sp;
+            t.ctx.gpr[4] = a0;
+            t.ctx.gpr[5] = a1;
+            t.ctx.gpr[26] = 0x09FFF000u;
+            t.ctx.gpr[27] = 0x09FFF800u;
+            hilos.push_back(t);
+        };
+        nuevo_hilo(1u, entry, kMainSp, 0u, 0u);
+
+        std::uint64_t ejecutados = 0;
+        std::size_t siguiente = 0;
+        while (ejecutados < dispatches && !hilos.empty()) {
+#ifdef PES6_HAVE_VULKAN
+            // El juego marca frame al llamar a sceDisplaySetFrameBuf; se
+            // presenta aqui (fuera del slice) y no por conteo de despachos,
+            // que el scheduler sobrecuenta.
+            if (g_present_runtime != nullptr && psprecomp::pes6_take_frame_pending()) {
+                present_once(runtime);
+            }
+#endif
+            // Reap de hilos muertos: antes se quedaban en el vector y el tope de
+            // 8 acababa bloqueando la creacion de hilos nuevos del juego.
+            if (std::count_if(hilos.begin(), hilos.end(),
+                              [](const HostThread &h) { return h.dead; }) > 4) {
+                hilos.erase(std::remove_if(hilos.begin(), hilos.end(),
+                                           [](const HostThread &h) { return h.dead; }),
+                            hilos.end());
+                siguiente = 0;
+            }
+            std::uint32_t te = 0, tl = 0, tp = 0, tuid = 0;
+            const auto vivos = static_cast<std::size_t>(std::count_if(
+                hilos.begin(), hilos.end(), [](const HostThread &h) { return !h.dead; }));
+            while (vivos < 8 && psprecomp::pes6_take_pending_thread(&tuid, &te, &tl, &tp)) {
+                const std::uint32_t sp = kThreadSpTop -
+                    kThreadSpStride * static_cast<std::uint32_t>(hilos.size());
+                if (sp <= kThreadSpFloor) break;
+                std::uint32_t alen = 0;
+                const std::uint8_t *abytes = psprecomp::pes6_last_thread_args(&alen);
+                std::uint32_t sp_ini = sp, a1 = tp;
+                if (alen != 0u) {
+                    sp_ini = sp - ((alen + 15u) & ~15u) - 16u;
+                    for (std::uint32_t i = 0; i < alen; ++i)
+                        runtime.memory().store8(sp_ini + 16u + i, abytes[i]);
+                    a1 = sp_ini + 16u;
+                }
+                nuevo_hilo(tuid, te, sp_ini, tl, a1);
+            }
+
+            std::uint32_t woken = 0;
+            while (psprecomp::pes6_take_woken(&woken)) {
+                for (auto &t : hilos) {
+                    if (t.uid == woken) t.blocked = false;
+                }
+            }
+            const std::uint64_t now = psprecomp::pes6_now_us();
+            for (auto &t : hilos) {
+                if (t.blocked && t.is_delay && now >= t.wake_us) t.blocked = false;
+            }
+
+            int elegido = -1;
+            for (std::size_t i = 0; i < hilos.size(); ++i) {
+                const std::size_t idx = (siguiente + i) % hilos.size();
+                if (hilos[idx].ready && !hilos[idx].dead && !hilos[idx].blocked) {
+                    elegido = static_cast<int>(idx);
+                    break;
+                }
+            }
+            if (elegido < 0) {
+                // Todos bloqueados: si alguno espera por tiempo, dormir hasta
+                // el primer vencimiento en vez de abandonar.
+                std::uint64_t proximo = UINT64_MAX;
+                for (const auto &t : hilos) {
+                    if (t.blocked && t.is_delay && t.wake_us < proximo) proximo = t.wake_us;
+                }
+                if (proximo != UINT64_MAX) {
+                    const std::uint64_t ahora = psprecomp::pes6_now_us();
+                    if (proximo > ahora) {
+                        std::this_thread::sleep_for(std::chrono::microseconds(
+                            (proximo - ahora) / psprecomp::pes6_time_scale()));
+                    }
+                    continue;
+                }
+                std::printf("sin hilos listos (todos bloqueados)\n");
+                for (const auto &t : hilos) {
+                    std::printf("  hilo %u %s%s sema=%u wake=%llu\n", t.uid,
+                                t.dead ? "muerto " : "",
+                                t.blocked ? "bloqueado" : "listo",
+                                t.sema, static_cast<unsigned long long>(t.wake_us));
+                }
+                break;
+            }
+            siguiente = static_cast<std::size_t>(elegido) + 1;
+            auto &t = hilos[static_cast<std::size_t>(elegido)];
+
+            runtime.context() = t.ctx;
+            psprecomp::set_runtime_thread_identity(static_cast<std::int32_t>(t.uid), "host");
+            // Tamano de slice configurable: slices grandes hacen que un hilo
+            // pesado (audio) retrase a los demas decenas de segundos.
+            static const std::uint64_t slice = [] {
+                const char *t = std::getenv("PES6_SLICE_DISPATCH");
+                const auto v = t != nullptr ? std::strtoull(t, nullptr, 0) : 0ull;
+                return v != 0ull ? v : 50000ull;
+            }();
+            const std::uint64_t trozo = std::min<std::uint64_t>(slice, dispatches - ejecutados);
+            const std::uint64_t t_slice = std::chrono::steady_clock::now().time_since_epoch().count();
+            runtime.run(t.ctx.pc, trozo);
+            t.ctx = runtime.context();
+            if (std::getenv("PES6_SCHED_LOG")) {
+                const auto us = (std::chrono::steady_clock::now().time_since_epoch().count() - t_slice) / 1000;
+                std::fprintf(stderr, "[sched] hilo=%u ms=%lld stop=%s pc=0x%08X\n", t.uid,
+                             static_cast<long long>(us / 1000), runtime.stop_reason().c_str(),
+                             t.ctx.pc);
+            }
+            ejecutados += trozo;
+
+            if (const char *fm = std::getenv("PES6_FORCE_MENU")) {
+                const std::uint64_t desde = std::strtoull(fm, nullptr, 0);
+                if (ejecutados >= desde) {
+                    runtime.memory().store8(0x089D60A1u, 1u);
+                }
+            }
+            if (std::getenv("PES6_STATE_LOG") && ejecutados % 1000000ull == 0ull) {
+                std::fprintf(stderr,
+                             "[state] desp=%llu hilo=%u pc=0x%08X estado=0x%08X "
+                             "60A0=%02X 60A1=%02X counter=%u\n",
+                             static_cast<unsigned long long>(ejecutados), t.uid, t.ctx.pc,
+                             runtime.memory().load32(0x089ECF88u),
+                             runtime.memory().load8(0x089D60A0u),
+                             runtime.memory().load8(0x089D60A1u),
+                             runtime.memory().load32(0x089D6070u));
+            }
+            std::uint32_t buid = 0, bsema = 0;
+            bool bdelay = false;
+            std::uint64_t bwake = 0;
+            if (psprecomp::pes6_take_block(&buid, &bsema, &bdelay, &bwake)) {
+                t.blocked = true;
+                t.is_delay = bdelay;
+                t.sema = bsema;
+                t.wake_us = bdelay ? bwake : 0;
+            } else if (t.ctx.pc == 0) {
+                t.dead = true;
+                psprecomp::pes6_thread_ended(t.uid);
+            } else if (runtime.stop_reason() != "yield" &&
+                       runtime.stop_reason().rfind("Dispatch limit", 0) != 0) {
+                std::printf("[hilo %u] parada: %s (pc=0x%08X)\n", t.uid,
+                            runtime.stop_reason().c_str(), t.ctx.pc);
+                break;
+            }
+        }
+        std::printf("scheduler: %llu despachos, %zu hilos\n",
+                    static_cast<unsigned long long>(ejecutados), hilos.size());
+        for (const auto &t : hilos) {
+            std::printf("  hilo %u pc=0x%08X ra=0x%08X %s%s\n", t.uid, t.ctx.pc,
+                        t.ctx.gpr[31], t.dead ? "muerto" : "vivo",
+                        t.blocked ? " bloqueado" : "");
+        }
+        const auto dropped = psprecomp::pes6_dropped_threads();
+        if (dropped) std::printf("hilos descartados por cola llena: %zu\n", dropped);
+        runtime.report_hle_histogram(20);  // PSPRECOMP_HLE_HISTOGRAM=1
+        psprecomp::report_counted_pcs();  // PSPRECOMP_COUNT_PC=0x...,... al salir
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 1;
+    }
+    return 0;
+}

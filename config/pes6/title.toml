@@ -1,0 +1,11 @@
+# Perfil de PES 6 PSP (PAL)
+title       = "Pro Evolution Soccer 6"
+serial      = "ULES00476"
+region      = "PAL"
+entry       = 0x089943DC
+text_base   = 0x08804000
+data_base   = 0x08999F30
+# Ficheros que aporta el usuario (no se versionan)
+eboot       = "assets/EBOOT.BIN"
+text_afs    = "assets/0_text.afs"
+sound_afs   = "assets/0_sound.afs"
