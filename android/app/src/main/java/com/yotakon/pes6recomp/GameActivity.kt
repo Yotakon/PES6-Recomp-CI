@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
  * almacenamiento privado y arranca el host nativo (libpes6play.so).
  *
  * SDLActivity crea la ventana; SDL_main abre la superficie Vulkan. Esta clase
- * no escribe nunca en almacenamiento compartido.
+ * solo escribe en Descargas el log (PES6Recomp_log.txt).
  */
 class GameActivity : SDLActivity() {
 
@@ -55,6 +55,14 @@ class GameActivity : SDLActivity() {
     override fun getLibraries(): Array<String> = arrayOf("SDL3", "pes6play")
 
     override fun getMainFunction(): String = "SDL_main"
+
+    private val logExporter = LogExporter(this) {
+        try {
+            nativeStatus()
+        } catch (_: Throwable) {
+            ""
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -169,6 +177,7 @@ class GameActivity : SDLActivity() {
         started = true
         setStatus("Iniciando juego...")
         nativeStartGame(filesDir.absolutePath)
+        logExporter.start()
     }
 
     private fun showDataDialog(message: String) {
@@ -266,6 +275,7 @@ class GameActivity : SDLActivity() {
             nativeSetButtons(0)
         } catch (_: Throwable) {
         }
+        if (started) worker.execute { logExporter.flush() }
         super.onPause()
     }
 
@@ -276,6 +286,7 @@ class GameActivity : SDLActivity() {
             nativeStop()
         } catch (_: Throwable) {
         }
+        if (started) logExporter.stop()
         super.onDestroy()
     }
 }

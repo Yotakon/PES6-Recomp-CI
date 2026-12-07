@@ -487,7 +487,7 @@ Java_com_yotakon_pes6recomp_GameActivity_nativeStartGame(JNIEnv *env, jobject,
     env->ReleaseStringUTFChars(base_dir, text);
     {
         // stderr (trazas del HLE y del host) va a un fichero que la app copia
-        // a Descargas/pes6_log.txt para poder enviarlo facilmente.
+        // a Descargas/PES6Recomp_log.txt para poder enviarlo facilmente.
         static bool log_open = false;
         if (!log_open) {
             const std::string path = g_base_dir + "/pes6.log";
