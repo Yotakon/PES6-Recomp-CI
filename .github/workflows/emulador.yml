@@ -204,8 +204,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/iso /tmp/assets
+          # La ISO vive en PES-PSP (material-C) o, si el token no llega a ese
+          # repo, en un release `datos-iso` del repo privado del corpus.
           gh release download material-C --pattern ULES00476.iso --dir /tmp/iso \
-            -R Yotakon/PES-PSP --clobber
+            -R Yotakon/PES-PSP --clobber || \
+          gh release download datos-iso --pattern '*.iso' --dir /tmp/iso \
+            -R "$PRIV_REPO" --clobber
+          mv /tmp/iso/*.iso /tmp/iso/ULES00476.iso 2>/dev/null || true
           python3 tools/extraer_iso.py /tmp/iso/ULES00476.iso --extraer-todo USRDIR -o /tmp/assets
           rm -f /tmp/iso/ULES00476.iso
           ls -l /tmp/assets
