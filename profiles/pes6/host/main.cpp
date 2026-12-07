@@ -659,6 +659,13 @@ int main(int argc, char **argv) {
                 std::fclose(fr);
             }
         }
+        if (const char *dp = std::getenv("PES6_DUMP_VRAM")) {
+            const auto &vram = runtime.memory().vram_bytes();
+            if (FILE *fr = std::fopen(dp, "wb")) {
+                std::fwrite(vram.data(), 1, vram.size(), fr);
+                std::fclose(fr);
+            }
+        }
         std::printf("scheduler: %llu despachos, %zu hilos\n",
                     static_cast<unsigned long long>(ejecutados), hilos.size());
         for (const auto &t : hilos) {
