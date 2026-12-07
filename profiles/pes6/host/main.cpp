@@ -488,6 +488,26 @@ int main(int argc, char **argv) {
                         t.ctx.gpr[31], t.dead ? "muerto" : "vivo",
                         t.blocked ? " bloqueado" : "");
         }
+        if (std::getenv("PES6_KT_DUMP")) {
+            auto &m = runtime.memory();
+            for (std::uint32_t a = 0x089F5E00u; a < 0x089F5E80u; a += 16u)
+                std::printf("[kt] %08X: %08X %08X %08X %08X\n", a, m.load32(a), m.load32(a + 4u),
+                            m.load32(a + 8u), m.load32(a + 12u));
+            for (std::uint32_t q = 0u; q <= 3u; ++q) {
+                std::uint32_t req = m.load32(0x089F5E00u + q * 8u);
+                for (int n = 0; n < 3 && req != 0u && req < 0x0A000000u; ++n) {
+                    std::printf("[kt] cola%u req%d @%08X:", q, n, req);
+                    for (std::uint32_t o = 0; o < 0x90u; o += 4u) {
+                        if (o % 32u == 0u) std::printf("\n[kt]   +%02X:", o);
+                        std::printf(" %08X", m.load32(req + o));
+                    }
+                    std::printf("\n");
+                    req = m.load32(req);
+                }
+            }
+            for (const auto &t : hilos)
+                std::printf("[kt] hilo %u sema=%u blocked=%d\n", t.uid, t.sema, t.blocked ? 1 : 0);
+        }
         const auto dropped = psprecomp::pes6_dropped_threads();
         if (dropped) std::printf("hilos descartados por cola llena: %zu\n", dropped);
         runtime.report_hle_histogram(20);  // PSPRECOMP_HLE_HISTOGRAM=1
