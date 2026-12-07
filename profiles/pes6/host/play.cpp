@@ -232,6 +232,12 @@ void pre_dispatch(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx,
 
 bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
                std::uint32_t pc) {
+    if (pc == 0u) {
+        // Retorno a ra=0: fin normal de un hilo (p. ej. el de arranque uid 1).
+        // No es un error ni debe tapar el estado "Ejecutando".
+        std::fprintf(stderr, "[miss] pc=0 ra=0x%08X (fin de hilo)\n", ctx.gpr[31]);
+        return false;
+    }
     if (g_miss_count < 8) {
         std::fprintf(stderr,
                      "[miss] pc=0x%08X ra=0x%08X sp=0x%08X (no recompilado)\n",
