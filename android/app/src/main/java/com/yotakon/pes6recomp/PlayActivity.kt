@@ -130,7 +130,6 @@ class PlayActivity : SDLActivity() {
     private fun prepareOrStart() {
         if (isFinishing) return
         worker.execute {
-            AssetPreparer.adoptBuilderElf(this)
             val missing = AssetPreparer.missingAssets(this)
             val noElf = !AssetPreparer.hasElf(this)
             runOnUiThread {
@@ -173,7 +172,7 @@ class PlayActivity : SDLActivity() {
             }
             if (noElf) {
                 append("Falta el ELF descifrado (pes6_EBOOT.ELF).\n")
-                append("Puedes usar el que ya copio la pestana Generar o elegir otro.\n\n")
+                append("Elige un EBOOT.ELF descifrado o una ISO que lo incluya.\n\n")
             }
             append("Elige la carpeta PSP_GAME/USRDIR (con los .afs) o una ISO 9660. ")
             append("La app copia/extrar solo lo necesario a su almacenamiento privado.")

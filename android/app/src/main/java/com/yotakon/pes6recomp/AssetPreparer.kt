@@ -42,17 +42,6 @@ object AssetPreparer {
         return file.isFile && file.length() > 0L
     }
 
-    /** Reutiliza el ELF que ya copio la pestana "Generar" de la app. */
-    fun adoptBuilderElf(context: Context): Boolean {
-        val source = File(context.filesDir, ELF_NAME)
-        if (!source.isFile || source.length() == 0L) return false
-        val target = elfFile(context)
-        if (target.isFile && target.length() == source.length()) return true
-        target.parentFile?.mkdirs()
-        source.copyTo(target, overwrite = true)
-        return true
-    }
-
     /** Copia recursivamente los ficheros conocidos de un arbol SAF. */
     fun prepareFromTree(
         context: Context,
@@ -186,7 +175,7 @@ object AssetPreparer {
                 Result(
                     false,
                     "La ISO no contiene: ${missing.joinToString(", ")}. " +
-                        "Para el ELF usa la pestana Generar o elige un EBOOT.ELF descifrado.",
+                        "Elige un EBOOT.ELF descifrado.",
                     missing,
                 )
             }

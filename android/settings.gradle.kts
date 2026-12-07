@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PES6RecompBuilder"
+rootProject.name = "PES6Recomp"
 include(":app")

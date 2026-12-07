@@ -56,7 +56,7 @@ La app acepta:
 - **ISO 9660** (`ACTION_OPEN_DOCUMENT`): `Iso9660.kt` lee la ISO por
   `FileChannel` posicional (sin copiarla) y extrae `PSP_GAME/USRDIR/*` y, si
   existe descifrado, `PSP_GAME/SYSDIR/EBOOT.ELF`.
-- **ELF suelto**: boton "Elegir ELF" cuando solo falta ese fichero.
+- **ELF suelto**: se ofrece "Elegir ELF" en el dialogo cuando solo falta ese fichero.
 
 Si falta algo, se muestra un dialogo con la lista exacta de ficheros. La ISO
 original de PES 6 trae el EBOOT cifrado: hay que aportar el `pes6_EBOOT.ELF`
