@@ -148,11 +148,11 @@ int id_de_overlay(const std::string &nombre) {
     return id;
 }
 
-// Ventana de codigo del modulo en RAM: el cargador del juego reserva 0x40 B
-// entre texto y datos (load + text + 0x40 = inicio de datos) y termina en
-// load + 0x40 + text + data. No se incluye la bss: no contiene codigo.
+// Ventana de codigo del modulo en RAM: el cargador copia el fichero entero a
+// load (cabecera de 0x80 B, texto y datos contiguos), asi que termina en
+// load + 0x80 + text + data. No se incluye la bss: no contiene codigo.
 std::uint32_t ventana_overlay(std::uint32_t text, std::uint32_t data) {
-    const std::uint64_t total = 0x40ull + text + data;
+    const std::uint64_t total = 0x80ull + text + data;
     return total > 0x01000000ull ? 0x01000000u : static_cast<std::uint32_t>(total);
 }
 
@@ -1124,6 +1124,11 @@ bool pes6_overlay_loader_probe(Runtime &rt, std::uint32_t gp) {
 
 void pes6_thread_ended(std::uint32_t uid) { thread_finish(uid); }
 
+std::uint32_t pes6_thread_prio(std::uint32_t uid) {
+    const auto it = g_thread_priority.find(uid);
+    return it == g_thread_priority.end() ? 0x7FFFFFFFu : it->second;
+}
+
 bool pes6_take_woken(std::uint32_t *uid) {
     if (g_woken.empty()) return false;
     *uid = g_woken.front();
@@ -1538,6 +1543,7 @@ void pes6_install_core_hle(Runtime &rt) {
         for (int i = 0; i < 31; ++i) name[i] = static_cast<char>(rt.memory().load8(c.gpr[4] + i));
         const std::uint32_t uid = g_next_uid++;
         g_threads[uid] = {c.gpr[5], c.gpr[6], name};
+        g_thread_priority[uid] = c.gpr[7];
         std::fprintf(stderr, "[hle] create thread '%s' uid=%u entry=0x%08X prio=%u\n",
                      name, uid, c.gpr[5], c.gpr[7]);
         ret0(c, uid);
@@ -1620,7 +1626,7 @@ void pes6_install_core_hle(Runtime &rt) {
         rt.request_yield();
         ret0(c);
     });
-    rt.register_hle("ThreadManForUser", 0x3F53E640u, [](Runtime &, AllegrexContext &c) {
+    rt.register_hle("ThreadManForUser", 0x3F53E640u, [](Runtime &rt, AllegrexContext &c) {
         const std::uint32_t id = c.gpr[4];
         // Semaforo inexistente: devolver error en vez de bloquear para siempre.
         if (g_semas.find(id) == g_semas.end()) {
@@ -1633,8 +1639,14 @@ void pes6_install_core_hle(Runtime &rt) {
                          sema.waiters.size(), runtime_thread_uid());
         }
         if (!sema.waiters.empty()) {
-            g_woken.push_back(sema.waiters.front());
+            const std::uint32_t despierta = sema.waiters.front();
+            g_woken.push_back(despierta);
             sema.waiters.pop_front();
+            // Expulsion como en PSP: un hilo de mayor prioridad (valor menor)
+            // despertado por la senal toma la CPU de inmediato.
+            if (pes6_thread_prio(despierta) <
+                pes6_thread_prio(static_cast<std::uint32_t>(runtime_thread_uid())))
+                rt.request_yield();
         } else {
             ++sema.count;
         }

@@ -1,6 +1,6 @@
 {
  "juego": "ULES00476",
- "afs": "pes6_over.afs",
+ "afs": "over.afs",
  "overlays": [
   {
    "id": 1,
@@ -11,7 +11,7 @@
    "text_size": 80364,
    "data_size": 6868,
    "bss_size": 12800,
-   "data_addr": 145463852,
+   "data_addr": 145463916,
    "end": 145470720,
    "span": 98304,
    "tipo": "codigo"
@@ -25,7 +25,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 1505280,
-   "data_addr": 145383552,
+   "data_addr": 145383616,
    "end": 145383552,
    "span": 32768,
    "tipo": "datos+heap"
@@ -39,7 +39,7 @@
    "text_size": 64,
    "data_size": 128,
    "bss_size": 782848,
-   "data_addr": 146890880,
+   "data_addr": 146890944,
    "end": 146891008,
    "span": 32768,
    "tipo": "datos+heap"
@@ -53,7 +53,7 @@
    "text_size": 306504,
    "data_size": 12536,
    "bss_size": 147328,
-   "data_addr": 147197320,
+   "data_addr": 147197384,
    "end": 147209856,
    "span": 327680,
    "tipo": "codigo"
@@ -67,7 +67,7 @@
    "text_size": 2880,
    "data_size": 19328,
    "bss_size": 768,
-   "data_addr": 146893696,
+   "data_addr": 146893760,
    "end": 146913024,
    "span": 32768,
    "tipo": "codigo"
@@ -81,7 +81,7 @@
    "text_size": 145728,
    "data_size": 6656,
    "bss_size": 384,
-   "data_addr": 147036544,
+   "data_addr": 147036608,
    "end": 147043200,
    "span": 163840,
    "tipo": "codigo"
@@ -95,7 +95,7 @@
    "text_size": 64928,
    "data_size": 14624,
    "bss_size": 1152,
-   "data_addr": 146955744,
+   "data_addr": 146955808,
    "end": 146970368,
    "span": 98304,
    "tipo": "codigo"
@@ -109,7 +109,7 @@
    "text_size": 102644,
    "data_size": 38092,
    "bss_size": 41088,
-   "data_addr": 147777844,
+   "data_addr": 147777908,
    "end": 147815936,
    "span": 163840,
    "tipo": "codigo"
@@ -123,7 +123,7 @@
    "text_size": 229052,
    "data_size": 9348,
    "bss_size": 30592,
-   "data_addr": 147904252,
+   "data_addr": 147904316,
    "end": 147913600,
    "span": 262144,
    "tipo": "codigo"
@@ -137,7 +137,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 147945600,
+   "data_addr": 147945664,
    "end": 147945600,
    "span": 32768,
    "tipo": "datos"
@@ -151,7 +151,7 @@
    "text_size": 4248,
    "data_size": 1064,
    "bss_size": 384,
-   "data_addr": 147949784,
+   "data_addr": 147949848,
    "end": 147950848,
    "span": 32768,
    "tipo": "codigo"
@@ -165,7 +165,7 @@
    "text_size": 14980,
    "data_size": 1340,
    "bss_size": 4736,
-   "data_addr": 147960516,
+   "data_addr": 147960580,
    "end": 147961856,
    "span": 32768,
    "tipo": "codigo"
@@ -179,7 +179,7 @@
    "text_size": 156956,
    "data_size": 9124,
    "bss_size": 12800,
-   "data_addr": 148102492,
+   "data_addr": 148102556,
    "end": 148111616,
    "span": 196608,
    "tipo": "codigo"
@@ -193,7 +193,7 @@
    "text_size": 45104,
    "data_size": 26512,
    "bss_size": 2944,
-   "data_addr": 147990640,
+   "data_addr": 147990704,
    "end": 148017152,
    "span": 98304,
    "tipo": "codigo"
@@ -207,7 +207,7 @@
    "text_size": 216784,
    "data_size": 8048,
    "bss_size": 128,
-   "data_addr": 148162320,
+   "data_addr": 148162384,
    "end": 148170368,
    "span": 229376,
    "tipo": "codigo"
@@ -221,7 +221,7 @@
    "text_size": 14928,
    "data_size": 1136,
    "bss_size": 256,
-   "data_addr": 147960464,
+   "data_addr": 147960528,
    "end": 147961600,
    "span": 32768,
    "tipo": "codigo"
@@ -235,7 +235,7 @@
    "text_size": 3450424,
    "data_size": 106888,
    "bss_size": 98944,
-   "data_addr": 151621240,
+   "data_addr": 151621304,
    "end": 151728128,
    "span": 3571712,
    "tipo": "codigo"
@@ -249,7 +249,7 @@
    "text_size": 531136,
    "data_size": 35328,
    "bss_size": 796544,
-   "data_addr": 148701952,
+   "data_addr": 148702016,
    "end": 148737280,
    "span": 589824,
    "tipo": "codigo"
@@ -263,7 +263,7 @@
    "text_size": 181600,
    "data_size": 32224,
    "bss_size": 35456,
-   "data_addr": 148352416,
+   "data_addr": 148352480,
    "end": 148384640,
    "span": 229376,
    "tipo": "codigo"
@@ -277,7 +277,7 @@
    "text_size": 6368,
    "data_size": 626016,
    "bss_size": 285184,
-   "data_addr": 148177184,
+   "data_addr": 148177248,
    "end": 148803200,
    "span": 655360,
    "tipo": "codigo"
@@ -291,7 +291,7 @@
    "text_size": 78312,
    "data_size": 3416,
    "bss_size": 176256,
-   "data_addr": 148249128,
+   "data_addr": 148249192,
    "end": 148252544,
    "span": 98304,
    "tipo": "codigo"
@@ -305,7 +305,7 @@
    "text_size": 319444,
    "data_size": 10732,
    "bss_size": 63744,
-   "data_addr": 149854228,
+   "data_addr": 149854292,
    "end": 149864960,
    "span": 360448,
    "tipo": "codigo"
@@ -319,7 +319,7 @@
    "text_size": 447660,
    "data_size": 34964,
    "bss_size": 34432,
-   "data_addr": 149982444,
+   "data_addr": 149982508,
    "end": 150017408,
    "span": 491520,
    "tipo": "codigo"
@@ -333,7 +333,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 149534848,
+   "data_addr": 149534912,
    "end": 149534848,
    "span": 32768,
    "tipo": "datos"
@@ -347,7 +347,7 @@
    "text_size": 478428,
    "data_size": 677476,
    "bss_size": 197376,
-   "data_addr": 150531356,
+   "data_addr": 150531420,
    "end": 151208832,
    "span": 1179648,
    "tipo": "codigo"
@@ -361,7 +361,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 150052992,
+   "data_addr": 150053056,
    "end": 150052992,
    "span": 32768,
    "tipo": "datos"
@@ -375,7 +375,7 @@
    "text_size": 175284,
    "data_size": 22156,
    "bss_size": 5504,
-   "data_addr": 152003828,
+   "data_addr": 152003892,
    "end": 152025984,
    "span": 229376,
    "tipo": "codigo"
@@ -389,7 +389,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 151828608,
+   "data_addr": 151828672,
    "end": 151828608,
    "span": 32768,
    "tipo": "datos"
@@ -403,7 +403,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 151828608,
+   "data_addr": 151828672,
    "end": 151828608,
    "span": 32768,
    "tipo": "datos"
@@ -417,7 +417,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 151828608,
+   "data_addr": 151828672,
    "end": 151828608,
    "span": 32768,
    "tipo": "datos"
@@ -431,7 +431,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 151828608,
+   "data_addr": 151828672,
    "end": 151828608,
    "span": 32768,
    "tipo": "datos"
@@ -445,7 +445,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 151828608,
+   "data_addr": 151828672,
    "end": 151828608,
    "span": 32768,
    "tipo": "datos"
@@ -459,7 +459,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 151828608,
+   "data_addr": 151828672,
    "end": 151828608,
    "span": 32768,
    "tipo": "datos"
@@ -473,7 +473,7 @@
    "text_size": 5824,
    "data_size": 128,
    "bss_size": 640,
-   "data_addr": 152039168,
+   "data_addr": 152039232,
    "end": 152039296,
    "span": 32768,
    "tipo": "codigo"
@@ -487,7 +487,7 @@
    "text_size": 0,
    "data_size": 0,
    "bss_size": 0,
-   "data_addr": 152033344,
+   "data_addr": 152033408,
    "end": 0,
    "span": 0,
    "tipo": "ausente"
@@ -501,7 +501,7 @@
    "text_size": 64,
    "data_size": 0,
    "bss_size": 11487232,
-   "data_addr": 152135808,
+   "data_addr": 152135872,
    "end": 152135808,
    "span": 32768,
    "tipo": "datos+heap"
@@ -515,7 +515,7 @@
    "text_size": 64,
    "data_size": 256,
    "bss_size": 128,
-   "data_addr": 163625088,
+   "data_addr": 163625152,
    "end": 163625344,
    "span": 32768,
    "tipo": "datos"

@@ -67,6 +67,7 @@ bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
+std::uint32_t pes6_thread_prio(std::uint32_t uid);
 void pes6_thread_ended(std::uint32_t uid);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
@@ -571,11 +572,15 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
     }
 
     int chosen = -1;
+    std::uint32_t best_prio = UINT32_MAX;
     for (std::size_t i = 0; i < threads.size(); ++i) {
         const std::size_t index = (game.next + i) % threads.size();
         if (threads[index].ready && !threads[index].dead && !threads[index].blocked) {
-            chosen = static_cast<int>(index);
-            break;
+            const std::uint32_t pr = psprecomp::pes6_thread_prio(threads[index].uid);
+            if (chosen < 0 || pr < best_prio) {
+                chosen = static_cast<int>(index);
+                best_prio = pr;
+            }
         }
     }
     if (chosen < 0) {
@@ -772,6 +777,7 @@ Java_com_yotakon_pes6recomp_GameActivity_nativeStatus(JNIEnv *env, jobject) {
 }
 
 static int run_main() {
+    psprecomp::GuestMemory::tolerate_invalid = true;
     install_thread_altstack();
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "0");

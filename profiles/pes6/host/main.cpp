@@ -19,6 +19,13 @@
 #include "psprecomp/allegrex_context.hpp"
 #include "psprecomp/elf32.hpp"
 #include "psprecomp/runtime.hpp"
+#include <string_view>
+
+namespace psprecomp {
+using RuntimePreImportHook = void (*)(Runtime &, AllegrexContext &, std::string_view,
+                                      std::uint32_t);
+void set_runtime_pre_import_hook(RuntimePreImportHook hook) noexcept;
+}  // namespace psprecomp
 #include "audio_device.hpp"
 
 #ifdef PES6_HAVE_VULKAN
@@ -46,10 +53,15 @@ bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
+std::uint32_t pes6_thread_prio(std::uint32_t uid);
 void pes6_thread_ended(std::uint32_t uid);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
 
+static bool g_anillo_activo = false;
+static int g_anillo_uid = 4100;
+static std::uint32_t g_anillo[4096];
+static std::uint64_t g_anillo_n = 0;
 namespace {
 
 // Mapa de RAM del guest (32 MB): imagen 0x08804000-0x09C0C000, heap HLE
@@ -135,6 +147,42 @@ void init_hook(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx,
         rt.stop("ovl-loader-probe");
         return;
     }
+    if (g_anillo_activo && pc == 0x08819928u) {
+        if (FILE *fr = std::fopen("/tmp/ram_out.bin", "wb")) {
+            std::fwrite(rt.memory().raw_pointer(0x08000000u, 0x02000000u), 1, 0x02000000u, fr);
+            std::fclose(fr);
+        }
+    }
+    if (g_anillo_activo && (pc == 0x08819910u || pc == 0x08819928u || pc == 0x08808D40u || pc == 0x08808720u ||
+                            pc == 0x088092ECu || pc == 0x08819748u))
+        std::fprintf(stderr, "[ring-pc] %08X v0=%08X a0=%08X a1=%08X a2=%08X a3=%08X\n", pc,
+                     ctx.gpr[2], ctx.gpr[4], ctx.gpr[5], ctx.gpr[6], ctx.gpr[7]);
+    if (g_anillo_activo && pc == 0x08808D40u) {
+        const std::uint32_t st = ctx.gpr[4];
+        const std::uint32_t nin = rt.memory().load32(st);
+        std::fprintf(stderr, "[inflate] strm=%08X next_in=%08X avail_in=%u next_out=%08X avail_out=%u data:",
+                     st, nin, rt.memory().load32(st + 4), rt.memory().load32(st + 12), rt.memory().load32(st + 16));
+        for (std::uint32_t o = 0; o < 24u; ++o) std::fprintf(stderr, " %02X", rt.memory().load8(nin + o));
+        std::fprintf(stderr, "\n");
+        if (FILE *fr = std::fopen("/tmp/ram_in.bin", "wb")) {
+            std::fwrite(rt.memory().raw_pointer(0x08000000u, 0x02000000u), 1, 0x02000000u, fr);
+            std::fclose(fr);
+        }
+        if (FILE *fg = std::fopen("/tmp/regs_in.txt", "w")) {
+            for (int i = 0; i < 32; ++i) std::fprintf(fg, "%u\n", ctx.gpr[i]);
+            std::fprintf(fg, "%u\n%u\n", ctx.hi, ctx.lo);
+            std::fclose(fg);
+        }
+        if (FILE *fo = std::fopen("/tmp/inflate_in.bin", "wb")) {
+            for (std::uint32_t o = 0; o < rt.memory().load32(st + 4); ++o)
+                std::fputc(rt.memory().load8(nin + o), fo);
+            std::fclose(fo);
+        }
+    }
+    if (g_anillo_activo) {
+        const auto uid = psprecomp::runtime_thread_uid();
+        if (uid == g_anillo_uid) g_anillo[g_anillo_n++ % 4096u] = pc;
+    }
     if (pc == 0x08825790u && std::getenv("PES6_STATE_LOG")) {
         std::fprintf(stderr,
                      "[state] 0x%08X 60A0=%02X 60A1=%02X counter=%u\n",
@@ -195,7 +243,37 @@ bool miss_hook(psprecomp::Runtime &, psprecomp::AllegrexContext &ctx,
 
 }  // namespace
 
+namespace {
+void traza_nativa(psprecomp::Runtime &, psprecomp::AllegrexContext &c, std::string_view lib,
+                  std::uint32_t nid) {
+    static std::uint64_t n = 0;
+    ++n;
+    std::fprintf(stderr, "[hlecall] #%llu hilo=%d %.*s::%08X a0=%08X a1=%08X a2=%08X ra=%08X\n",
+                 static_cast<unsigned long long>(n), psprecomp::runtime_thread_uid(),
+                 static_cast<int>(lib.size()), lib.data(), nid, c.gpr[4], c.gpr[5], c.gpr[6],
+                 c.gpr[31]);
+}
+}  // namespace
+static void kt_dump(psprecomp::Runtime &runtime) {
+    auto &m = runtime.memory();
+    for (std::uint32_t a = 0x089F5E00u; a < 0x089F5E80u; a += 16u)
+        std::fprintf(stderr, "[kt] %08X: %08X %08X %08X %08X\n", a, m.load32(a), m.load32(a + 4u),
+                     m.load32(a + 8u), m.load32(a + 12u));
+    for (std::uint32_t q = 0u; q <= 3u; ++q) {
+        std::uint32_t req = m.load32(0x089F5E00u + q * 8u);
+        for (int n = 0; n < 3 && req != 0u && req < 0x0A000000u; ++n) {
+            std::fprintf(stderr, "[kt] cola%u req%d @%08X:", q, n, req);
+            for (std::uint32_t o = 0; o < 0x90u; o += 4u) {
+                if (o % 32u == 0u) std::fprintf(stderr, "\n[kt]   +%02X:", o);
+                std::fprintf(stderr, " %08X", m.load32(req + o));
+            }
+            std::fprintf(stderr, "\n");
+            req = m.load32(req);
+        }
+    }
+}
 int main(int argc, char **argv) {
+    psprecomp::GuestMemory::tolerate_invalid = true;
     const char *elf_path = "assets/pes6_EBOOT.ELF";
     std::uint64_t dispatches = 0;
     std::uint32_t probar = 0;
@@ -212,6 +290,8 @@ int main(int argc, char **argv) {
 
     try {
         g_loader_probe_pending = std::getenv("PES6_OVL_LOADER_PROBE") != nullptr;
+        if (const char *r = std::getenv("PES6_RING")) { g_anillo_activo = true; g_anillo_uid = std::atoi(r); }
+        if (std::getenv("PES6_HLE_TRACE")) psprecomp::set_runtime_pre_import_hook(traza_nativa);
         psprecomp::Runtime runtime;
         auto elf = psprecomp::Elf32Image::from_file(elf_path);
         const auto relocs = elf.load_and_relocate(runtime.memory());
@@ -392,11 +472,15 @@ int main(int argc, char **argv) {
             }
 
             int elegido = -1;
+            std::uint32_t mejor_prio = UINT32_MAX;
             for (std::size_t i = 0; i < hilos.size(); ++i) {
                 const std::size_t idx = (siguiente + i) % hilos.size();
                 if (hilos[idx].ready && !hilos[idx].dead && !hilos[idx].blocked) {
-                    elegido = static_cast<int>(idx);
-                    break;
+                    const std::uint32_t pr = psprecomp::pes6_thread_prio(hilos[idx].uid);
+                    if (elegido < 0 || pr < mejor_prio) {
+                        elegido = static_cast<int>(idx);
+                        mejor_prio = pr;
+                    }
                 }
             }
             if (elegido < 0) {
@@ -437,7 +521,69 @@ int main(int argc, char **argv) {
             }();
             const std::uint64_t trozo = std::min<std::uint64_t>(slice, dispatches - ejecutados);
             const std::uint64_t t_slice = std::chrono::steady_clock::now().time_since_epoch().count();
-            runtime.run(t.ctx.pc, trozo);
+            try {
+                runtime.run(t.ctx.pc, trozo);
+            } catch (...) {
+                if (std::getenv("PES6_ADLER_TEST")) {
+                    // Prueba aislada de adler32 (0x08808720) sobre datos conocidos.
+                    for (std::uint32_t len : {1u, 5u, 16u, 100u, 3692u, 5553u}) {
+                        for (std::uint32_t i = 0; i < len; ++i)
+                            runtime.memory().store8(0x09D00000u + i, static_cast<std::uint8_t>(i * 7u + 3u));
+                        psprecomp::AllegrexContext cx{};
+                        cx.gpr[4] = 1u; cx.gpr[5] = 0x09D00000u; cx.gpr[6] = len;
+                        cx.gpr[29] = 0x09F00000u; cx.gpr[28] = g_gp; cx.gpr[31] = 0u;
+                        runtime.context() = cx;
+                        runtime.run(0x08808720u, 2000000u);
+                        std::uint32_t a = 1, b = 0;
+                        for (std::uint32_t i = 0; i < len; ++i) {
+                            a = (a + static_cast<std::uint8_t>(i * 7u + 3u)) % 65521u;
+                            b = (b + a) % 65521u;
+                        }
+                        std::fprintf(stderr, "[adler] len=%u aot=%08X esperado=%08X pc=%08X\n", len,
+                                     runtime.context().gpr[2], (b << 16) | a, runtime.context().pc);
+                    }
+                }
+                if (g_anillo_activo) {
+                    const std::uint64_t n = std::min<std::uint64_t>(g_anillo_n, 4096u);
+                    std::fprintf(stderr, "[ring] ultimas %llu entradas:", (unsigned long long)n);
+                    for (std::uint64_t k = g_anillo_n - n; k < g_anillo_n; ++k)
+                        std::fprintf(stderr, " %08X", g_anillo[k % 4096u]);
+                    std::fprintf(stderr, "\n");
+                }
+                if (std::getenv("PES6_KT_DUMP")) {
+                    kt_dump(runtime);
+                    std::fprintf(stderr, "[g] 1488=%08X 148C=%08X 187C=%08X 1880=%08X cf88=%08X cf90=%08X\n",
+                                 runtime.memory().load32(0x08A81488u), runtime.memory().load32(0x08A8148Cu),
+                                 runtime.memory().load32(0x08A8187Cu), runtime.memory().load32(0x08A81880u),
+                                 runtime.memory().load32(0x089ECF88u), runtime.memory().load32(0x089ECF90u));
+                }
+                if (std::getenv("PES6_STACK_DUMP")) {
+                    const auto sp = runtime.context().gpr[29];
+                    for (std::uint32_t i = 0; i < 28u; ++i) {
+                        const auto a = runtime.memory().load32(0x089D68B8u + i * 4u);
+                        if (a) std::fprintf(stderr, "[arena] %u @%08X: %08X %08X\n", i, a,
+                                            runtime.memory().load32(a), runtime.memory().load32(a + 4u));
+                    }
+                    for (std::uint32_t a = 0x08819740u; a < 0x088199C0u; a += 16u)
+                        std::fprintf(stderr, "[obj] %08X: %08X %08X %08X %08X\n", a,
+                                     runtime.memory().load32(a), runtime.memory().load32(a + 4u),
+                                     runtime.memory().load32(a + 8u), runtime.memory().load32(a + 12u));
+                    for (std::uint32_t a : {0x09C36100u, 0x09C160C0u, 0x08D17800u}) {
+                        std::fprintf(stderr, "[buf] %08X:", a);
+                        for (std::uint32_t o = 0; o < 32u; o += 4u)
+                            std::fprintf(stderr, " %08X", runtime.memory().load32(a + o));
+                        std::fprintf(stderr, "\n");
+                    }
+                    std::fprintf(stderr, "[stk] hilo %u sp=%08X:", t.uid, sp);
+                    for (std::uint32_t o = 0; o < 0x600u; o += 4u) {
+                        const std::uint32_t v = runtime.memory().load32(sp + o);
+                        if (v >= 0x08804000u && v < 0x09000000u && (v & 3u) == 0u)
+                            std::fprintf(stderr, " %08X", v);
+                    }
+                    std::fprintf(stderr, "\n");
+                }
+                throw;
+            }
             t.ctx = runtime.context();
             if (std::getenv("PES6_SCHED_LOG")) {
                 const auto us = (std::chrono::steady_clock::now().time_since_epoch().count() - t_slice) / 1000;
@@ -446,6 +592,17 @@ int main(int argc, char **argv) {
                              t.ctx.pc);
             }
             ejecutados += trozo;
+            if (std::getenv("PES6_WATCH")) {
+                static std::uint32_t w1 = 0xDEADBEEFu, w2 = 0xDEADBEEFu;
+                const std::uint32_t n1 = runtime.memory().load32(0x08A81880u);
+                const std::uint32_t n2 = runtime.memory().load32(0x08A8187Cu);
+                if (n1 != w1 || n2 != w2) {
+                    std::fprintf(stderr, "[watch] desp=%llu hilo=%u pc=%08X ra=%08X 1880=%08X 187C=%08X\n",
+                                 static_cast<unsigned long long>(ejecutados), t.uid, t.ctx.pc,
+                                 t.ctx.gpr[31], n1, n2);
+                    w1 = n1; w2 = n2;
+                }
+            }
 
             if (const char *fm = std::getenv("PES6_FORCE_MENU")) {
                 const std::uint64_t desde = std::strtoull(fm, nullptr, 0);
@@ -479,6 +636,27 @@ int main(int argc, char **argv) {
                 std::printf("[hilo %u] parada: %s (pc=0x%08X)\n", t.uid,
                             runtime.stop_reason().c_str(), t.ctx.pc);
                 break;
+            }
+        }
+        if (std::getenv("PES6_STACK_DUMP")) {
+            for (const auto &t : hilos) {
+                if (t.dead) continue;
+                std::printf("[stk] hilo %u sp=%08X:", t.uid, t.ctx.gpr[29]);
+                int n = 0;
+                for (std::uint32_t o = 0; o < 0x400u && n < 24; o += 4u) {
+                    const std::uint32_t v = runtime.memory().load32(t.ctx.gpr[29] + o);
+                    if (v >= 0x08804000u && v < 0x09000000u && (v & 3u) == 0u) {
+                        std::printf(" %08X", v);
+                        ++n;
+                    }
+                }
+                std::printf("\n");
+            }
+        }
+        if (const char *dp = std::getenv("PES6_DUMP_RAM")) {
+            if (FILE *fr = std::fopen(dp, "wb")) {
+                std::fwrite(runtime.memory().raw_pointer(0x08000000u, 0x02000000u), 1, 0x02000000u, fr);
+                std::fclose(fr);
             }
         }
         std::printf("scheduler: %llu despachos, %zu hilos\n",
