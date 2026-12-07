@@ -28,3 +28,40 @@ while [ $t -lt "$ESPERA" ]; do
 done
 adb pull /sdcard/PES6Recomp/logs "$OUT/logs" || true
 kill $LOGPID 2>/dev/null || true
+
+# ---- resumen en el log del job (los artefactos no son legibles desde fuera) ----
+echo "=================== RESUMEN ==================="
+for f in "$OUT"/logs/*; do
+  echo "----- $f (lineas: $(wc -l < "$f")) -----"
+done
+if [ -f "$OUT/logs/pes6.log" ]; then
+  echo "----- pes6.log: eventos (sin ruido) -----"
+  grep -av "hle-ini\|hle-traza\|\[kt\] \|\[ge\] enqueue\|hle-cuentas\|\[seq\]   hilo\|audio\] AAudio sin" "$OUT/logs/pes6.log" | cut -c1-220 | tail -80
+fi
+for f in "$OUT"/logs/pes6_app.log "$OUT"/logs/PES6Recomp_log.txt; do
+  [ -f "$f" ] && { echo "----- $f (cola) -----"; grep -a "estado:\|Parada\|parada\|crash\|EXCEP" "$f" | grep -av "Extrayendo" | tail -15 | cut -c1-220; }
+done
+echo "----- logcat: errores del juego -----"
+grep -a "F DEBUG\|SIGSEGV\|SIGABRT\|AndroidRuntime\|pes6\|PES6\|SDL\|vulkan\|Vulkan" "$OUT/logcat.txt" | grep -av "I ActivityManager\|W InputManager" | tail -60 | cut -c1-240
+echo "----- capturas -----"
+python3 -m pip install -q pillow 2>&1 | tail -1
+python3 - "$OUT" <<'PY'
+import glob, sys
+from PIL import Image
+for p in sorted(glob.glob(sys.argv[1] + "/pantalla_*.png")):
+    im = Image.open(p).convert("L")
+    w, h = im.size
+    px = im.resize((96, 40))
+    d = list(px.getdata())
+    claros = sum(1 for v in d if v > 40) * 100 // len(d)
+    print("%s %dx%d pixeles>40: %d%%" % (p.split("/")[-1], w, h, claros))
+last = sorted(glob.glob(sys.argv[1] + "/pantalla_*.png"))
+for p in (last[3:4] + last[-1:]):
+    im = Image.open(p).convert("L")
+    w, h = im.size
+    c = im.resize((110, 36))
+    ramp = " .:-=+*#%@"
+    print("ASCII", p.split("/")[-1])
+    for y in range(36):
+        print("".join(ramp[min(9, c.getpixel((x, y)) * 10 // 256)] for x in range(110)))
+PY
