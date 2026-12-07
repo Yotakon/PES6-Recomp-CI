@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       corpus_tag:
-        description: "Release con generated.zip para un APK jugable (vacio = solo host/shell)"
+        description: "Release con pes6_EBOOT.ELF y pes6_over.afs para un APK jugable (vacio = solo host/shell)"
         required: false
         default: ""
 
@@ -52,11 +52,20 @@ jobs:
       - name: Dependencias (cmake, ninja, glslang)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq cmake ninja-build python3 glslang-tools
+          sudo apt-get install -y -qq cmake ninja-build g++ python3 python3-pip unzip glslang-tools
+          python3 -m pip install --quiet --break-system-packages capstone
 
-      # Solo en workflow_dispatch con corpus_tag: APK jugable. Descarga el
-      # corpus (codigo derivado del juego) del release privado, nunca del repo.
-      - name: Corpus AOT del release
+      # Solo en workflow_dispatch con corpus_tag: APK jugable. El corpus (codigo
+      # derivado del juego) se genera aqui desde el ELF y el over.afs de la
+      # release privada; nunca se commitea. Igual que build-corpus.yml.
+      - name: Framework host (psp_recomp)
+        if: env.CORPUS_TAG != ''
+        run: |
+          cmake -S third_party/PSPRecomp -B build/fw -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=""
+          ninja -C build/fw -j2 psp_recomp
+
+      - name: Corpus principal (ELF + semillas)
         if: env.CORPUS_TAG != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -64,13 +73,67 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p corpus profiles/pes6/generated
-          gh release download "$TAG" --pattern generated.zip --dir corpus \
-             -R "$GITHUB_REPOSITORY" --clobber
-          unzip -q -o corpus/generated.zip -d profiles/pes6/generated
+          if gh release download "$TAG" --pattern pes6_EBOOT.ELF --dir corpus \
+               -R "$GITHUB_REPOSITORY" --clobber && [ -s corpus/pes6_EBOOT.ELF ]; then
+            build/fw/psp_recomp corpus/pes6_EBOOT.ELF --auto profiles/pes6/generated \
+              0x08804000 8192 profiles/pes6/analysis/pes6_semillas_auto.csv
+          else
+            echo "ELF ausente: se usa generated.zip"
+            gh release download "$TAG" --pattern generated.zip --dir corpus \
+               -R "$GITHUB_REPOSITORY" --clobber
+            unzip -q -o corpus/generated.zip -d profiles/pes6/generated
+          fi
           test -f profiles/pes6/generated/generated_registry.cpp
           units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_unit_*.cpp' | wc -l)
           echo "unidades AOT: $units"
           test "$units" -ge 200
+
+      # Sin el AOT de los overlays el juego se detiene en la primera funcion de
+      # overlay (stub). Se genera desde over.afs y se cachea por su sha256.
+      - name: over.afs (digest y modulos esperados)
+        id: ovl-afs
+        if: env.CORPUS_TAG != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ env.CORPUS_TAG }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets corpus
+          gh release download "$TAG" --pattern pes6_over.afs --dir corpus \
+            -R "$GITHUB_REPOSITORY" --clobber
+          cp corpus/pes6_over.afs assets/pes6_over.afs
+          [ -s assets/pes6_EBOOT.ELF ] || cp corpus/pes6_EBOOT.ELF assets/pes6_EBOOT.ELF
+          echo "digest=$(sha256sum assets/pes6_over.afs | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          python3 tools/extraer_overlays.py --afs assets/pes6_over.afs \
+            --eboot assets/pes6_EBOOT.ELF \
+            --manifiesto-esperado corpus/overlays_esperado.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          m = json.load(open("corpus/overlays_esperado.json"))
+          print("count=%d" % m["modulos_codigo"])
+          PY
+
+      - name: Cache AOT de overlays
+        if: env.CORPUS_TAG != ''
+        id: cache-overlays
+        uses: actions/cache@v4
+        with:
+          path: profiles/pes6/overlays/generated
+          key: overlays-aot-v2-${{ env.CORPUS_TAG }}-${{ steps.ovl-afs.outputs.digest }}--${{ hashFiles('tools/extraer_overlays.py', 'profiles/pes6/overlays/scripts/generar_aot.sh', 'profiles/pes6/overlays/scripts/verificar_aot.py', 'third_party/PSPRecomp/tools/codegen_main.cpp') }}
+
+      - name: Overlays (over.afs -> AOT por modulo)
+        if: env.CORPUS_TAG != ''
+        run: |
+          set -euo pipefail
+          if [ ! -f profiles/pes6/overlays/generated/registro_overlays.cpp ]; then
+            PSP_RECOMP=build/fw/psp_recomp \
+              bash profiles/pes6/overlays/scripts/generar_aot.sh
+          fi
+          python3 profiles/pes6/overlays/scripts/verificar_aot.py \
+            --esperado corpus/overlays_esperado.json \
+            --generado profiles/pes6/overlays/generated/registro_overlays.json \
+            --dir profiles/pes6/overlays/generated \
+            --minimo "${{ steps.ovl-afs.outputs.count }}"
 
       - name: Keystore de firma (secreto unico ANDROID_KEY)
         env:

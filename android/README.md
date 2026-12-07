@@ -81,27 +81,19 @@ arranca la ventana y el overlay tactil, pero muestra:
 
 ### APK jugable (con corpus AOT)
 
-El corpus es codigo derivado del juego y vive en el release privado `corpus`
-(`generated.zip`); no se commitea.
-
-```sh
-gh release download corpus --pattern generated.zip --clobber
-mkdir -p profiles/pes6/generated
-unzip -q -o generated.zip -d profiles/pes6/generated
-gradle -p android assembleRelease
-```
-
-En CI:
+El corpus es codigo derivado del juego: se genera en CI desde los assets del
+release privado `corpus` (`pes6_EBOOT.ELF` y `pes6_over.afs`; si falta el ELF se
+usa `generated.zip`) y no se commitea.
 
 ```
 Actions > android > Run workflow
   corpus_tag: corpus
 ```
 
-Ese job descarga `generated.zip`, lo descomprime en
-`profiles/pes6/generated` (ignorado por git) y compila `libpes6play.so` con las
-234 unidades AOT a `-O0` (unidades 99/93/15 a `-O2`, igual que el perfil de
-escritorio). El artifact se llama `pes6-apk-juego`; sin `corpus_tag` se llama
+El job genera el corpus principal (`psp_recomp --auto`) **y el AOT de los 23
+overlays** (cache por sha256 del `.afs`), los verifica contra el manifiesto y
+compila `libpes6play.so` a `-O0` (unidades 99/93/15 a `-O2`, igual que el perfil
+de escritorio). El artifact se llama `pes6-apk-juego`; sin `corpus_tag` se llama
 `pes6-apk-host`.
 
 Requisitos del runner: NDK r27c, CMake/Ninja, `glslang-tools` (los shaders GE
@@ -129,10 +121,8 @@ originales). Solo se compila `SDL3-shared`; tests y ejemplos estan desactivados.
 - **Superficie perdida**: al volver de segundo plano Android puede destruir la
   `Surface`; el host recrea el Presenter en el siguiente evento de ventana. Si
   el driver no recupera, se ve negro hasta reiniciar la activity.
-- **Overlays**: el APK jugable usa el stub de overlays si no se genera su AOT
-  (`profiles/pes6/overlays/generated`, necesita `pes6_over.afs`). Sin ese
-  corpus el juego se detiene en la primera funcion de overlay no recompilada y
-  lo muestra en la barra de estado.
+- **Overlays**: el APK con `corpus_tag` incluye su AOT; el APK sin corpus usa
+  el stub y el juego se detiene en la primera funcion de overlay.
 - **ISO**: solo ISO 9660 plano (sector 2048), no UDF/CSO.
 - **Audio**: AAudio bloqueante con timeout 0, igual que el host de escritorio;
   si el dispositivo no da 2 canales, queda en silencio.
