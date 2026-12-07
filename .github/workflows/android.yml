@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "android/**"
+      - "!android/**/*.md"
       - "src/ge/ge_vulkan.*"
       - "src/ge/ge_present.*"
       - "profiles/pes6/host/play.cpp"
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - "!android/**/*.md"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
