@@ -12,6 +12,7 @@
 #include <jni.h>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <signal.h>
 #include <unistd.h>
 #include <unwind.h>
@@ -550,16 +551,22 @@ void crash_handler(int sig, siginfo_t *info, void *) {
     signal(sig, SIG_DFL);
     raise(sig);
 }
+// sigaltstack es por hilo: sin esto un desbordamiento de pila no llega a escribir el [crash].
+void install_thread_altstack() {
+    static thread_local bool done = false;
+    if (done) return;
+    done = true;
+    stack_t ss{};
+    ss.ss_size = 64 * 1024;
+    ss.ss_sp = std::malloc(ss.ss_size);
+    if (ss.ss_sp != nullptr) sigaltstack(&ss, nullptr);
+}
 void install_crash_handler(const std::string &base_dir) {
     static bool done = false;
     if (done) return;
     done = true;
     std::snprintf(g_crash_path, sizeof g_crash_path, "%s/pes6_app.log", base_dir.c_str());
-    static char alt_stack[64 * 1024];
-    stack_t ss{};
-    ss.ss_sp = alt_stack;
-    ss.ss_size = sizeof alt_stack;
-    sigaltstack(&ss, nullptr);
+    install_thread_altstack();
     struct sigaction sa{};
     sa.sa_sigaction = crash_handler;
     sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESETHAND;
@@ -616,7 +623,8 @@ Java_com_yotakon_pes6recomp_GameActivity_nativeStatus(JNIEnv *env, jobject) {
     return env->NewStringUTF(status_copy().c_str());
 }
 
-extern "C" int SDL_main(int, char **) {
+static int run_main() {
+    install_thread_altstack();
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "0");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD)) {
@@ -668,4 +676,29 @@ extern "C" int SDL_main(int, char **) {
     SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
+}
+
+// El hilo de SDL_main de Android tiene ~1 MiB de pila y el codigo AOT (-O0) encadena
+// llamadas entre unidades (hasta 48 niveles, marcos grandes): se desbordaba al arrancar
+// (SIGSEGV en recomp_unit_0037/0038). Todo el host corre en un hilo con pila grande.
+static void *main_thread_entry(void *arg) {
+    *static_cast<int *>(arg) = run_main();
+    return nullptr;
+}
+
+extern "C" int SDL_main(int, char **) {
+    int result = 1;
+    pthread_t thread;
+    for (std::size_t mb : {512u, 256u, 64u, 16u}) {
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, mb * 1024u * 1024u);
+        const int rc = pthread_create(&thread, &attr, main_thread_entry, &result);
+        pthread_attr_destroy(&attr);
+        if (rc == 0) {
+            pthread_join(thread, nullptr);
+            return result;
+        }
+    }
+    return run_main();
 }
