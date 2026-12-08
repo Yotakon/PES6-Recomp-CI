@@ -16,6 +16,8 @@ extern "C" void pes6_set_buttons(std::uint32_t mask);
 extern "C" std::uint32_t pes6_get_buttons();
 // Mascara adicional para un gamepad fisico; se OR con la del touch.
 extern "C" void pes6_set_gamepad_buttons(std::uint32_t mask);
+// Sticks del gamepad (0-255, centro 128). El touch no los usa.
+extern "C" void pes6_set_gamepad_axes(std::uint8_t lx, std::uint8_t ly);
 
 namespace psprecomp {
 

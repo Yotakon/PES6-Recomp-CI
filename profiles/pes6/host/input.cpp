@@ -16,6 +16,8 @@ namespace {
 
 std::atomic<std::uint32_t> g_touch{0};
 std::atomic<std::uint32_t> g_gamepad{0};
+std::atomic<std::uint8_t> g_pad_lx{128};
+std::atomic<std::uint8_t> g_pad_ly{128};
 const auto g_t0 = std::chrono::steady_clock::now();
 
 std::uint32_t now_ms() {
@@ -30,8 +32,8 @@ void ctrl_read(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx) {
         rt.memory().store32(dst, now_ms());
         rt.memory().store32(dst + 4u, g_touch.load(std::memory_order_relaxed) |
                                           g_gamepad.load(std::memory_order_relaxed));
-        rt.memory().store8(dst + 8u, 128u);  // Lx centrado
-        rt.memory().store8(dst + 9u, 128u);  // Ly centrado
+        rt.memory().store8(dst + 8u, g_pad_lx.load(std::memory_order_relaxed));
+        rt.memory().store8(dst + 9u, g_pad_ly.load(std::memory_order_relaxed));
         rt.memory().store8(dst + 10u, 0u);
         rt.memory().store8(dst + 11u, 0u);
     }
@@ -51,6 +53,11 @@ extern "C" std::uint32_t pes6_get_buttons() {
 
 extern "C" void pes6_set_gamepad_buttons(std::uint32_t mask) {
     g_gamepad.store(mask, std::memory_order_relaxed);
+}
+
+extern "C" void pes6_set_gamepad_axes(std::uint8_t lx, std::uint8_t ly) {
+    g_pad_lx.store(lx, std::memory_order_relaxed);
+    g_pad_ly.store(ly, std::memory_order_relaxed);
 }
 
 namespace psprecomp {

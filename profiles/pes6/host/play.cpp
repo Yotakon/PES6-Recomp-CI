@@ -97,6 +97,8 @@ std::string g_base_dir;
 std::unique_ptr<pes6::ge::Presenter> g_presenter;
 bool g_recreate_presenter = false;
 std::uint32_t g_gamepad_mask = 0;
+std::uint32_t g_gamepad_trigger_mask = 0;
+SDL_Gamepad *g_gamepad = nullptr;
 bool g_audio_open = false;
 
 void set_status(const std::string &text) {
@@ -177,6 +179,53 @@ std::uint32_t psp_bit_for_gamepad(std::uint8_t button) {
     }
 }
 
+// Stick SDL (-32768..32767) -> PSP (0..255, centro 128) con deadzone.
+std::uint8_t axis_to_psp(Sint16 v) {
+    constexpr Sint16 kDead = 8000;
+    if (v > -kDead && v < kDead) return 128u;
+    int out = 128 + static_cast<int>(v) * 127 / 32767;
+    if (out < 0) out = 0;
+    if (out > 255) out = 255;
+    return static_cast<std::uint8_t>(out);
+}
+
+void apply_gamepad_state() {
+    if (g_gamepad == nullptr) {
+        pes6_set_gamepad_axes(128u, 128u);
+        return;
+    }
+    pes6_set_gamepad_axes(
+        axis_to_psp(SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_LEFTX)),
+        axis_to_psp(SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_LEFTY)));
+    const bool l2 =
+        SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_TRIGGERLEFT) > 16000;
+    const bool r2 =
+        SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_TRIGGERRIGHT) > 16000;
+    g_gamepad_trigger_mask = (l2 ? 0x0100u : 0u) | (r2 ? 0x0200u : 0u);
+    pes6_set_gamepad_buttons(g_gamepad_mask | g_gamepad_trigger_mask);
+}
+
+void close_gamepad() {
+    if (g_gamepad != nullptr) SDL_CloseGamepad(g_gamepad);
+    g_gamepad = nullptr;
+    g_gamepad_mask = 0;
+    g_gamepad_trigger_mask = 0;
+    pes6_set_gamepad_buttons(0u);
+    pes6_set_gamepad_axes(128u, 128u);
+}
+
+void open_gamepad(SDL_JoystickID id) {
+    if (g_gamepad != nullptr) SDL_CloseGamepad(g_gamepad);
+    g_gamepad = SDL_OpenGamepad(id);
+    if (g_gamepad == nullptr) {
+        std::fprintf(stderr, "[pad] no se pudo abrir el mando: %s\n", SDL_GetError());
+        return;
+    }
+    std::fprintf(stderr, "[pad] mando abierto: %s\n",
+                 SDL_GetGamepadName(g_gamepad));
+    apply_gamepad_state();
+}
+
 void pump_events(SDL_Window *window) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -195,6 +244,18 @@ void pump_events(SDL_Window *window) {
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
             g_paused.store(false);
             break;
+        case SDL_EVENT_GAMEPAD_ADDED:
+            open_gamepad(event.gdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (g_gamepad != nullptr &&
+                SDL_GetGamepadID(g_gamepad) == event.gdevice.which) {
+                close_gamepad();
+            }
+            break;
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            apply_gamepad_state();
+            break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP: {
             const std::uint32_t bit = psp_bit_for_gamepad(event.gbutton.button);
@@ -203,7 +264,7 @@ void pump_events(SDL_Window *window) {
                     g_gamepad_mask |= bit;
                 else
                     g_gamepad_mask &= ~bit;
-                pes6_set_gamepad_buttons(g_gamepad_mask);
+                pes6_set_gamepad_buttons(g_gamepad_mask | g_gamepad_trigger_mask);
             }
             break;
         }
@@ -803,6 +864,12 @@ static int run_main() {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD)) {
         set_status(std::string("SDL_Init: ") + SDL_GetError());
         return 1;
+    }
+    {
+        int ng = 0;
+        SDL_JoystickID *ids = SDL_GetGamepads(&ng);
+        for (int i = 0; i < ng && g_gamepad == nullptr; ++i) open_gamepad(ids[i]);
+        if (ids != nullptr) SDL_free(ids);
     }
     SDL_Window *window = SDL_CreateWindow(
         "PES6 Recomp", static_cast<int>(kScreenWidth),
