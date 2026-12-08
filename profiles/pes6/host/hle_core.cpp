@@ -507,6 +507,17 @@ std::uint64_t now_us() {
 
 // Respaldo: si alguien espera el fin de un hilo durante ~4 s emulados sin que
 // el hilo termine (p. ej. duerme y nadie lo despierta), se le despierta.
+// Nombre de objeto del kernel: se trunca en vez de lanzar si no termina en NUL.
+std::string safe_name(Runtime &rt, std::uint32_t address, std::size_t max_length = 32) {
+    std::string out;
+    if (address == 0u) return out;
+    for (std::size_t i = 0; i < max_length; ++i) {
+        const char ch = static_cast<char>(rt.memory().load8(address + static_cast<std::uint32_t>(i)));
+        if (ch == '\0') break;
+        out.push_back(ch);
+    }
+    return out;
+}
 std::uint64_t g_espera_desde = 0;
 void wake_threads_being_waited() {
     std::uint64_t &desde = g_espera_desde;
@@ -1326,7 +1337,7 @@ void install_thread_extras(Runtime &rt) {
         flag.attr = c.gpr[5];
         flag.init_bits = c.gpr[6];
         flag.bits = c.gpr[6];
-        flag.name = rt.memory().read_c_string(c.gpr[4], 32);
+        flag.name = safe_name(rt, c.gpr[4]);
         g_events[uid] = std::move(flag);
         c.gpr[2] = uid;
     });
@@ -1416,7 +1427,7 @@ void install_thread_extras(Runtime &rt) {
         const std::uint32_t uid = g_next_callback++;
         g_callbacks[uid] = {c.gpr[5], c.gpr[6], {}};
         std::fprintf(stderr, "[hle] callback '%s' uid=%u\n",
-                     rt.memory().read_c_string(c.gpr[4], 32).c_str(), uid);
+                     safe_name(rt, c.gpr[4]).c_str(), uid);
         c.gpr[2] = uid;
     });
     rt.register_hle("ThreadManForUser", 0xEDBA5844u, [](Runtime &, AllegrexContext &c) {
