@@ -522,8 +522,14 @@ void fire_alarms(Runtime &rt, AllegrexContext &caller) {
         ctx.gpr[4] = it->second.arg;
         ctx.gpr[28] = caller.gpr[28];
         ctx.gpr[29] = (caller.gpr[29] - 0x800u) & ~0xFu;
+        static unsigned fired = 0;
+        if (fired++ < 5) std::fprintf(stderr, "[alarm] disparo #%u handler=0x%08X\n", fired, it->second.handler);
         (void)rt.invoke_isolated_aot(it->second.handler, ctx);
-        const std::uint32_t next = ctx.gpr[2];
+        std::uint32_t next = ctx.gpr[2];
+        // Un HLE dentro del handler puede cortar la ejecucion antes del retorno
+        // (v0 basura): un valor absurdo se trata como "repetir con el mismo retardo".
+        if (next >= 0x01000000u) next = it->second.delay;
+        if (fired <= 5) std::fprintf(stderr, "[alarm] ret=0x%X\n", next);
         const auto it2 = g_alarms.find(uid);
         if (it2 == g_alarms.end()) continue;
         if (next == 0u) g_alarms.erase(it2);
@@ -1406,6 +1412,7 @@ void install_thread_extras(Runtime &rt) {
     rt.register_hle("ThreadManForUser", 0x6652B8CAu, [](Runtime &, AllegrexContext &c) {
         const std::uint32_t uid = g_next_alarm++;
         g_alarms[uid] = {c.gpr[5], c.gpr[6], c.gpr[4], now_us() + c.gpr[4]};
+        std::fprintf(stderr, "[alarm] set uid=%u handler=0x%08X delay=%u\n", uid, c.gpr[5], c.gpr[4]);
         c.gpr[2] = uid;
     });
     rt.register_hle("ThreadManForUser", 0x7E65B999u, [](Runtime &, AllegrexContext &c) {
