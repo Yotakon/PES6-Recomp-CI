@@ -907,15 +907,32 @@ bool VulkanOffscreen::present() {
     vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
                          1, &to_dst);
+    // La pantalla visible de la PSP es de 480x272 dentro de un buffer de 512:
+    // se recorta y se escala con la relacion de aspecto 480:272, centrado.
+    const std::int32_t src_w = static_cast<std::int32_t>(width_ >= 480u ? 480u : width_);
+    const std::int32_t sw = static_cast<std::int32_t>(v.swap_extent.width);
+    const std::int32_t sh = static_cast<std::int32_t>(v.swap_extent.height);
+    std::int32_t dw = sw;
+    std::int32_t dh = static_cast<std::int32_t>(
+        static_cast<std::int64_t>(sw) * static_cast<std::int32_t>(height_) / src_w);
+    if (dh > sh) {
+        dh = sh;
+        dw = static_cast<std::int32_t>(
+            static_cast<std::int64_t>(sh) * src_w / static_cast<std::int32_t>(height_));
+    }
+    const std::int32_t dx = (sw - dw) / 2;
+    const std::int32_t dy = (sh - dh) / 2;
+    VkClearColorValue black{};
+    VkImageSubresourceRange clear_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCmdClearColorImage(v.cmd, v.swap_images[index],
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &clear_range);
     VkImageBlit blit{};
     blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     blit.srcOffsets[0] = {0, 0, 0};
-    blit.srcOffsets[1] = {static_cast<std::int32_t>(width_),
-                          static_cast<std::int32_t>(height_), 1};
+    blit.srcOffsets[1] = {src_w, static_cast<std::int32_t>(height_), 1};
     blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    blit.dstOffsets[0] = {0, 0, 0};
-    blit.dstOffsets[1] = {static_cast<std::int32_t>(v.swap_extent.width),
-                          static_cast<std::int32_t>(v.swap_extent.height), 1};
+    blit.dstOffsets[0] = {dx, dy, 0};
+    blit.dstOffsets[1] = {dx + dw, dy + dh, 1};
     vkCmdBlitImage(v.cmd, v.color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                    v.swap_images[index], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
                    &blit, VK_FILTER_NEAREST);
