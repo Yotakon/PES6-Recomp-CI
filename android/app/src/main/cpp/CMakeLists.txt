@@ -191,10 +191,10 @@ target_link_libraries(pes6play PRIVATE
     mediandk
     dl)
 
-# El corpus AOT es enorme y -O1 global no termina en el timeout de 30 min del
-# runner (probado: se corta compilando). Se queda -O0 para todo y -O2 solo en
-# las unidades calientes de la lista; el resto se optimizara por perfil.
-set(PES6_AOT_OPT "-O0" CACHE STRING "Optimizacion del corpus AOT del APK")
+# El corpus AOT es enorme. -O0 sale ~3-4x mas lento en el movil y es lo que
+# limita los fps; -O1 global necesita mas de 30 min, asi que el workflow tiene
+# timeout ampliado (150 min el paso, 180 el job). Se puede forzar con -D.
+set(PES6_AOT_OPT "-O1" CACHE STRING "Optimizacion del corpus AOT del APK")
 if(PES6_ANDROID_HAS_GAME)
     set_source_files_properties(${PES6_AOT} PROPERTIES COMPILE_OPTIONS
         "${PES6_AOT_OPT};-g0")

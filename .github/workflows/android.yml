@@ -26,7 +26,7 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 180
     env:
       CORPUS_TAG: corpus
       # Repo PRIVADO con el corpus (datos del juego) y donde se publican los APK.
@@ -214,7 +214,7 @@ jobs:
           touch -d "$old" android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
 
       - name: Compilar APK
-        timeout-minutes: 30
+        timeout-minutes: 150
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
           # versionCode = numero de run; versionName = 1.0.<run>
