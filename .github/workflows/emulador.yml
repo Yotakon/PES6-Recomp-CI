@@ -211,7 +211,7 @@ jobs:
           gh release download datos-iso --pattern '*.iso' --dir /tmp/iso \
             -R "$PRIV_REPO" --clobber
           mv /tmp/iso/*.iso /tmp/iso/ULES00476.iso 2>/dev/null || true
-          for f in 0_sound.afs 0_text.afs e_text.afs over.afs pes6.pmf; do
+          for f in 0_sound.afs 0_text.afs e_text.afs f_text.afs g_text.afs i_text.afs s_text.afs j_text.afs over.afs pes6.pmf; do
             python3 tools/extraer_iso.py /tmp/iso/ULES00476.iso \
               --extraer "PSP_GAME/USRDIR/$f" -o "/tmp/assets/$f"
           done
