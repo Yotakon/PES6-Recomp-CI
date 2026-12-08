@@ -1,5 +1,6 @@
 #include "ge/ge_vulkan.hpp"
 
+#include <utility>
 #include <vulkan/vulkan.h>
 
 #if defined(__ANDROID__) && defined(VK_USE_PLATFORM_ANDROID_KHR)
@@ -282,6 +283,16 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
         }
         v.swap_extent = caps.currentExtent.width == UINT32_MAX
             ? VkExtent2D{width_, height_} : caps.currentExtent;
+        // Android: con preTransform = currentTransform en una pantalla girada
+        // 90/270, currentExtent viene en la orientacion natural (vertical); la
+        // imagen debe crearse con ancho/alto intercambiados para quedar apaisada.
+        if (caps.currentExtent.width != UINT32_MAX &&
+            (caps.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR |
+                                      VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR |
+                                      VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_90_BIT_KHR |
+                                      VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_270_BIT_KHR)) != 0) {
+            std::swap(v.swap_extent.width, v.swap_extent.height);
+        }
         if (v.swap_extent.width == 0) v.swap_extent.width = width_;
         if (v.swap_extent.height == 0) v.swap_extent.height = height_;
         if (caps.minImageExtent.width != 0 &&
