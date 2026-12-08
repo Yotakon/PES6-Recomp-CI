@@ -195,8 +195,15 @@ if(ANDROID)
     target_link_libraries(pes6_native PRIVATE vulkan android log mediandk)
 endif()
 
-set(PES6_AOT_OPT "-O0" CACHE STRING
-    "Optimizacion del corpus AOT (-O0 compila 14x mas rapido en el movil)")
+# En el movil se compila a -O0 (14x mas rapido de compilar). En Android/CI el
+# corpus se compila en runners, asi que se usa -O2 por defecto: el codigo AOT
+# corre en el Snapdragon y el coste de compilacion no afecta al dispositivo.
+set(PES6_AOT_OPT_DEFAULT "-O0")
+if(ANDROID)
+    set(PES6_AOT_OPT_DEFAULT "-O2")
+endif()
+set(PES6_AOT_OPT "${PES6_AOT_OPT_DEFAULT}" CACHE STRING
+    "Optimizacion del corpus AOT (-O0 local, -O2 en Android/CI)")
 if(NOT MSVC)
     set_source_files_properties(${PES6_AOT} PROPERTIES COMPILE_OPTIONS
         "${PES6_AOT_OPT};-g0")

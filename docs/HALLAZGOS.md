@@ -903,3 +903,15 @@ scheduler, no la prioridad real (`a2`). Se mantiene así a propósito: con la
 prioridad real, `At3` (0x10, la más alta) se lleva el primer turno de cada
 vuelta y su decodificación AOT a -O0 (~50 s por slice) dejaría el juego sin
 avanzar. La prioridad real solo se registra para el log.
+
+## AOT: -O2 en Android y coste del acceso a memoria (2026-12-08)
+
+- `PES6_AOT_OPT` sigue a `-O0` en el movil, pero **en Android/CI el corpus se
+  compila a `-O2`** (`PES6_AOT_OPT_DEFAULT`): el AOT corre en el Snapdragon y el
+  coste de compilacion cae en los runners, no en el dispositivo.
+- `tools/mem_bench.cpp` mide el camino rapido del AOT (`AotFastView`) frente a un
+  puntero crudo con el mismo patron: **11,4 vs 8,8 ns/acceso** (+2,6 ns, x1,30)
+  sobre un barrido de 16 MB que falla cache. Es el margen que queda para el
+  fastmem (mapear la RAM en su direccion y quitar la comprobacion de limite).
+- El fastmem exige refactorizar `GuestMemory` en el submodulo (vectores ->
+  reserva fija con guardas); se hara despues de medir el efecto de `-O2`.

@@ -118,6 +118,11 @@ target_include_directories(ge_formats_test PRIVATE src)
 add_test(NAME ge_formats_test COMMAND ge_formats_test)
 
 # GE fase G1: catalogo de opcodes (tamano y papel)
+# Banco de acceso a memoria del AOT (fastmem vs puntero crudo)
+add_executable(mem_bench tools/mem_bench.cpp
+    third_party/PSPRecomp/src/guest_memory.cpp)
+target_include_directories(mem_bench PRIVATE third_party/PSPRecomp/include)
+
 add_executable(ge_opcodes_test tools/ge_opcodes_test.cpp src/ge/ge_opcodes.cpp
     src/ge/ge_decode.cpp)
 target_include_directories(ge_opcodes_test PRIVATE src)
