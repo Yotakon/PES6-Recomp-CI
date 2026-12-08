@@ -1503,6 +1503,12 @@ bool evento_log_activo() {
     return n++ < 300u;
 }
 
+// Igual para semaforos: primeras 400 operaciones (handshake de los psmf).
+bool sema_log_activo() {
+    static unsigned n = 0;
+    return n++ < 400u;
+}
+
 void install_thread_extras(Runtime &rt) {
     const auto wake_events = [](EventFlagState &flag) {
         for (auto it = flag.waiters.begin(); it != flag.waiters.end();) {
@@ -1924,8 +1930,8 @@ void pes6_install_core_hle(Runtime &rt) {
         }
         auto &sema = g_semas[id];
         const std::uint32_t need = c.gpr[5] == 0u ? 1u : c.gpr[5];
-        if (std::getenv("PES6_SYNC_LOG")) {
-            std::fprintf(stderr, "[sync] wait sema=%u count=%u need=%u hilo=%d\n", id,
+        if (std::getenv("PES6_SYNC_LOG") || sema_log_activo()) {
+            std::fprintf(stderr, "[sema] wait id=%u count=%u need=%u hilo=%d\n", id,
                          sema.count, need, runtime_thread_uid());
         }
         if (sema.count >= need) {
@@ -1948,8 +1954,8 @@ void pes6_install_core_hle(Runtime &rt) {
             return;
         }
         auto &sema = g_semas[id];
-        if (std::getenv("PES6_SYNC_LOG")) {
-            std::fprintf(stderr, "[sync] signal sema=%u waiters=%zu hilo=%d\n", id,
+        if (std::getenv("PES6_SYNC_LOG") || sema_log_activo()) {
+            std::fprintf(stderr, "[sema] signal id=%u waiters=%zu hilo=%d\n", id,
                          sema.waiters.size(), runtime_thread_uid());
         }
         if (!sema.waiters.empty()) {
