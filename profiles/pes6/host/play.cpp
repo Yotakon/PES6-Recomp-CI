@@ -63,6 +63,7 @@ bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
 const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
 std::uint64_t pes6_now_us();
+bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due);
 std::uint64_t pes6_time_scale();
 bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
@@ -659,6 +660,9 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             if (thread.blocked && thread.is_delay && thread.wake_us < next_wake)
                 next_wake = thread.wake_us;
         }
+        std::uint64_t alarm_due = UINT64_MAX;
+        if (psprecomp::pes6_alarms_idle(runtime, &alarm_due) && alarm_due < next_wake)
+            next_wake = alarm_due;
         if (next_wake != UINT64_MAX) {
             const std::uint64_t current = psprecomp::pes6_now_us();
             if (next_wake > current) {

@@ -34,6 +34,8 @@ std::uint64_t pes6_now_us();
 
 namespace {
 
+std::uint32_t g_vblank_handler = 0u, g_vblank_arg = 0u, g_vblank_gp = 0u;
+
 constexpr std::uint32_t kMainModuleId = 1u;
 constexpr std::uint32_t kOk = 0u;
 constexpr std::uint32_t kErrNoData = 0x80110307u;  // savedata: no hay datos
@@ -122,7 +124,7 @@ std::uint32_t poll_status(UtilState &state) {
     case UtilState::Init: state = UtilState::Running; return 2u;
     case UtilState::Running: state = UtilState::Finished; return 3u;
     case UtilState::Finished: return 3u;
-    case UtilState::Shutdown: return 4u;
+    case UtilState::Shutdown: state = UtilState::None; return 4u;
     }
     return 0u;
 }
@@ -532,12 +534,18 @@ void install_utility(Runtime &rt) {
                     [](Runtime &, AllegrexContext &c) {
                         c.gpr[2] = poll_status(g_savedata_state);
                     });
+    // ShutdownStart: el estado pasa a SHUTDOWN (4) un sondeo y despues a NONE (0).
     rt.register_hle("sceUtility", 0xD4B95FFBu,
-                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+                    [](Runtime &, AllegrexContext &c) {
+                        g_savedata_state = UtilState::Shutdown;
+                        c.gpr[2] = kOk;
+                    });
+    // Update: la operacion ya se hizo en InitStart; solo avanza a FINISHED.
     rt.register_hle("sceUtility", 0x9790B33Cu,
                     [](Runtime &, AllegrexContext &c) {
-                        if (g_savedata_state != UtilState::None) {
-                            g_savedata_state = UtilState::Shutdown;
+                        if (g_savedata_state == UtilState::Init ||
+                            g_savedata_state == UtilState::Running) {
+                            g_savedata_state = UtilState::Finished;
                         }
                         c.gpr[2] = kOk;
                     });
@@ -1127,7 +1135,22 @@ void install_rest_hle(Runtime &rt) {
     }
 
     // Interrupciones y stdio.
-    for (std::uint32_t nid : {0xCA04A2B9u, 0xD61E6961u, 0xFB8E22ECu}) {
+    // RegisterSubIntrHandler(intr, subintr, handler, arg): se guarda el de vblank.
+    rt.register_hle("InterruptManager", 0xCA04A2B9u,
+                    [](Runtime &, AllegrexContext &c) {
+                        if (c.gpr[4] == 30u) {
+                            g_vblank_handler = c.gpr[6];
+                            g_vblank_arg = c.gpr[7];
+                            g_vblank_gp = c.gpr[28];
+                        }
+                        c.gpr[2] = kOk;
+                    });
+    rt.register_hle("InterruptManager", 0xD61E6961u,
+                    [](Runtime &, AllegrexContext &c) {
+                        if (c.gpr[4] == 30u) g_vblank_handler = 0u;
+                        c.gpr[2] = kOk;
+                    });
+    for (std::uint32_t nid : {0xFB8E22ECu}) {
         rt.register_hle("InterruptManager", nid,
                         [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
     }
@@ -1203,6 +1226,26 @@ void pes6_note_overlay_module(const char *name, std::uint32_t load_address,
     g_overlay_modules[uid] = {name, load_address, static_cast<std::uint32_t>(end)};
     std::fprintf(stderr, "[hle] modulo overlay '%s' uid=%u 0x%08X-0x%08X\n",
                  name, uid, load_address, static_cast<std::uint32_t>(end));
+}
+
+void pes6_fire_vblank_handler(Runtime &rt, AllegrexContext &caller) {
+    if (g_vblank_handler == 0u) return;
+    static bool in_handler = false;
+    if (in_handler) return;
+    in_handler = true;
+    AllegrexContext cb{};
+    cb.gpr[4] = 30u;
+    cb.gpr[5] = g_vblank_arg;
+    cb.gpr[28] = g_vblank_gp != 0u ? g_vblank_gp : caller.gpr[28];
+    cb.gpr[29] = (caller.gpr[29] - 0x800u) & ~0xFu;
+    cb.gpr[31] = 0u;
+    static unsigned n = 0;
+    if (n++ < 3 || std::getenv("PES6_VBLANK_LOG")) {
+        std::fprintf(stderr, "[vblank-irq] #%u handler=0x%08X tabla0=0x%08X\n", n,
+                     g_vblank_handler, rd32(rt, 0x089EA320u));
+    }
+    rt.invoke_isolated_aot(g_vblank_handler, cb);
+    in_handler = false;
 }
 
 void pes6_install_extra_hle(Runtime &rt) {

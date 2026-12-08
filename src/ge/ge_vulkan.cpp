@@ -283,16 +283,6 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
         }
         v.swap_extent = caps.currentExtent.width == UINT32_MAX
             ? VkExtent2D{width_, height_} : caps.currentExtent;
-        // Android: con preTransform = currentTransform en una pantalla girada
-        // 90/270, currentExtent viene en la orientacion natural (vertical); la
-        // imagen debe crearse con ancho/alto intercambiados para quedar apaisada.
-        if (caps.currentExtent.width != UINT32_MAX &&
-            (caps.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR |
-                                      VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR |
-                                      VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_90_BIT_KHR |
-                                      VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_270_BIT_KHR)) != 0) {
-            std::swap(v.swap_extent.width, v.swap_extent.height);
-        }
         if (v.swap_extent.width == 0) v.swap_extent.width = width_;
         if (v.swap_extent.height == 0) v.swap_extent.height = height_;
         if (caps.minImageExtent.width != 0 &&
@@ -332,7 +322,11 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
         sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
                          VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        sci.preTransform = caps.currentTransform;
+        // IDENTITY: el compositor de Android gira la imagen (la dibujamos siempre
+        // apaisada y derecha). Con currentTransform haria falta pre-rotar el
+        // contenido y el juego salia girado 90 grados.
+        sci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) != 0
+            ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
         sci.compositeAlpha = composite;
         sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
         sci.clipped = VK_TRUE;
@@ -913,15 +907,24 @@ bool VulkanOffscreen::present() {
     vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
                          1, &to_dst);
+    // La pantalla visible de la PSP es de 480x272 dentro de un buffer de 512:
+    // se recorta a 480 y se estira a toda la pantalla.
+    const std::int32_t src_w = static_cast<std::int32_t>(width_ >= 480u ? 480u : width_);
+    const std::int32_t sw = static_cast<std::int32_t>(v.swap_extent.width);
+    const std::int32_t sh = static_cast<std::int32_t>(v.swap_extent.height);
+    // Rellena toda la pantalla (la imagen de 480x272 es 16:9).
+    const std::int32_t dx = 0, dy = 0, dw = sw, dh = sh;
+    VkClearColorValue black{};
+    VkImageSubresourceRange clear_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCmdClearColorImage(v.cmd, v.swap_images[index],
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &clear_range);
     VkImageBlit blit{};
     blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     blit.srcOffsets[0] = {0, 0, 0};
-    blit.srcOffsets[1] = {static_cast<std::int32_t>(width_),
-                          static_cast<std::int32_t>(height_), 1};
+    blit.srcOffsets[1] = {src_w, static_cast<std::int32_t>(height_), 1};
     blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    blit.dstOffsets[0] = {0, 0, 0};
-    blit.dstOffsets[1] = {static_cast<std::int32_t>(v.swap_extent.width),
-                          static_cast<std::int32_t>(v.swap_extent.height), 1};
+    blit.dstOffsets[0] = {dx, dy, 0};
+    blit.dstOffsets[1] = {dx + dw, dy + dh, 1};
     vkCmdBlitImage(v.cmd, v.color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                    v.swap_images[index], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
                    &blit, VK_FILTER_NEAREST);
