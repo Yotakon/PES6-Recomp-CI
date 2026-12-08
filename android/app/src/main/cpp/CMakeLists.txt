@@ -191,11 +191,10 @@ target_link_libraries(pes6play PRIVATE
     mediandk
     dl)
 
-# El corpus AOT es enorme. -O0 compila rapido pero el codigo guest sale ~3-4x
-# mas lento que con -O1, que es lo que limita los fps del partido. -O2 global no
-# termina en el runner; -O1 si cabe en el timeout y recupera casi todo.
-# Se puede forzar otro valor: -DPES6_AOT_OPT=-O0 o -O2.
-set(PES6_AOT_OPT "-O1" CACHE STRING "Optimizacion del corpus AOT del APK")
+# El corpus AOT es enorme y -O1 global no termina en el timeout de 30 min del
+# runner (probado: se corta compilando). Se queda -O0 para todo y -O2 solo en
+# las unidades calientes de la lista; el resto se optimizara por perfil.
+set(PES6_AOT_OPT "-O0" CACHE STRING "Optimizacion del corpus AOT del APK")
 if(PES6_ANDROID_HAS_GAME)
     set_source_files_properties(${PES6_AOT} PROPERTIES COMPILE_OPTIONS
         "${PES6_AOT_OPT};-g0")
