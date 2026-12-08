@@ -74,8 +74,18 @@ void write_frames(const std::int16_t *frames, std::size_t frame_count) {
             return;
         }
         if (written == 0) {
+            // El stream puede quedarse en STARTING en algunos dispositivos: se
+            // reintenta arrancar y no se inunda el log con cada bloque.
+            if (AAudioStream_getState(g_stream) != AAUDIO_STREAM_STATE_STARTED) {
+                AAudioStream_requestStart(g_stream);
+            }
             if (++zero_retries > 3) {
-                std::fprintf(stderr, "[audio] AAudio sin espacio; se descarta el bloque\n");
+                static bool avisado = false;
+                if (!avisado) {
+                    std::fprintf(stderr,
+                                 "[audio] AAudio sin espacio; se descartan bloques (aviso unico)\n");
+                    avisado = true;
+                }
                 return;
             }
             continue;
@@ -163,12 +173,13 @@ bool pes6_audio_open_device() {
         return false;
     }
     AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
-    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_NONE);
     AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
     AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
     AAudioStreamBuilder_setChannelCount(builder, 2);
     AAudioStreamBuilder_setSampleRate(builder, static_cast<std::int32_t>(kSampleRate));
-    AAudioStreamBuilder_setBufferCapacityInFrames(builder, 2048);
+    AAudioStreamBuilder_setBufferCapacityInFrames(builder, 4096);
+    AAudioStreamBuilder_setBufferSizeInFrames(builder, 4096);
     AAudioStreamBuilder_setErrorCallback(builder, error_callback, nullptr);
 
     g_stream = nullptr;
@@ -228,7 +239,7 @@ bool pes6_audio_open_device() {
     g_prev_l = g_prev_r = 0;
     pes6_audio_set_sink(device_sink, nullptr);
     std::fprintf(stderr,
-                 "[audio] dispositivo AAudio abierto: %d Hz, 2 canales, s16, low-latency%s\n",
+                 "[audio] dispositivo AAudio abierto: %d Hz, 2 canales, s16, estandar%s\n",
                  g_stream_rate,
                  g_stream_rate == static_cast<std::int32_t>(kSampleRate) ? "" : " (resample 44,1k)");
     return true;

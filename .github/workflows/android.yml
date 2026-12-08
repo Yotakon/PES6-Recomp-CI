@@ -191,7 +191,7 @@ jobs:
                  sha256sum android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
                  sha256sum tools/extraer_overlays.py profiles/pes6/overlays/scripts/generar_aot.sh
                  sha256sum profiles/pes6/analysis/pes6_semillas_auto.csv; } | sha256sum | cut -c1-32)
-          echo "key=aot-obj-v2-$h" >> "$GITHUB_OUTPUT"
+          echo "key=aot-obj-v3-$h" >> "$GITHUB_OUTPUT"
 
       - name: Cache objetos AOT
         id: cache-aot
@@ -205,6 +205,9 @@ jobs:
         run: |
           set -euo pipefail
           old='2001-01-01 00:00:00'
+          # El host cambia a menudo y su clave no esta en la cache: se borran
+          # sus objetos para que Ninja los recompile (los AOT se conservan).
+          find android/app/.cxx -type f -name '*.o' ! -path '*generated*' -delete
           find profiles/pes6/generated profiles/pes6/overlays/generated third_party/PSPRecomp \
             -type f -exec touch -d "$old" {} +
           find src profiles/pes6/host \( -name '*.h' -o -name '*.hpp' \) -exec touch -d "$old" {} +

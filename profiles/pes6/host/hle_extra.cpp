@@ -848,6 +848,14 @@ void install_mpeg(Runtime &rt) {
                         const std::int32_t avail = std::int32_t(rt.memory().load32(rb + 12u));
                         const std::int32_t libre = packets > avail ? packets - avail : 0;
                         const std::int32_t put = std::min<std::int32_t>(std::int32_t(c.gpr[5]), libre);
+                        {
+                            static unsigned n = 0;
+                            if (n < 10u || n % 500u == 0u)
+                                std::fprintf(stderr,
+                                             "[mpeg] RingbufferPut #%u pedido=%u libre=%d put=%d\n",
+                                             n, c.gpr[5], libre, put);
+                            ++n;
+                        }
                         if (put > 0) {
                             rt.memory().store32(rb + 4u, rt.memory().load32(rb + 4u) + put);
                             rt.memory().store32(rb + 8u, rt.memory().load32(rb + 8u) + put);
@@ -897,13 +905,15 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0xFE246728u,  // GetAvcAu
                     [](Runtime &rt, AllegrexContext &c) {
                         const bool real = avc_active();
-                        if (std::getenv("PES6_MPEG_LOG")) {
+                        {
                             static unsigned n = 0;
-                            if (n++ % 50u == 0u || n < 8u)
-                                std::fprintf(stderr, "[mpeg] GetAvcAu #%u real=%d au=%zu/%zu used=%u frame=%u\n", n,
-                                             int(real), std::size_t(g_au_index),
+                            if (n < 10u || n % 100u == 0u)
+                                std::fprintf(stderr,
+                                             "[mpeg] GetAvcAu #%u real=%d au=%zu/%zu frame=%u\n",
+                                             n, int(real), std::size_t(g_au_index),
                                              real ? std::size_t(g_avc.au_count()) : std::size_t(0),
-                                             g_mpeg_used, unsigned(g_mpeg.frame));
+                                             unsigned(g_mpeg.frame));
+                            ++n;
                         }
                         if (real ? g_au_index >= g_avc.au_count()
                                  : g_mpeg.frame >= kMaxFrames) {
@@ -966,6 +976,14 @@ void install_mpeg(Runtime &rt) {
                         const std::uint32_t init_ptr = c.gpr[8];
                         deliver_frame(rt, buffer, width);
                         if (init_ptr != 0u) rt.memory().store32(init_ptr, 1u);
+                        {
+                            static unsigned n = 0;
+                            if (n < 10u || n % 100u == 0u)
+                                std::fprintf(stderr,
+                                             "[mpeg] AvcDecode #%u frame=%u width=%u buffer=0x%08X\n",
+                                             n, unsigned(g_mpeg.frame), width, buffer);
+                            ++n;
+                        }
                         ++g_mpeg.frame;
                         c.gpr[2] = kOk;
                     });

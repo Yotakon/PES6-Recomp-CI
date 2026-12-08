@@ -75,3 +75,49 @@ Notas:
 - `build/evidencia/partido_cal*/` (calibracion hasta el partido).
 - `build/evidencia/partido_ref/` (referencia completa, `ref.log`, capturas y
   `match.state`).
+
+## Referencia medida en partido (2026-12-08)
+
+Ejecucion completa hasta partido (`-v --log`, 170 s emulados): 1.673.377 lineas,
+208 MB, **129 funciones HLE** distintas. Resumen con
+`tools/resumen_oraculo.py build/evidencia/partido_ref/ref.log`.
+
+Llamadas mas frecuentes (lo que el juego usa de verdad en partido):
+
+| llamada | veces |
+| --- | --- |
+| sceSasGetEnvelopeHeight | 433.621 |
+| sceKernelWaitSema / SignalSema | 171.363 / 171.358 |
+| sceGeListEnQueue | 121.109 |
+| sceAudioOutputPannedBlocking | 30.287 |
+| sceDisplayWaitVblankStartCB | 9.913 |
+| sceCtrlReadBufferPositive | 9.519 |
+| sceDisplaySetFrameBuf | 9.508 |
+| sceGeDrawSync | 9.493 |
+| sceDisplayGetCurrentHcount | 9.489 |
+| sceDisplayWaitVblankStart | 6.907 |
+| sceKernelReferEventFlagStatus | 2.654 |
+| sceKernelDelayThread | 2.620 |
+| sceMpegRingbufferPut | 2.574 |
+| sceKernelReferSemaStatus | 1.875 |
+| sceAtracDecodeData | 1.161 |
+| sceKernelGetGPI | 961 |
+| scePowerTick | 648 |
+| sceIoReadAsync / PollAsync | 586 / 289 |
+
+Implicaciones para el port:
+
+- El audio del juego es **SasCore + sceAudioOutputPannedBlocking**; sin ese
+  camino (y sin los hilos kt) no hay sonido.
+- El bucle de partido es **GeListEnQueue + DrawSync + SetFrameBuf +
+  WaitVblankStart(CB) + GetCurrentHcount** cada frame: el GE y el display deben
+  ir a 60 Hz.
+- `sceMpegRingbufferPut`/`AtracDecodeData` aparecen tambien fuera del video
+  (streaming de datos).
+- La sincronizacion es intensa (171k esperas/señales): el scheduler y los
+  semaforos deben comportarse como el kernel, no como stubs.
+
+Estado del port frente a esta referencia: nuestro `pes6.log` se queda antes:
+los hilos kt esperan `WaitSema(0)`, no hay `AvcDecode`, ni Sas/AudioOutput, ni
+GeListEnqueue de partido. El primer objetivo es cerrar ese salto y comparar
+las secuencias con `tools/comparar_trazas.py`.
