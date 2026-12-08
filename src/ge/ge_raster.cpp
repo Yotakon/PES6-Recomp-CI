@@ -16,7 +16,7 @@ constexpr std::uint32_t kScreenWidth = 512;
 constexpr std::uint32_t kScreenHeight = 272;
 constexpr std::size_t kMaxNestedBytes = 0x10000u;   // 64 KB por sublista
 constexpr std::uint32_t kMaxCommands = 1u << 20;    // tope anti-bucle
-constexpr std::uint32_t kMaxJumps = 64;
+constexpr std::uint32_t kMaxJumps = 4096;
 constexpr std::uint32_t kMaxTextureLog2 = 10u;      // 1024x1024 como maximo
 
 GeMemoryReader g_reader = nullptr;
@@ -984,8 +984,20 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                 const std::uint8_t *data = nullptr;
                 std::size_t length = 0;
                 if (!resolve_segment(target_addr, cmds, len, data, length)) {
+                    if (trace) {
+                        std::fprintf(stderr,
+                                     "[raster-trace] JUMP 0x%08X no resuelto\n",
+                                     target_addr);
+                    }
                     g_stats.ended = true;
                     return;
+                }
+                if (trace) {
+                    std::uint32_t first = 0;
+                    std::memcpy(&first, data, 4u);
+                    std::fprintf(stderr,
+                                 "[raster-trace] JUMP -> 0x%08X (base=%06X) len=%zu primera=%08X\n",
+                                 target_addr, g_base_reg, length, first);
                 }
                 current = Segment{data, length, 0u};
                 if (++g_stats.jumps > kMaxJumps) return;
