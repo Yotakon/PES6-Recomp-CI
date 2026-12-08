@@ -55,6 +55,11 @@ contenido **por sector**: `disc0:/sce_lbn0x7f310_size0x4000` y lee con
 0x80570, `over.afs` 0x7F300/0x938000, `pes6.pmf` 0x93450/0xC55000, `s_text.afs`
 0x901E0 (f/g/i/j_text 0x837E0/0x86A50/0x89CC0/0x8CF30).
 
+## Mapa de memoria
+
+El reparto completo de RAM, EDRAM, ventanas de overlays y heap está en
+`docs/MEMORIA.md`; se regenera con `tools/mapa_ram.py`.
+
 ## Herramientas
 
 - `tools/oraculo_trazas.sh PPSSPPHeadless ISO [seg]`: traza de referencia.
