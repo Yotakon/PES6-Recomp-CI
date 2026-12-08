@@ -915,3 +915,20 @@ avanzar. La prioridad real solo se registra para el log.
   fastmem (mapear la RAM en su direccion y quitar la comprobacion de limite).
 - El fastmem exige refactorizar `GuestMemory` en el submodulo (vectores ->
   reserva fija con guardas); se hara despues de medir el efecto de `-O2`.
+
+## GE: present estable (sin parpadeo) y video por CPU (2026-12-08)
+
+El parpadeo venia de alternar dos caminos de presentacion: si el target del
+framebuffer mostrado no estaba en el mapa GPU (o no se habia dibujado en los
+ultimos 4 frames), `Presenter` caia a la conversion CPU de una VRAM que la GPU
+no escribe; el resultado alternaba frame bueno / frame viejo.
+
+Reglas nuevas:
+
+- Target GPU **dibujado hace poco** (`<= 4` frames): se presenta directo.
+- Target GPU **existe pero esta obsoleto**: se presenta el target dibujado mas
+  reciente (no se cae a CPU). Evita el parpadeo.
+- **No hay target** para esa direccion: se usa la conversion CPU. Es el caso de
+  los buffers de video (`0x040CC000`/`0x04154000`, formato 3), que escribe el
+  decodificador y no el GE.
+- `PES6_PRESENT_TRACE=1` registra la decision por frame.

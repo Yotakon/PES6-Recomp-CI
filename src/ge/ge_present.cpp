@@ -96,6 +96,14 @@ bool Presenter::present(const std::uint8_t *vram, std::size_t vram_size) {
                 perf_frame();
                 return true;
             }
+            if (!gpu_->has_target(address_)) {
+                // Sin imagen GPU: seguir a la conversion CPU (video/CPU).
+            } else {
+                return true;
+            }
+            // Aqui solo se llega sin imagen GPU (video o buffers de CPU): se
+            // sigue a la conversion CPU. Con target obsoleto se ha presentado
+            // el ultimo frame bueno arriba y no se alterna.
         }
     }
     const PixelFormat format = format_ == 0 ? PixelFormat::Psm5650
