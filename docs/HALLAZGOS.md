@@ -933,6 +933,110 @@ Reglas nuevas:
   decodificador y no el GE.
 - `PES6_PRESENT_TRACE=1` registra la decision por frame.
 
+## MPEG: por que no se ve el video (2026-12-08)
+
+### Cadena real del video (medida en el oraculo y en el EBOOT)
+
+1. `sceMpegAvcDecode(mpeg, au, 512, 0x089EA3B4, init)` decodifica **un
+   fotograma RGBA8888 de 512x272** en una variable del guest. La direccion de
+   salida no es el framebuffer: es un buffer en RAM que alterna entre
+   `0x0916EAB0` y `0x091F6AC0` (cuenta atras en `0x089B013C`, tabla en
+   `0x089B0124`). Lo confirma el log del oraculo:
+   `video: bufferAddr = 089ea3b4, *buffer = 0916eab0`.
+2. El hilo **`psmf display`** del juego (`0x08821440`) hace, por fotograma:
+   `sceDmacMemcpy(fb[cur], decodebuf, 0x88000)` (`0x08821510`) y justo despues
+   `sceDisplaySetFrameBuf(fb[cur], 512, 3, 1)` (`0x0882153C`). `0x88000` =
+   512x272x4. La tabla de framebuffers esta en `0x089B0148`:
+   `{0x040CC000, 0x04154000}`.
+3. Log del oraculo (video de ~18 fotogramas, 49:43.55-49:43.81):
+   `sceDmacMemcpy(040cc000, 0916eab0, 00088000)` /
+   `sceDisplaySetFrameBuf(040cc000, 512, 3, 1)`, alternando con `0x04154000`.
+4. Al terminar, DMA de restauracion `sceDmacMemcpy(040cc000, 0927eb00,
+   00134000)` y vuelta a los framebuffers de menu (`0x04000000`/`0x04044000`,
+   5551).
+
+Conclusion: **el GE no pinta el video**. El decodificador escribe en RAM y el
+propio juego copia a VRAM con `sceDmacMemcpy`. El port ya implementa esa copia
+(`profiles/pes6/host/hle_core.cpp`, NID `0x617F3FE6`), con traza
+`[video] DmacMemcpy` para los destinos `0x04......` de mas de 256 KB.
+
+### Donde se pierde la imagen
+
+- **(a) Decodificador**: si `AvcStreamDecoder` no arranca (AMediaCodec no
+  disponible/falla), `deliver_frame()` entrega negro. Entonces hay audio real
+  (`sceMpegAtracDecode`) y video negro: `PES6_MPEG_TRACE=1` lo muestra como
+  `src=black` en cada `AvcDecode`.
+- **(b) Copia a VRAM**: no se pierde. La hace el hilo del juego con
+  `sceDmacMemcpy`; el HLE copia de verdad (`std::memmove` sobre
+  `GuestMemory::raw_pointer`, que resuelve tambien la ventana `0x04......`).
+- **(c) Presentacion**: aqui esta el fallo. El hilo del juego deja
+  `sceDisplaySetFrameBuf(0x040CC000, 512, 3, 1)` y los pixeles en VRAM, pero
+  `GpuRenderer::has_target()` no tiene target para `0xCC000` (el GE nunca
+  dibujo ahi) y `GpuRenderer::present()` devuelve `false`
+  (`src/ge/ge_gpu_vk.cpp`, "sin GPU: lo escribe la CPU (video)"). En
+  `Presenter::present()` la rama GPU, tras ese `false`, **no llega a la
+  conversion CPU**: registra el aviso y hace `return true`
+  (`src/ge/ge_present.cpp`, bloque "Sin imagen GPU: seguir a la conversion
+  CPU" seguido de `return true`). Resultado: el fotograma de video existe en
+  VRAM pero no se sube ni se presenta. El arreglo es de la ruta de
+  presentacion (agente principal): caer a la conversion CPU cuando
+  `!gpu_->has_target(address_)`.
+
+### Traza nueva: `PES6_MPEG_TRACE=1`
+
+En `profiles/pes6/host/hle_extra.cpp`. Por cada `sceMpegAvcDecode` imprime:
+
+```
+[mpeg-trace] AvcDecode #0 frame=0 ret=0x00000000 src=decoded dec=512x272 \
+  buf=0x0916EAB0 stride=512 span=0x88000 decoder=1/0 t=...ms \
+  px=139264/139264 first=(0,0)=0xFF... hash=... \
+  fb=0x040CC000 stride=512 fmt=3 vram=139264/139264 first=(0,0)=... hash=...
+```
+
+- `src`: `decoded` (fotograma nuevo), `repeat` (decoder retrasado, repite el
+  ultimo) o `black` (no hay decoder → solo audio).
+- `decoder=activo/fin`: estado de `AvcStreamDecoder`. `src=black` con
+  `decoder=1/0` significa decoder vivo pero **sin producir ni un fotograma**
+  (no es un fallo de presentacion).
+- `px`: pixeles no negros del buffer de salida del guest y primer pixel no
+  negro. Si es `0/N` el decodificador no escribio imagen.
+- `fb`/`vram`: framebuffer que el host va a presentar (via
+  `pes6_ge_get_framebuffer`, referencia debil para builds sin Vulkan) y
+  pixeles no negros que hay en esa VRAM. `vram>0` con `fb=0x040CC000` prueba
+  que la copia del juego funciono y que el fallo es solo de presentacion.
+- Tambien traza `RegistStream` (uid 0 = AVC, 1 = ATRAC), el fin de stream de
+  `GetAvcAu` y `AvcDecodeStop`.
+
+Combinar con `PES6_PRESENT_STATS=1` (direccion/stride/formato presentados) y
+`PES6_PRESENT_TRACE=1` (decision GPU/CPU y aviso "gpu sin target").
+
+### Siguientes pasos
+
+1. Presentacion: en la rama GPU de `Presenter::present()`, si
+   `!gpu_->has_target(address_)`, continuar a la conversion CPU en vez de
+   `return true` (es el caso unico del video).
+2. En dispositivo, arrancar con `PES6_MPEG_TRACE=1` y comprobar que los 18
+   primeros `AvcDecode` salen `src=decoded` y con `px` no nulo. Si sale
+   `src=black`:
+   - `decoder=0/0` → AMediaCodec no arranco (log `[mpeg] no se pudo
+     configurar/iniciar MediaCodec`).
+   - `decoder=1/0` → el decoder vive pero no entrega imagenes. Sospechoso
+     directo: `avc_decoder.cpp:216` (`const bool render = info.size > 0;`).
+     Con salida a superficie (`AMediaCodec_configure(..., window, ...)`),
+     `BufferInfo.size` suele ser 0 aunque el frame se haya decodificado, asi
+     que se libera con `render=false` y `drain_images()` no se llama nunca.
+     Hay que liberar con `render=true` salvo
+     `AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG`/EOS. **No corregido en esta
+     sesion** (fuera del alcance de rutas asignado).
+3. Si `src=decoded` y `vram=0` mientras `fb=0x040CC000`, revisar que el hilo
+   `psmf display` corre y que su `sceDmacMemcpy` aparece en el log
+   (`[video] DmacMemcpy #... dst=0x040CC000 len=0x88000`).
+4. `0x040CC000` se usa tambien como lista GE scratch durante el resto del
+   juego (9.400 enqueues). Durante los 18 fotogramas de video no se enqueue
+   ninguna lista ahi, asi que el solape es seguro; no reutilizar esa direccion
+   como target GPU.
+
+
 ## GE: TWRAP y orden de canales (2026-12-08)
 
 - `0xC7` TWRAP se lee ahora completo: bits 0-1 modo U y bits 8-9 modo V
