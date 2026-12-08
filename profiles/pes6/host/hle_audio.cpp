@@ -290,6 +290,25 @@ std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned
     if (!ch->reserved) { set_ret(ctx, kAudioErrNotInit); return 0; }
     if (left >= 0) ch->left_volume = left;
     if (right >= 0) ch->right_volume = right;
+    {
+        // Pico del buffer que el juego manda a sceAudio (0 = silencio).
+        static unsigned n = 0;
+        if (n < 20u || n % 100u == 0u) {
+            const std::size_t canales = ch->format == 1u ? 1u : 2u;
+            const auto *p = reinterpret_cast<const std::int16_t *>(rt.memory().raw_pointer(
+                address, ch->sample_count * canales * sizeof(std::int16_t)));
+            int pico = 0;
+            if (p != nullptr) {
+                for (std::size_t i = 0; i < ch->sample_count * canales; ++i) {
+                    const int v = p[i] < 0 ? -int(p[i]) : int(p[i]);
+                    if (v > pico) pico = v;
+                }
+            }
+            std::fprintf(stderr, "[audio] out #%u ch=%u frames=%u formato=%u pico=%d\n",
+                         n, index, ch->sample_count, ch->format, pico);
+        }
+        ++n;
+    }
     emit_guest_audio(rt, address, ch->sample_count, ch->format == 1u,
                      ch->left_volume < 0 ? 0x8000 : ch->left_volume,
                      ch->right_volume < 0 ? 0x8000 : ch->right_volume);
@@ -714,6 +733,25 @@ std::uint32_t sas_core_mix(Runtime &rt, AllegrexContext &ctx, bool with_input) {
         }
         out[i * 2u] = static_cast<std::int16_t>(std::clamp(left, -32768, 32767));
         out[i * 2u + 1u] = static_cast<std::int16_t>(std::clamp(right, -32768, 32767));
+    }
+    {
+        // Diagnostico del mix: si el pico es 0 no hay SFX que oir aunque el
+        // juego llame a SasCore (voces sin key-on o VAG mal decodificado).
+        static unsigned n = 0;
+        if (n < 30u || n % 200u == 0u) {
+            int pico = 0;
+            int voces = 0;
+            for (std::size_t i = 0; i < frames * 2u; ++i) {
+                const int v = out[i] < 0 ? -int(out[i]) : int(out[i]);
+                if (v > pico) pico = v;
+            }
+            for (const auto &voice : core->voices) {
+                if (voice.playing && !voice.paused) ++voces;
+            }
+            std::fprintf(stderr, "[sas] mix #%u voces=%d frames=%zu pico=%d\n", n,
+                         voces, frames, pico);
+        }
+        ++n;
     }
     set_ret(ctx, 0u);
     return 0;
