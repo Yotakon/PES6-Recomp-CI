@@ -21,7 +21,7 @@ del APK.
 
 ## Publicación y diagnóstico
 
-- El APK firmado sale del workflow `android` y se publica en un release por
+- El APK firmado sale del workflow `android` **del repo público `Yotakon/pes6-recomp-ci`** (ver PROCESO.md, «Compilación en el repo CI público») y se publica en un release por
   build (`app-v1.0.<run>`, «PES 6 Recomp - 1.0.<run>»); los anteriores se
   conservan. GitHub cambia los espacios del nombre de fichero por puntos, así
   que el asset es `PES6-Recomp-1.0.<run>.apk` con etiqueta «PES6 Recomp - 1.0.<run>.apk».
