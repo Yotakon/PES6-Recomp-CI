@@ -179,7 +179,6 @@ bool pes6_audio_open_device() {
     AAudioStreamBuilder_setChannelCount(builder, 2);
     AAudioStreamBuilder_setSampleRate(builder, static_cast<std::int32_t>(kSampleRate));
     AAudioStreamBuilder_setBufferCapacityInFrames(builder, 4096);
-    AAudioStreamBuilder_setBufferSizeInFrames(builder, 4096);
     AAudioStreamBuilder_setErrorCallback(builder, error_callback, nullptr);
 
     g_stream = nullptr;
@@ -205,6 +204,10 @@ bool pes6_audio_open_device() {
         return false;
     }
     g_stream_rate = rate;
+    // El tamano de buffer solo se puede fijar en el stream ya abierto (el
+    // builder no tiene setBufferSizeInFrames en NDK 26/27). Un buffer grande
+    // evita que el motor de audio se quede sin espacio en el moto g.
+    (void)AAudioStream_setBufferSizeInFrames(g_stream, 4096);
 
     result = AAudioStream_requestStart(g_stream);
     if (result != AAUDIO_OK) {
