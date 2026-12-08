@@ -1078,3 +1078,12 @@ texto fantasma y aspecto de desdibujado en las transiciones.
 `PES6_GE_SCALE` estaba a 2 por defecto (1024x544 internos, 4x pixeles). En el
 movil eso pesa demasiado para 60 FPS, asi que el defecto pasa a **1**
 (512x272); `PES6_GE_SCALE=2..4` sigue disponible para calidad.
+
+### Corrección aplicada (2026-12-08)
+
+`avc_decoder.cpp` liberaba el buffer con `render = (info.size > 0)`. El codec
+está configurado **con superficie** (`AImageReader` YUV_420_888), y en modo
+superficie `BufferInfo.size` suele ser 0 aunque el frame se haya producido: el
+vídeo nunca se renderizaba (solo audio). Ahora se renderiza todo salvo
+`CODEC_CONFIG`, y `drain_images()` recoge cada frame. Junto con el present por
+CPU para direcciones sin target GE, el vídeo debe verse.
