@@ -465,7 +465,7 @@ std::map<std::uint32_t, CallbackState> g_callbacks;
 std::uint32_t g_umd_callback = 0;  // uid del callback UMD registrado
 constexpr std::uint32_t kUmdReady = 0x32u;  // PRESENT|INITED|READY
 std::uint32_t g_next_callback = 0x4200u;
-struct AlarmState { std::uint32_t handler = 0; std::uint32_t arg = 0; std::uint32_t delay = 0; };
+struct AlarmState { std::uint32_t handler = 0; std::uint32_t arg = 0; std::uint32_t delay = 0; std::uint64_t due = 0; };
 std::map<std::uint32_t, AlarmState> g_alarms;
 std::uint32_t g_next_alarm = 0x4400u;
 // Cola de hilos arrancados: el boot crea y arranca varios seguidos, asi que una
@@ -502,6 +502,34 @@ std::uint64_t time_scale() {
 std::uint64_t now_us() {
     const auto d = std::chrono::steady_clock::now() - g_t0;
     return std::chrono::duration_cast<std::chrono::microseconds>(d).count() * time_scale();
+}
+
+// Dispara las alarmas vencidas (sceKernelSetAlarm); el handler devuelve el
+// nuevo retardo en us (0 = no repetir).
+void fire_alarms(Runtime &rt, AllegrexContext &caller) {
+    static bool busy = false;
+    if (busy || g_alarms.empty()) return;
+    busy = true;
+    const std::uint64_t now = now_us();
+    std::vector<std::uint32_t> due;
+    for (const auto &[uid, a] : g_alarms)
+        if (a.due <= now && a.handler && rt.has_function(a.handler)) due.push_back(uid);
+    for (const std::uint32_t uid : due) {
+        const auto it = g_alarms.find(uid);
+        if (it == g_alarms.end()) continue;
+        AllegrexContext ctx{};
+        ctx.pc = it->second.handler;
+        ctx.gpr[4] = it->second.arg;
+        ctx.gpr[28] = caller.gpr[28];
+        ctx.gpr[29] = (caller.gpr[29] - 0x800u) & ~0xFu;
+        (void)rt.invoke_isolated_aot(it->second.handler, ctx);
+        const std::uint32_t next = ctx.gpr[2];
+        const auto it2 = g_alarms.find(uid);
+        if (it2 == g_alarms.end()) continue;
+        if (next == 0u) g_alarms.erase(it2);
+        else it2->second.due = now_us() + next;
+    }
+    busy = false;
 }
 
 std::string translate(const std::string &path) {
@@ -1208,6 +1236,20 @@ const std::uint8_t *pes6_last_thread_args(std::uint32_t *len) {
 // Reloj unico del host: lo usan tanto el HLE como el scheduler (antes cada uno
 // tenia su t0 y los vencimientos se comparaban con escalas distintas).
 std::uint64_t pes6_now_us() { return now_us(); }
+
+// Con todos los hilos bloqueados: ejecuta alarmas vencidas. Devuelve true si
+// hay alarmas pendientes (aunque aun no venzan); next_due recibe el primer
+// vencimiento.
+bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due) {
+    if (g_alarms.empty()) return false;
+    AllegrexContext c{};
+    c.gpr[29] = 0x09F00000u;
+    fire_alarms(rt, c);
+    std::uint64_t d = UINT64_MAX;
+    for (const auto &[uid, a] : g_alarms) d = std::min(d, a.due);
+    *next_due = d;
+    return !g_alarms.empty();
+}
 std::uint64_t pes6_time_scale() { return time_scale(); }
 
 bool pes6_take_frame_pending() {
@@ -1363,7 +1405,7 @@ void install_thread_extras(Runtime &rt) {
     });
     rt.register_hle("ThreadManForUser", 0x6652B8CAu, [](Runtime &, AllegrexContext &c) {
         const std::uint32_t uid = g_next_alarm++;
-        g_alarms[uid] = {c.gpr[4], c.gpr[5], c.gpr[6]};
+        g_alarms[uid] = {c.gpr[5], c.gpr[6], c.gpr[4], now_us() + c.gpr[4]};
         c.gpr[2] = uid;
     });
     rt.register_hle("ThreadManForUser", 0x7E65B999u, [](Runtime &, AllegrexContext &c) {
@@ -1721,6 +1763,8 @@ void pes6_install_core_hle(Runtime &rt) {
                 std::fprintf(stderr, "[vblank] nid=0x%08X ra=0x%08X sp=0x%08X hilo=%d\n", nid,
                              c.gpr[31], c.gpr[29], runtime_thread_uid());
             }
+            pes6_fire_vblank_handler(rt, c);
+            fire_alarms(rt, c);
             g_block = {true, true, 0u, siguiente_vblank(),
                        static_cast<std::uint32_t>(runtime_thread_uid())};
             rt.request_yield();

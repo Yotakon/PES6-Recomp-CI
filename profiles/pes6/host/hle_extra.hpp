@@ -17,4 +17,10 @@ void pes6_note_overlay_module(const char *name, std::uint32_t load_address,
 // los stubs definitivos de red. Se llama despues de los HLE de nucleo.
 void pes6_install_extra_hle(Runtime &rt);
 
+// Interrupcion de vblank (SubIntr 30): el juego registra un manejador que
+// despierta hilos de audio/sincronizacion en cada vblank. Se invoca desde el
+// HLE de sceDisplayWaitVblank*.
+struct AllegrexContext;
+void pes6_fire_vblank_handler(Runtime &rt, AllegrexContext &caller);
+
 }  // namespace psprecomp
