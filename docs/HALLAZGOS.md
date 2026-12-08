@@ -898,5 +898,8 @@ El port tenía dos problemas que el mapa en vivo destapó:
   heap. Ahora se asigna el tamaño pedido en `0x09F00000-0x09FF0000` y se libera
   al morir el hilo.
 
-Además, `sceKernelCreateThread` leía `a3` (tamaño de pila) como prioridad; la
-prioridad es `a2` (`$6`). Corregido.
+`sceKernelCreateThread` lee `a3` (tamaño de pila) como clave de orden del
+scheduler, no la prioridad real (`a2`). Se mantiene así a propósito: con la
+prioridad real, `At3` (0x10, la más alta) se lleva el primer turno de cada
+vuelta y su decodificación AOT a -O0 (~50 s por slice) dejaría el juego sin
+avanzar. La prioridad real solo se registra para el log.

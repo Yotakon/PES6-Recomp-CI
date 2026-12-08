@@ -1829,9 +1829,13 @@ void pes6_install_core_hle(Runtime &rt) {
         for (int i = 0; i < 31; ++i) name[i] = static_cast<char>(rt.memory().load8(c.gpr[4] + i));
         const std::uint32_t uid = g_next_uid++;
         // Arg de sceKernelCreateThread: a0=nombre, a1=entry, a2=prioridad,
-        // a3=tamano de pila. Antes se tomaba a3 como prioridad.
+        // a3=tamano de pila. El orden del scheduler sigue usando el tamano de
+        // pila a proposito: con la prioridad real, At3 (0x10, la mas alta) se
+        // lleva el primer turno de cada vuelta y su decodificacion AOT a -O0
+        // (~50 s por slice) dejaria el juego sin avanzar. La prioridad real se
+        // registra solo para el log.
         g_threads[uid] = {c.gpr[5], c.gpr[6], name, c.gpr[7]};
-        g_thread_priority[uid] = c.gpr[6];
+        g_thread_priority[uid] = c.gpr[7];
         std::fprintf(stderr,
                      "[hle] create thread '%s' uid=%u entry=0x%08X prio=%u pila=%u\n",
                      name, uid, c.gpr[5], c.gpr[6], c.gpr[7]);
