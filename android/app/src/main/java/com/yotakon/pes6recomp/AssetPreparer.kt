@@ -23,10 +23,15 @@ object AssetPreparer {
     const val ELF_NAME = "pes6_EBOOT.ELF"
 
     /** Ficheros que el HLE abre con ruta relativa `assets/...`. */
-    val REQUIRED = listOf("0_sound.afs", "0_text.afs", "e_text.afs", "over.afs")
+    // Un *_text.afs por idioma del menu (English, Francais, Deutsch, Italiano, Espanol):
+    // el juego abre el del idioma elegido; si falta, se queda reintentando.
+    val REQUIRED = listOf(
+        "0_sound.afs", "0_text.afs", "e_text.afs", "f_text.afs", "g_text.afs",
+        "i_text.afs", "s_text.afs", "over.afs",
+    )
 
     /** Opcionales: si aparecen se copian (intro/video). */
-    val OPTIONAL = listOf("pes6.pmf")
+    val OPTIONAL = listOf("pes6.pmf", "j_text.afs")
 
     data class Result(
         val ok: Boolean,
