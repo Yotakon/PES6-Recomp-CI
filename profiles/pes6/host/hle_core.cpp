@@ -504,9 +504,27 @@ std::uint64_t now_us() {
     return std::chrono::duration_cast<std::chrono::microseconds>(d).count() * time_scale();
 }
 
+
+// Respaldo: si alguien espera el fin de un hilo durante ~4 s emulados sin que
+// el hilo termine (p. ej. duerme y nadie lo despierta), se le despierta.
+std::uint64_t g_espera_desde = 0;
+void wake_threads_being_waited() {
+    std::uint64_t &desde = g_espera_desde;
+    if (g_thread_end_waiters.empty()) { desde = 0; return; }
+    const std::uint64_t now = now_us();
+    if (desde == 0) { desde = now; return; }
+    if (now - desde < 4000000u) return;
+    for (const auto &[target, waiters] : g_thread_end_waiters) {
+        std::fprintf(stderr, "[alarm] respaldo: despertando hilo %u\n", target);
+        g_woken.push_back(target);
+    }
+    desde = now;
+}
+
 // Dispara las alarmas vencidas (sceKernelSetAlarm); el handler devuelve el
 // nuevo retardo en us (0 = no repetir).
 void fire_alarms(Runtime &rt, AllegrexContext &caller) {
+    wake_threads_being_waited();
     static bool busy = false;
     if (busy || g_alarms.empty()) return;
     busy = true;
@@ -525,6 +543,9 @@ void fire_alarms(Runtime &rt, AllegrexContext &caller) {
         static unsigned fired = 0;
         if (fired++ < 5) std::fprintf(stderr, "[alarm] disparo #%u handler=0x%08X\n", fired, it->second.handler);
         (void)rt.invoke_isolated_aot(it->second.handler, ctx);
+        if (fired <= 5)
+            std::fprintf(stderr, "[alarm] AC8=0x%X thread2=%u\n", rt.memory().load32(0x08A28AC8u),
+                         rt.memory().load32(0x08A2A244u));
         std::uint32_t next = ctx.gpr[2];
         // Un HLE dentro del handler puede cortar la ejecucion antes del retorno
         // (v0 basura): un valor absurdo se trata como "repetir con el mismo retardo".
@@ -1247,12 +1268,19 @@ std::uint64_t pes6_now_us() { return now_us(); }
 // hay alarmas pendientes (aunque aun no venzan); next_due recibe el primer
 // vencimiento.
 bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due) {
-    if (g_alarms.empty()) return false;
+    wake_threads_being_waited();
+    if (g_alarms.empty()) {
+        if (g_thread_end_waiters.empty() || g_espera_desde == 0u) return false;
+        *next_due = g_espera_desde + 4000000u;  // vence el respaldo
+        return true;
+    }
     AllegrexContext c{};
     c.gpr[29] = 0x09F00000u;
     fire_alarms(rt, c);
     std::uint64_t d = UINT64_MAX;
     for (const auto &[uid, a] : g_alarms) d = std::min(d, a.due);
+    if (!g_thread_end_waiters.empty() && g_espera_desde != 0u)
+        d = std::min(d, g_espera_desde + 4000000u);
     *next_due = d;
     return !g_alarms.empty();
 }
