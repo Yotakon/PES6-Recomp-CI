@@ -20,6 +20,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <array>
 #include <sys/stat.h>
 #include <atomic>
 #include <chrono>
@@ -33,6 +34,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <thread>
 #include <vector>
 
@@ -370,8 +372,44 @@ struct Game {
 std::unique_ptr<Game> g_game;
 int g_miss_count = 0;
 
+// Contador de despachos por unidad AOT (8 KiB): dice que unidades merecen
+// -O2 en el APK sin adivinar. Coste: un incremento por despacho.
+constexpr std::uint32_t kAotBase = 0x08804000u;
+constexpr std::uint32_t kAotUnitBytes = 8192u;
+constexpr std::size_t kAotUnitsMax = 0x1408000u / kAotUnitBytes;  // imagen del ELF
+std::uint32_t g_hot[kAotUnitsMax];
+
+void volcar_hot() {
+    std::array<std::pair<std::uint32_t, std::uint32_t>, 8> top{};
+    std::uint64_t total = 0;
+    for (std::uint32_t i = 0; i < kAotUnitsMax; ++i) {
+        const std::uint32_t n = g_hot[i];
+        if (n == 0u) continue;
+        total += n;
+        for (std::size_t k = 0; k < top.size(); ++k) {
+            if (n > top[k].second) {
+                for (std::size_t j = top.size() - 1; j > k; --j) top[j] = top[j - 1];
+                top[k] = {i, n};
+                break;
+            }
+        }
+    }
+    if (total == 0u) return;
+    std::fprintf(stderr, "[hot] total=%llu", static_cast<unsigned long long>(total));
+    for (const auto &p : top) {
+        if (p.second == 0u) continue;
+        std::fprintf(stderr, " u%04u=0x%08X:%u", p.first,
+                     kAotBase + p.first * kAotUnitBytes, p.second);
+    }
+    std::fputc('\n', stderr);
+}
+
 void pre_dispatch(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx,
                   std::uint32_t pc, std::int32_t) {
+    if (pc >= kAotBase) {
+        const std::uint32_t u = (pc - kAotBase) / kAotUnitBytes;
+        if (u < kAotUnitsMax) ++g_hot[u];
+    }
     psprecomp::pes6_hook_overlay_mount(runtime, ctx, pc);
 }
 
@@ -601,6 +639,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             volcar_traza_hle("estado de escena sin cambios", 120);
             volcar_cuentas_hle();
             psprecomp::pes6_ram_volcar(runtime, "bloqueo");
+            volcar_hot();
             for (const auto &t : threads) {
                 if (t.dead || !t.blocked) continue;
                 std::fprintf(stderr, "[seq]   espera uid=%u pc=%08X %s sema=%u\n", t.uid, t.ctx.pc,
@@ -620,6 +659,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         if (ram_cada_us != 0u && t_us - ultimo_ram_us >= ram_cada_us) {
             ultimo_ram_us = t_us;
             psprecomp::pes6_ram_volcar(runtime, "periodico");
+            volcar_hot();
         }
         if (state != last_state || t_us - last_diag_us >= 1000000u) {
             last_state = state;
