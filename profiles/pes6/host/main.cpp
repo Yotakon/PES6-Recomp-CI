@@ -27,6 +27,8 @@ using RuntimePreImportHook = void (*)(Runtime &, AllegrexContext &, std::string_
 void set_runtime_pre_import_hook(RuntimePreImportHook hook) noexcept;
 }  // namespace psprecomp
 #include "audio_device.hpp"
+#include "input.hpp"
+#include "hle_ram.hpp"
 
 #ifdef PES6_HAVE_VULKAN
 #include "ge/ge_present.hpp"
@@ -46,6 +48,8 @@ bool pes6_overlay_loader_probe(Runtime &runtime, std::uint32_t gp);
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
+void pes6_last_thread_pila(std::uint32_t *pila, const char **nombre);
+bool pes6_pending_thread_pila(std::uint32_t *pila, const char **nombre);
 const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
 std::uint64_t pes6_now_us();
 bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due);
@@ -71,12 +75,8 @@ namespace {
 // 0x09C10000-0x09F00000, stacks de hilos y k0/k1 en 0x09F00000-0x0A000000.
 // Ver hle_core.cpp.
 constexpr std::uint32_t kMainSp = 0x09FFFFC0u;
-constexpr std::uint32_t kThreadSpTop = 0x09FF0000u;
-constexpr std::uint32_t kThreadSpStride = 0x20000u;  // 128 KB por hilo
-constexpr std::uint32_t kThreadSpFloor = 0x09F00000u;
 constexpr std::uint32_t kK0 = 0x09FFF000u;
 constexpr std::uint32_t kK1 = 0x09FFF400u;
-constexpr int kThreadRuns = 8;
 
 struct RunInit {
     bool pending = false;
@@ -405,7 +405,9 @@ int main(int argc, char **argv) {
             bool is_delay{false};
             std::uint32_t sema{};
             std::uint64_t wake_us{};
-            std::uint32_t slot{0xFFFFFFFFu};
+            std::uint32_t pila_base{0};
+            std::uint32_t pila_tam{0};
+            bool pila_libre{false};
         };
         std::vector<HostThread> hilos;
         const auto nuevo_hilo = [&](std::uint32_t uid, std::uint32_t pc, std::uint32_t sp,
@@ -424,6 +426,28 @@ int main(int argc, char **argv) {
             hilos.push_back(t);
         };
         nuevo_hilo(1u, entry, kMainSp, 0u, 0u);
+        psprecomp::pes6_ram_volcar(runtime, "arranque");
+
+        // Entrada guionizada por despacho: PES6_PAD="D:MASK,D:MASK,..." con
+        // D en despachos y MASK en hex (0x4000 = cruz). Sin guion, sin pulsar.
+        struct PasoPad {
+            std::uint64_t desde;
+            std::uint32_t mask;
+        };
+        std::vector<PasoPad> pad;
+        if (const char *guion = std::getenv("PES6_PAD")) {
+            const char *p = guion;
+            while (*p != '\0') {
+                char *fin = nullptr;
+                const std::uint64_t desde = std::strtoull(p, &fin, 0);
+                if (fin == p || *fin != ':') break;
+                const std::uint32_t mask = static_cast<std::uint32_t>(
+                    std::strtoull(fin + 1, &fin, 0));
+                pad.push_back({desde, mask});
+                p = *fin == ',' ? fin + 1 : fin;
+            }
+            std::fprintf(stderr, "[pad] guion con %zu pasos\n", pad.size());
+        }
 
         std::uint64_t ejecutados = 0;
         std::size_t siguiente = 0;
@@ -436,8 +460,21 @@ int main(int argc, char **argv) {
                 present_once(runtime);
             }
 #endif
+            if (!pad.empty()) {
+                std::uint32_t mask = 0;
+                for (const auto &paso : pad) {
+                    if (paso.desde <= ejecutados) mask = paso.mask;
+                }
+                pes6_set_buttons(mask);
+            }
             // Reap de hilos muertos: antes se quedaban en el vector y el tope de
             // 8 acababa bloqueando la creacion de hilos nuevos del juego.
+            for (auto &h : hilos) {
+                if (h.dead && !h.pila_libre) {
+                    psprecomp::pes6_ram_pila_liberar(h.uid);
+                    h.pila_libre = true;
+                }
+            }
             if (std::count_if(hilos.begin(), hilos.end(),
                               [](const HostThread &h) { return h.dead; }) > 4) {
                 hilos.erase(std::remove_if(hilos.begin(), hilos.end(),
@@ -446,18 +483,25 @@ int main(int argc, char **argv) {
                 siguiente = 0;
             }
             std::uint32_t te = 0, tl = 0, tp = 0, tuid = 0;
-            const auto vivos = static_cast<std::size_t>(std::count_if(
+            std::size_t vivos = static_cast<std::size_t>(std::count_if(
                 hilos.begin(), hilos.end(), [](const HostThread &h) { return !h.dead; }));
-            while (vivos < 8 && psprecomp::pes6_take_pending_thread(&tuid, &te, &tl, &tp)) {
-                std::uint32_t slot = 0;
-                for (;; ++slot) {
-                    bool usada = false;
-                    for (const auto &h : hilos)
-                        if (!h.dead && h.slot == slot) { usada = true; break; }
-                    if (!usada) break;
+            // Sin tope fijo de 8 hilos (los psmf del video son del 9 al 11) y
+            // comprobando la pila antes de sacar el hilo de la cola.
+            std::uint32_t pedida = 0;
+            const char *nombre = "?";
+            while (vivos < 24 &&
+                   psprecomp::pes6_pending_thread_pila(&pedida, &nombre) &&
+                   psprecomp::pes6_ram_pila_cabe(pedida) != 0u &&
+                   psprecomp::pes6_take_pending_thread(&tuid, &te, &tl, &tp)) {
+                std::uint32_t base_pila = 0, tam_pila = 0;
+                if (!psprecomp::pes6_ram_pila_asignar(tuid, nombre, pedida,
+                                                      &base_pila, &tam_pila)) {
+                    std::fprintf(stderr,
+                                 "[ram] sin pila para '%s' uid=%u (%u B)\n",
+                                 nombre, tuid, pedida);
+                    continue;
                 }
-                const std::uint32_t sp = kThreadSpTop - kThreadSpStride * slot;
-                if (sp <= kThreadSpFloor) break;
+                const std::uint32_t sp = base_pila + tam_pila - 16u;
                 std::uint32_t alen = 0;
                 const std::uint8_t *abytes = psprecomp::pes6_last_thread_args(&alen);
                 std::uint32_t sp_ini = sp, a1 = tp;
@@ -468,9 +512,23 @@ int main(int argc, char **argv) {
                     a1 = sp_ini + 16u;
                 }
                 nuevo_hilo(tuid, te, sp_ini, tl, a1);
-                hilos.back().slot = slot;
+                hilos.back().pila_base = base_pila;
+                hilos.back().pila_tam = tam_pila;
+                ++vivos;
             }
 
+            // Mapa de RAM cada N segundos si PES6_RAM=N (0: solo arranque).
+            static std::uint64_t ultimo_ram = 0;
+            static const std::uint64_t ram_cada = [] {
+                const char *v = std::getenv("PES6_RAM");
+                const auto n = v != nullptr ? std::strtoull(v, nullptr, 0) : 0ull;
+                return static_cast<std::uint64_t>(n) * 1000000ull;
+            }();
+            if (ram_cada != 0u &&
+                psprecomp::pes6_now_us() - ultimo_ram >= ram_cada) {
+                ultimo_ram = psprecomp::pes6_now_us();
+                psprecomp::pes6_ram_volcar(runtime, "periodico");
+            }
             psprecomp::pes6_vblank_tick(runtime);
             std::uint32_t woken = 0;
             while (psprecomp::pes6_take_woken(&woken)) {

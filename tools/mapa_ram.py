@@ -329,6 +329,214 @@ def formatea(n):
     return "%d B" % n
 
 
+# ---- volcado en vivo del port ([ram]) -----------------------------------
+RE_RAM_CAB = re.compile(r"\[ram\] ---- (.*) t=(\d+)ms ----")
+RE_RAM_HEAP = re.compile(
+    r"\[ram\] heap 0x([0-9A-Fa-f]+)-0x([0-9A-Fa-f]+) usado=(\d+) libre=(\d+) "
+    r"bloques=(\d+)")
+RE_RAM_BLOQUE = re.compile(
+    r"\[ram\]   heap uid=(\d+) '(.*)' tipo=(\d+) base=0x([0-9A-Fa-f]+) "
+    r"tam=0x([0-9A-Fa-f]+) fin=0x([0-9A-Fa-f]+)")
+RE_RAM_PILAS = re.compile(
+    r"\[ram\] pilas 0x([0-9A-Fa-f]+)-0x([0-9A-Fa-f]+) usadas=(\d+) "
+    r"hueco_max=(\d+) hilos=(\d+) fallos=(\d+)")
+RE_RAM_PILA = re.compile(
+    r"\[ram\]   pila uid=(\d+) '(.*)' base=0x([0-9A-Fa-f]+) "
+    r"tam=0x([0-9A-Fa-f]+) sp=0x([0-9A-Fa-f]+)")
+RE_RAM_OVL_CAB = re.compile(r"\[ram\] overlays montados=(\d+) conocidos=(\d+)")
+RE_RAM_OVL = re.compile(
+    r"\[ram\]   overlay id=(\d+) (\S+) load=0x([0-9A-Fa-f]+) text=0x([0-9A-Fa-f]+) "
+    r"bss=0x([0-9A-Fa-f]+) fin=0x([0-9A-Fa-f]+) (\S+)")
+RE_RAM_FB = re.compile(
+    r"\[ram\]   fb 0x([0-9A-Fa-f]+) stride=(\d+) fmt=(\d+) tam=(\d+)")
+RE_RAM_RSS = re.compile(r"\[ram\] host rss=(\d+)KB")
+
+
+def leer_vivo(ruta):
+    """Ultimo volcado [ram] del log del port."""
+    vivo = None
+    actual = None
+    with open(ruta, "r", encoding="latin1", errors="replace") as f:
+        for linea in f:
+            if "[ram]" not in linea:
+                continue
+            m = RE_RAM_CAB.search(linea)
+            if m:
+                actual = {"motivo": m.group(1), "t_ms": int(m.group(2)),
+                          "bloques": [], "pilas": [], "overlays": [], "fbs": [],
+                          "rss_kb": 0}
+                vivo = actual
+                continue
+            if actual is None:
+                continue
+            m = RE_RAM_HEAP.search(linea)
+            if m:
+                actual["heap"] = {"base": int(m.group(1), 16),
+                                  "fin": int(m.group(2), 16),
+                                  "usado": int(m.group(3)),
+                                  "libre": int(m.group(4)),
+                                  "n": int(m.group(5))}
+                continue
+            m = RE_RAM_BLOQUE.search(linea)
+            if m:
+                actual["bloques"].append({
+                    "uid": int(m.group(1)), "nombre": m.group(2),
+                    "tipo": int(m.group(3)), "base": int(m.group(4), 16),
+                    "tam": int(m.group(5), 16)})
+                continue
+            m = RE_RAM_PILAS.search(linea)
+            if m:
+                actual["pilas_cab"] = {"base": int(m.group(1), 16),
+                                       "fin": int(m.group(2), 16),
+                                       "usadas": int(m.group(3)),
+                                       "hueco_max": int(m.group(4)),
+                                       "hilos": int(m.group(5)),
+                                       "fallos": int(m.group(6))}
+                continue
+            m = RE_RAM_PILA.search(linea)
+            if m:
+                actual["pilas"].append({
+                    "uid": int(m.group(1)), "nombre": m.group(2),
+                    "base": int(m.group(3), 16), "tam": int(m.group(4), 16),
+                    "sp": int(m.group(5), 16)})
+                continue
+            m = RE_RAM_OVL_CAB.search(linea)
+            if m:
+                actual["ovl_cab"] = {"montados": int(m.group(1)),
+                                     "conocidos": int(m.group(2))}
+                continue
+            m = RE_RAM_OVL.search(linea)
+            if m:
+                actual["overlays"].append({
+                    "id": int(m.group(1)), "nombre": m.group(2),
+                    "load": int(m.group(3), 16), "text": int(m.group(4), 16),
+                    "bss": int(m.group(5), 16), "fin": int(m.group(6), 16),
+                    "estado": m.group(7)})
+                continue
+            m = RE_RAM_FB.search(linea)
+            if m:
+                actual["fbs"].append({"addr": int(m.group(1), 16),
+                                      "stride": int(m.group(2)),
+                                      "fmt": int(m.group(3)),
+                                      "tam": int(m.group(4))})
+                continue
+            m = RE_RAM_RSS.search(linea)
+            if m:
+                actual["rss_kb"] = int(m.group(1))
+    return vivo
+
+
+def comparar_vivo(vivo, regs, modulos, referencia):
+    """Compara el volcado en vivo con el mapa estatico y el inventario del
+    oraculo. Devuelve (problemas, notas)."""
+    problemas, notas = [], []
+    heap = next((r for r in regs if "heap" in r["nombre"] and r["tipo"] == "heap"), None)
+    if heap is None:
+        heap = {"inicio": HEAP_DEFECTO[0], "fin": HEAP_DEFECTO[1]}
+
+    # 1) Todo bloque de heap y toda pila, dentro de su zona.
+    for b in vivo.get("bloques", []):
+        if b["base"] < heap["inicio"] or b["base"] + b["tam"] > heap["fin"]:
+            problemas.append(
+                "heap '%s' 0x%08X+0x%X fuera de 0x%08X-0x%08X" %
+                (b["nombre"], b["base"], b["tam"], heap["inicio"], heap["fin"]))
+    cab = vivo.get("pilas_cab")
+    if cab:
+        for p in vivo.get("pilas", []):
+            if p["base"] < cab["base"] or p["base"] + p["tam"] > cab["fin"]:
+                problemas.append("pila '%s' 0x%08X+0x%X fuera de 0x%08X-0x%08X" %
+                                 (p["nombre"], p["base"], p["tam"],
+                                  cab["base"], cab["fin"]))
+        ocupado = sum(p["tam"] for p in vivo.get("pilas", []))
+        notas.append("pilas: %d hilos, %s de %s (hueco maximo %s, fallos %d)" %
+                     (len(vivo.get("pilas", [])), formatea(ocupado),
+                      formatea(cab["fin"] - cab["base"]),
+                      formatea(cab["hueco_max"]), cab["fallos"]))
+        for p in vivo.get("pilas", []):
+            if p["sp"] < p["base"] or p["sp"] >= p["base"] + p["tam"]:
+                problemas.append("pila '%s' sp=0x%08X fuera del bloque 0x%08X+0x%X" %
+                                 (p["nombre"], p["sp"], p["base"], p["tam"]))
+
+    # 2) Overlays: ventana conocida y texto intacto. El id del host es el
+    # orden de montaje, no el campo id del fichero: se compara por nombre.
+    por_nombre = {m["nombre"]: m for m in modulos}
+    for o in vivo.get("overlays", []):
+        m = por_nombre.get(o["nombre"])
+        if m:
+            ini, _, _, _, fin = region_de_modulo(m)
+            if (o["load"], o["text"]) != (m["load"], m["text"]):
+                problemas.append("overlay '%s' load/text distintos del fichero "
+                                 "(0x%08X/0x%X vs 0x%08X/0x%X)" %
+                                 (o["nombre"], o["load"], o["text"],
+                                  m["load"], m["text"]))
+            if o["fin"] > 0x09C0C000:
+                problemas.append("overlay '%s' termina en 0x%08X, fuera de la imagen" %
+                                 (o["nombre"], o["fin"]))
+        if o["estado"] == "CAMBIADO":
+            problemas.append("overlay '%s' con el texto CAMBIADO (lo piso algo)" %
+                             o["nombre"])
+
+    # 3) Framebuffers: los del oraculo.
+    if referencia:
+        allocs, hilos, fbs = parsear_log(referencia)
+        fbs = {a: v for a, v in fbs.items() if a != 0}
+        if fbs:
+            faltan = [a for a in fbs if a not in {x["addr"] for x in vivo.get("fbs", [])}]
+            if faltan:
+                notas.append("framebuffers del oraculo que el port no uso: " +
+                             ", ".join("0x%08X" % a for a in sorted(faltan)))
+        # 4) Hilos: nombres del oraculo sin instancia viva.
+        nombres_vivos = {p["nombre"] for p in vivo.get("pilas", [])}
+        for nombre in sorted({h["nombre"] for h in hilos if h["nombre"]}):
+            if nombre not in nombres_vivos:
+                notas.append("el oraculo creo el hilo '%s' y en este volcado no esta vivo"
+                             % nombre)
+        # 5) Heap: bloques del oraculo.
+        for a in allocs:
+            if a["nombre"] == "?":
+                continue
+            igual = [b for b in vivo.get("bloques", [])
+                     if b["nombre"] == a["nombre"]]
+            if not igual:
+                notas.append("el oraculo pidio heap '%s' (%s) y el port no lo tiene"
+                             % (a["nombre"], formatea(a["tam"])))
+            elif igual[0]["tam"] < a["tam"]:
+                notas.append("heap '%s': el port dio %s y el oraculo %s" %
+                             (a["nombre"], formatea(igual[0]["tam"]),
+                              formatea(a["tam"])))
+    return problemas, notas
+
+
+def informe_vivo(vivo, regs, modulos, referencia):
+    print("Volcado en vivo [ram]")
+    print("  motivo=%s t=%dms" % (vivo["motivo"], vivo["t_ms"]))
+    if "heap" in vivo:
+        h = vivo["heap"]
+        print("  heap   0x%08X-0x%08X usado=%s libre=%s bloques=%d" %
+              (h["base"], h["fin"], formatea(h["usado"]), formatea(h["libre"]),
+               h["n"]))
+    if "pilas_cab" in vivo:
+        c = vivo["pilas_cab"]
+        print("  pilas  0x%08X-0x%08X hilos=%d usadas=%s fallos=%d" %
+              (c["base"], c["fin"], len(vivo["pilas"]), formatea(c["usadas"]),
+               c["fallos"]))
+    if "ovl_cab" in vivo:
+        print("  overlays montados=%d conocidos=%d" %
+              (vivo["ovl_cab"]["montados"], vivo["ovl_cab"]["conocidos"]))
+    print("  framebuffers=%d  rss=%s" %
+          (len(vivo["fbs"]), formatea(vivo["rss_kb"] * 1024)))
+    problemas, notas = comparar_vivo(vivo, regs, modulos, referencia)
+    print("\nComparacion con el mapa normal")
+    if not problemas and not notas:
+        print("  OK")
+    for p in problemas:
+        print("  FALLO %s" % p)
+    for n in notas:
+        print("  NOTA %s" % n)
+    return 1 if problemas else 0
+
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Mapa de la RAM del guest de PES 6 (ELF + over.afs + log).")
@@ -343,6 +551,11 @@ def main():
                     help="tamano de celda del mapa ASCII (512K, 64K, ...)")
     ap.add_argument("--sin-mapa", action="store_true")
     ap.add_argument("--json", help="escribe el mapa en JSON")
+    ap.add_argument("--vivo", metavar="LOG",
+                    help="compara el ultimo volcado [ram] del log del port")
+    ap.add_argument("--referencia", metavar="LOG",
+                    help="log del oraculo para el inventario (defecto: el de "
+                         "build/evidencia/partido_ref/ref.log si existe)")
     ap.add_argument("--todo", action="store_true",
                     help="incluye regiones de 0 bytes y detalle por modulo")
     args = ap.parse_args()
@@ -353,6 +566,17 @@ def main():
     if not elf and not modulos:
         raise SystemExit("faltan --elf y --over-afs (assets no esta en el repo)")
     regs = regiones(elf, modulos, args.log, heap)
+
+    if args.vivo:
+        vivo = leer_vivo(args.vivo)
+        if vivo is None:
+            raise SystemExit("no hay lineas [ram] en %s" % args.vivo)
+        referencia = args.referencia
+        if referencia is None:
+            por_defecto = os.path.join(RAIZ, "build/evidencia/partido_ref/ref.log")
+            if os.path.exists(por_defecto):
+                referencia = por_defecto
+        return informe_vivo(vivo, regs, modulos, referencia)
 
     print("Recursos del guest (PES 6 PSP, ULES00476)")
     print("  RAM fisica 0x%08X-0x%08X  %s (kernel %s + usuario %s)"

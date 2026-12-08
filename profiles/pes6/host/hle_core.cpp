@@ -21,6 +21,7 @@
 #endif
 #include "overlay_aot.hpp"
 #include "hle_extra.hpp"
+#include "hle_ram.hpp"
 
 namespace psprecomp {
 namespace {
@@ -121,6 +122,7 @@ struct OverlayInfo {
     std::uint32_t load = 0;
     std::uint32_t text = 0;
     std::uint32_t data = 0;
+    std::uint32_t bss = 0;   // reserva extra detras de los datos
 };
 
 bool ovl_log_habilitado() {
@@ -158,10 +160,11 @@ std::uint32_t ventana_overlay(std::uint32_t text, std::uint32_t data) {
 
 bool leer_cabecera_overlay(const std::uint8_t *hdr, OverlayInfo *info) {
     if (hdr == nullptr || std::memcmp(hdr, "MWo3", 4) != 0) return false;
-    std::uint32_t load = 0, text = 0, data = 0;
+    std::uint32_t load = 0, text = 0, data = 0, bss = 0;
     std::memcpy(&load, hdr + 0x08, 4);
     std::memcpy(&text, hdr + 0x0C, 4);
     std::memcpy(&data, hdr + 0x10, 4);
+    std::memcpy(&bss, hdr + 0x14, 4);
     if (load < 0x08800000u || load >= 0x0A000000u) return false;
     if (text == 0u || text > 8u * 1024u * 1024u || data > 8u * 1024u * 1024u) return false;
     char nombre[0x41];
@@ -173,6 +176,7 @@ bool leer_cabecera_overlay(const std::uint8_t *hdr, OverlayInfo *info) {
     info->load = load;
     info->text = text;
     info->data = data;
+    info->bss = bss;
     return true;
 }
 
@@ -247,7 +251,7 @@ bool procesar_modulo_overlay(Runtime &rt, const OverlayInfo &info, bool montar) 
     if (montar) {
         const int anterior = rt.overlay_id_at(info.load);
         if (!rt.activate_overlay(id)) return false;
-        if (ovl_log_habilitado()) {
+        {
             if (anterior >= 0 && anterior != id) {
                 const auto previo = g_overlay_nombre_por_id.find(anterior);
                 std::fprintf(stderr,
@@ -261,6 +265,8 @@ bool procesar_modulo_overlay(Runtime &rt, const OverlayInfo &info, bool montar) 
                          "[ovl] monta overlay=%d %s base=0x%08X funcs=%zu\n",
                          id, info.nombre.c_str(), info.load,
                          rt.overlay_function_count(id));
+            pes6_ram_overlay(id, info.nombre.c_str(), info.load, info.text,
+                             info.data, info.bss, rt);
         }
     }
     return true;
@@ -429,7 +435,12 @@ std::uint64_t siguiente_vblank() {
     }
     return g_frame_next_us;
 }
-struct ThreadInfo { std::uint32_t entry; std::uint32_t arg; std::string name; };
+struct ThreadInfo {
+    std::uint32_t entry;
+    std::uint32_t arg;
+    std::string name;
+    std::uint32_t pila = 0;  // a3 de sceKernelCreateThread
+};
 std::map<std::uint32_t, ThreadInfo> g_threads;
 std::map<std::uint32_t, std::uint32_t> g_thread_priority;
 // Fin de hilos: sceKernelWaitThreadEnd bloquea hasta que el hilo termina.
@@ -478,10 +489,14 @@ constexpr std::size_t kPendingMax = 16;
 constexpr std::uint32_t kArgMax = 256;
 struct PendingThread {
     std::uint32_t uid = 0, entry = 0, arglen = 0, argp = 0;
+    std::uint32_t pila = 0;   // tamano pedido en sceKernelCreateThread
+    char nombre[32] = {};
     std::uint8_t args[kArgMax] = {};
 };
 std::uint8_t g_last_args[kArgMax] = {};
 std::uint32_t g_last_args_len = 0;
+std::uint32_t g_last_pila = 0;
+char g_last_nombre[32] = {};
 PendingThread g_pending[kPendingMax];
 std::size_t g_pending_head = 0, g_pending_tail = 0;
 std::size_t g_pending_dropped = 0;
@@ -778,6 +793,138 @@ void completar_async(Runtime &rt, std::uint32_t res_ptr, std::int64_t value) {
     rt.memory().store32(res_ptr + 4u,
                         static_cast<std::uint32_t>(
                             static_cast<std::uint64_t>(value) >> 32u));
+}
+
+// ---- mapa de RAM en vivo (docs/MEMORIA.md) ------------------------------
+// Se guarda solo lo que el host decide (heap, pilas, overlays y
+// framebuffers); el resto del mapa es fijo y lo describe tools/mapa_ram.py.
+struct BloqueRam {
+    std::string nombre;
+    std::uint32_t tipo = 0, addr = 0, tam = 0;
+};
+std::map<std::uint32_t, BloqueRam> g_ram_bloques;
+
+struct OverlayRam {
+    std::string nombre;
+    std::uint32_t load = 0, text = 0, data = 0, bss = 0;
+    std::uint64_t hash = 0;
+    bool con_base = false;
+    bool montado = true;
+};
+std::map<int, OverlayRam> g_ram_overlays;
+
+struct FbRam { std::uint32_t stride = 0, fmt = 0; std::uint64_t veces = 0; };
+std::map<std::uint32_t, FbRam> g_ram_fbs;
+
+// Zona de pilas: justo encima del heap del host, bajo k0/k1 y la pila
+// principal (0x09FF0000-0x0A000000). Antes se repartian 8 ranuras fijas de
+// 128 KB y la ultima se salia 64 KB por debajo del suelo.
+constexpr std::uint32_t kPilasBase = 0x09F00000u;
+constexpr std::uint32_t kPilasFin = 0x09FF0000u;
+constexpr std::uint32_t kPilaMin = 0x1000u;
+struct PilaRam {
+    std::string nombre;
+    std::uint32_t uid = 0, base = 0, tam = 0;
+};
+std::map<std::uint32_t, PilaRam> g_ram_pilas;        // base -> pila
+std::map<std::uint32_t, std::uint32_t> g_ram_huecos;  // base -> tamano
+bool g_ram_pilas_init = false;
+std::uint64_t g_ram_pila_fallos = 0;
+
+void ram_pilas_iniciar() {
+    if (g_ram_pilas_init) return;
+    g_ram_pilas_init = true;
+    g_ram_huecos[kPilasBase] = kPilasFin - kPilasBase;
+}
+
+std::uint64_t ram_hash(const std::uint8_t *p, std::size_t n) {
+    std::uint64_t h = 1469598103934665603ull;
+    for (std::size_t i = 0; i < n; ++i) {
+        h ^= p[i];
+        h *= 1099511628211ull;
+    }
+    return h == 0u ? 1u : h;
+}
+
+bool ram_pila_asignar_impl(std::uint32_t uid, const char *nombre,
+                           std::uint32_t pedido, std::uint32_t *base,
+                           std::uint32_t *tam) {
+    ram_pilas_iniciar();
+    if (base == nullptr || tam == nullptr) return false;
+    *base = 0;
+    *tam = 0;
+    std::uint32_t size = pedido != 0u ? pedido : kPilaMin;
+    if (size < kPilaMin) size = kPilaMin;
+    size = (size + 0xFFu) & ~0xFFu;
+    if (size >= kPilasFin - kPilasBase) return false;
+    // First-fit desde el hueco mas alto, como el reparto anterior.
+    for (auto it = g_ram_huecos.rbegin(); it != g_ram_huecos.rend(); ++it) {
+        if (it->second < size) continue;
+        const std::uint32_t inicio = it->first;
+        const std::uint32_t total = it->second;
+        const std::uint32_t sobra = total - size;
+        const std::uint32_t b = inicio + sobra;
+        g_ram_huecos.erase(std::next(it).base());
+        if (sobra < kPilaMin) {
+            *base = inicio;
+            *tam = total;
+        } else {
+            g_ram_huecos[inicio] = sobra;
+            *base = b;
+            *tam = size;
+        }
+        g_ram_pilas[*base] = {nombre != nullptr ? nombre : "?", uid, *base, *tam};
+        return true;
+    }
+    ++g_ram_pila_fallos;
+    return false;
+}
+
+bool ram_pila_cabe_impl(std::uint32_t pedido) {
+    ram_pilas_iniciar();
+    std::uint32_t size = pedido != 0u ? pedido : kPilaMin;
+    if (size < kPilaMin) size = kPilaMin;
+    size = (size + 0xFFu) & ~0xFFu;
+    for (const auto &kv : g_ram_huecos) {
+        if (kv.second >= size) return true;
+    }
+    return false;
+}
+
+void ram_pila_liberar_impl(std::uint32_t uid) {
+    for (auto it = g_ram_pilas.begin(); it != g_ram_pilas.end(); ++it) {
+        if (it->second.uid != uid) continue;
+        std::uint32_t b = it->second.base;
+        std::uint32_t t = it->second.tam;
+        g_ram_pilas.erase(it);
+        // Une con los huecos contiguos (anterior y siguiente).
+        auto sig = g_ram_huecos.lower_bound(b);
+        const bool une_sig = sig != g_ram_huecos.end() && b + t == sig->first;
+        const std::uint32_t tam_sig = une_sig ? sig->second : 0u;
+        auto ant = sig == g_ram_huecos.begin() ? g_ram_huecos.end() : std::prev(sig);
+        const bool une_ant = ant != g_ram_huecos.end() && ant->first + ant->second == b;
+        const std::uint32_t base_ant = une_ant ? ant->first : 0u;
+        const std::uint32_t tam_ant = une_ant ? ant->second : 0u;
+        if (une_sig) g_ram_huecos.erase(sig);
+        if (une_ant) g_ram_huecos.erase(ant);
+        if (une_ant) {
+            b = base_ant;
+            t += tam_ant;
+        }
+        t += tam_sig;
+        g_ram_huecos[b] = t;
+        return;
+    }
+}
+
+std::uint64_t ram_rss_kb() {
+    std::FILE *f = std::fopen("/proc/self/statm", "r");
+    if (f == nullptr) return 0u;
+    unsigned long total = 0, res = 0;
+    const int n = std::fscanf(f, "%lu %lu", &total, &res);
+    std::fclose(f);
+    (void)total;
+    return n == 2 ? static_cast<std::uint64_t>(res) * 4u : 0u;
 }
 
 }  // namespace
@@ -1264,7 +1411,25 @@ bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
     *argp = slot.argp;
     g_last_args_len = slot.arglen;
     std::memcpy(g_last_args, slot.args, kArgMax);
+    g_last_pila = slot.pila;
+    std::memcpy(g_last_nombre, slot.nombre, sizeof g_last_nombre);
     return true;
+}
+
+// Mira el siguiente hilo pendiente sin sacarlo de la cola: permite comprobar
+// que hay pila antes de arrancarlo (si no, se perderia el hilo).
+bool pes6_pending_thread_pila(std::uint32_t *pila, const char **nombre) {
+    if (g_pending_head == g_pending_tail) return false;
+    const PendingThread &slot = g_pending[g_pending_head % kPendingMax];
+    if (pila != nullptr) *pila = slot.pila;
+    if (nombre != nullptr) *nombre = slot.nombre;
+    return true;
+}
+
+// Datos de pila del ultimo hilo extraido con pes6_take_pending_thread.
+void pes6_last_thread_pila(std::uint32_t *pila, const char **nombre) {
+    if (pila != nullptr) *pila = g_last_pila;
+    if (nombre != nullptr) *nombre = g_last_nombre;
 }
 
 // Bytes de argumento del ultimo hilo extraido con pes6_take_pending_thread.
@@ -1579,15 +1744,20 @@ void pes6_install_core_hle(Runtime &rt) {
         }
         const std::uint32_t uid = g_next_uid++;
         g_blocks[uid] = addr;
-        std::fprintf(stderr, "[hle] alloc type=%u %u B -> 0x%08X (uid %u)\n",
-                     type, size, addr, uid);
+        const std::string nombre = safe_name(rt, c.gpr[5]);
+        pes6_ram_heap(uid, nombre.c_str(), type, addr, size);
+        std::fprintf(stderr, "[hle] alloc type=%u %u B -> 0x%08X (uid %u '%s')\n",
+                     type, size, addr, uid, nombre.c_str());
         ret0(c, uid);
     });
     rt.register_hle("SysMemUserForUser", 0x9D9A5BA1u, [](Runtime &, AllegrexContext &c) {
         const auto it = g_blocks.find(c.gpr[4]);
         ret0(c, it == g_blocks.end() ? 0u : it->second);
     });
-    rt.register_hle("SysMemUserForUser", 0xB6D61D02u, [](Runtime &, AllegrexContext &c) { ret0(c); });
+    rt.register_hle("SysMemUserForUser", 0xB6D61D02u, [](Runtime &, AllegrexContext &c) {
+        pes6_ram_heap_libre(c.gpr[4]);
+        ret0(c);
+    });
     rt.register_hle("SysMemUserForUser", 0x13A5ABEFu, [](Runtime &rt, AllegrexContext &c) {
         std::string fmt = rt.memory().read_c_string(c.gpr[4], 512);
         std::string out;
@@ -1624,6 +1794,18 @@ void pes6_install_core_hle(Runtime &rt) {
         auto *d = rt.memory().raw_pointer(dst, len);
         const auto *s = rt.memory().raw_pointer(src, len);
         if (d && s) std::memmove(d, s, len);
+        // Copia de fotograma de video (destino en los framebuffers del guest).
+        // El juego solo la hace cuando el video y el audio van sincronizados:
+        // si no aparece, el video se queda en negro aunque haya sonido.
+        if (dst >= 0x04000000u && dst < 0x04200000u && len >= 0x40000u) {
+            static unsigned n = 0;
+            if (n < 3u || n % 300u == 0u)
+                std::fprintf(stderr,
+                             "[video] DmacMemcpy #%u dst=0x%08X src=0x%08X len=0x%X t=%llums\n",
+                             n, dst, src, len,
+                             static_cast<unsigned long long>(pes6_now_us() / 1000u));
+            ++n;
+        }
         ret0(c);
     });
 
@@ -1646,10 +1828,13 @@ void pes6_install_core_hle(Runtime &rt) {
         char name[32]{};
         for (int i = 0; i < 31; ++i) name[i] = static_cast<char>(rt.memory().load8(c.gpr[4] + i));
         const std::uint32_t uid = g_next_uid++;
-        g_threads[uid] = {c.gpr[5], c.gpr[6], name};
-        g_thread_priority[uid] = c.gpr[7];
-        std::fprintf(stderr, "[hle] create thread '%s' uid=%u entry=0x%08X prio=%u\n",
-                     name, uid, c.gpr[5], c.gpr[7]);
+        // Arg de sceKernelCreateThread: a0=nombre, a1=entry, a2=prioridad,
+        // a3=tamano de pila. Antes se tomaba a3 como prioridad.
+        g_threads[uid] = {c.gpr[5], c.gpr[6], name, c.gpr[7]};
+        g_thread_priority[uid] = c.gpr[6];
+        std::fprintf(stderr,
+                     "[hle] create thread '%s' uid=%u entry=0x%08X prio=%u pila=%u\n",
+                     name, uid, c.gpr[5], c.gpr[6], c.gpr[7]);
         ret0(c, uid);
     });
     rt.register_hle("ThreadManForUser", 0xF475845Du, [](Runtime &rt, AllegrexContext &c) {
@@ -1675,6 +1860,9 @@ void pes6_install_core_hle(Runtime &rt) {
                 PendingThread &slot = g_pending[g_pending_tail % kPendingMax];
                 slot.uid = uid;
                 slot.entry = it->second.entry;
+                slot.pila = it->second.pila;
+                std::snprintf(slot.nombre, sizeof slot.nombre, "%s",
+                              it->second.name.c_str());
                 slot.arglen = c.gpr[5];
                 slot.argp = c.gpr[6];
                 if (slot.argp != 0u && slot.arglen != 0u) {
@@ -1808,6 +1996,7 @@ void pes6_install_core_hle(Runtime &rt) {
         g_frame_pending = true;  // el host presenta en la siguiente vuelta
         g_framebuf_width = c.gpr[5];
         g_framebuf_format = c.gpr[6];
+        pes6_ram_framebuffer(c.gpr[4], c.gpr[5], c.gpr[6]);
 #ifdef PES6_HAVE_VULKAN
         pes6::ge::pes6_ge_set_framebuffer(c.gpr[4], c.gpr[5], c.gpr[6]);
 #endif
@@ -1993,6 +2182,137 @@ void pes6_install_core_hle(Runtime &rt) {
         c.gpr[2] = ran;
     });
     rt.register_hle("LoadExecForUser", 0x4AC57943u, [](Runtime &, AllegrexContext &c) { ret0(c); });
+}
+
+// ---- API del mapa de RAM en vivo (hle_ram.hpp) --------------------------
+void pes6_ram_heap(std::uint32_t uid, const char *nombre, std::uint32_t tipo,
+                   std::uint32_t addr, std::uint32_t tam) {
+    g_ram_bloques[uid] = {nombre != nullptr ? nombre : "?", tipo, addr, tam};
+}
+
+void pes6_ram_heap_libre(std::uint32_t uid) { g_ram_bloques.erase(uid); }
+
+void pes6_ram_overlay(int id, const char *nombre, std::uint32_t load,
+                      std::uint32_t text, std::uint32_t data, std::uint32_t bss,
+                      Runtime &rt) {
+    (void)rt;
+    OverlayRam &o = g_ram_overlays[id];
+    o.nombre = nombre != nullptr ? nombre : "?";
+    o.load = load;
+    o.text = text;
+    o.data = data;
+    o.bss = bss;
+    o.montado = true;
+    // La copia del guest puede no estar hecha al montar: la linea base del
+    // hash se toma en el primer volcado.
+    o.hash = 0u;
+    o.con_base = false;
+    for (auto &kv : g_ram_overlays) {
+        if (kv.first != id && kv.second.load == load) kv.second.montado = false;
+    }
+}
+
+void pes6_ram_framebuffer(std::uint32_t addr, std::uint32_t stride,
+                          std::uint32_t fmt) {
+    FbRam &f = g_ram_fbs[addr];
+    f.stride = stride;
+    f.fmt = fmt;
+    ++f.veces;
+}
+
+std::uint32_t pes6_ram_pila_asignar(std::uint32_t uid, const char *nombre,
+                                    std::uint32_t pedido, std::uint32_t *base,
+                                    std::uint32_t *tam) {
+    return ram_pila_asignar_impl(uid, nombre, pedido, base, tam) ? 1u : 0u;
+}
+
+void pes6_ram_pila_liberar(std::uint32_t uid) { ram_pila_liberar_impl(uid); }
+
+std::uint32_t pes6_ram_pila_cabe(std::uint32_t pedido) {
+    return ram_pila_cabe_impl(pedido) ? 1u : 0u;
+}
+
+void pes6_ram_volcar(Runtime &rt, const char *motivo) {
+    const unsigned long long t_ms =
+        static_cast<unsigned long long>(now_us() / 1000u);
+    std::fprintf(stderr, "[ram] ---- %s t=%llums ----\n",
+                 motivo != nullptr ? motivo : "?", t_ms);
+
+    std::uint64_t usado = 0;
+    for (const auto &kv : g_ram_bloques) usado += kv.second.tam;
+    const std::uint64_t capacidad = kHeapEnd - kHeapStart;
+    std::fprintf(stderr,
+                 "[ram] heap 0x%08X-0x%08X usado=%llu libre=%llu bloques=%zu\n",
+                 kHeapStart, kHeapEnd, static_cast<unsigned long long>(usado),
+                 static_cast<unsigned long long>(capacidad - std::min(usado, capacidad)),
+                 g_ram_bloques.size());
+    for (const auto &kv : g_ram_bloques) {
+        std::fprintf(stderr,
+                     "[ram]   heap uid=%u '%s' tipo=%u base=0x%08X tam=0x%X fin=0x%08X\n",
+                     kv.first, kv.second.nombre.c_str(), kv.second.tipo,
+                     kv.second.addr, kv.second.tam, kv.second.addr + kv.second.tam);
+    }
+
+    ram_pilas_iniciar();
+    std::uint64_t pilas_usadas = 0;
+    for (const auto &kv : g_ram_pilas) pilas_usadas += kv.second.tam;
+    std::uint64_t hueco_max = 0;
+    for (const auto &kv : g_ram_huecos) {
+        hueco_max = std::max<std::uint64_t>(hueco_max, kv.second);
+    }
+    std::fprintf(stderr,
+                 "[ram] pilas 0x%08X-0x%08X usadas=%llu hueco_max=%llu hilos=%zu "
+                 "fallos=%llu\n",
+                 kPilasBase, kPilasFin,
+                 static_cast<unsigned long long>(pilas_usadas),
+                 static_cast<unsigned long long>(hueco_max), g_ram_pilas.size(),
+                 static_cast<unsigned long long>(g_ram_pila_fallos));
+    for (const auto &kv : g_ram_pilas) {
+        std::fprintf(stderr,
+                     "[ram]   pila uid=%u '%s' base=0x%08X tam=0x%X sp=0x%08X\n",
+                     kv.second.uid, kv.second.nombre.c_str(), kv.second.base,
+                     kv.second.tam, kv.second.base + kv.second.tam - 16u);
+    }
+
+    int montados = 0;
+    for (const auto &kv : g_ram_overlays) {
+        if (kv.second.montado) ++montados;
+    }
+    std::fprintf(stderr, "[ram] overlays montados=%d conocidos=%zu\n", montados,
+                 g_ram_overlays.size());
+    for (auto &kv : g_ram_overlays) {
+        OverlayRam &o = kv.second;
+        if (!o.montado) continue;
+        const char *estado = "SIN_TEXTO";
+        const auto *p = rt.memory().raw_pointer(o.load, o.text);
+        if (p != nullptr && o.text != 0u) {
+            const std::uint64_t h = ram_hash(p, o.text);
+            if (!o.con_base) {
+                o.hash = h;
+                o.con_base = true;
+                estado = "BASE";
+            } else {
+                estado = h == o.hash ? "INTACTO" : "CAMBIADO";
+            }
+        }
+        std::fprintf(stderr,
+                     "[ram]   overlay id=%d %s load=0x%08X text=0x%X bss=0x%X "
+                     "fin=0x%08X %s\n",
+                     kv.first, o.nombre.c_str(), o.load, o.text, o.bss,
+                     o.load + 0x40u + o.text + o.data + o.bss, estado);
+    }
+
+    for (const auto &kv : g_ram_fbs) {
+        const std::uint32_t bpp = kv.second.fmt == 3u ? 4u : 2u;
+        std::fprintf(stderr,
+                     "[ram]   fb 0x%08X stride=%u fmt=%u tam=%u veces=%llu\n",
+                     kv.first, kv.second.stride, kv.second.fmt,
+                     kv.second.stride * 272u * bpp,
+                     static_cast<unsigned long long>(kv.second.veces));
+    }
+
+    std::fprintf(stderr, "[ram] host rss=%lluKB\n",
+                 static_cast<unsigned long long>(ram_rss_kb()));
 }
 
 }  // namespace psprecomp

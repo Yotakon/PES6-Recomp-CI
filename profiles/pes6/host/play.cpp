@@ -37,6 +37,7 @@
 #include <vector>
 
 #include "audio_device.hpp"
+#include "hle_ram.hpp"
 #include "ge/ge_present.hpp"
 #include "input.hpp"
 #include "psprecomp/allegrex_context.hpp"
@@ -61,6 +62,7 @@ void pes6_hook_overlay_mount(Runtime &runtime, AllegrexContext &ctx,
 void pes6_register_leaf_returns(Runtime &runtime);
 bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
                               std::uint32_t *arglen, std::uint32_t *argp);
+bool pes6_pending_thread_pila(std::uint32_t *pila, const char **nombre);
 const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
 std::uint64_t pes6_now_us();
 bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due);
@@ -84,9 +86,6 @@ constexpr std::uint32_t kScreenHeight = 272;
 
 // Mismo mapa que main.cpp (hle_core.cpp).
 constexpr std::uint32_t kMainSp = 0x09FFFFC0u;
-constexpr std::uint32_t kThreadSpTop = 0x09FF0000u;
-constexpr std::uint32_t kThreadSpStride = 0x20000u;
-constexpr std::uint32_t kThreadSpFloor = 0x09F00000u;
 constexpr std::uint32_t kK0 = 0x09FFF000u;
 constexpr std::uint32_t kK1 = 0x09FFF400u;
 
@@ -355,7 +354,9 @@ struct HostThread {
     bool is_delay{false};
     std::uint32_t sema{};
     std::uint64_t wake_us{};
-    std::uint32_t slot{0xFFFFFFFFu};  // ranura de pila (hilos de juego)
+    std::uint32_t pila_base{0};
+    std::uint32_t pila_tam{0};
+    bool pila_libre{false};
 };
 
 struct Game {
@@ -484,6 +485,7 @@ void start_game() {
 
         g_miss_count = 0;
         add_thread(*game, 1u, elf.runtime_entry(), kMainSp, 0u, 0u);
+        psprecomp::pes6_ram_volcar(*game->runtime, "arranque");
         g_audio_open = psprecomp::pes6_audio_open_device();
         g_game = std::move(game);
         char message[160];
@@ -517,7 +519,15 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
 
     if (psprecomp::pes6_take_frame_pending()) present_frame(runtime);
 
-    // Reap de hilos muertos (mismo criterio que main.cpp).
+    // Reap de hilos muertos (mismo criterio que main.cpp). La pila se suelta
+    // en cuanto el hilo muere, no al reapear: si no, 4 hilos muertos dejaban
+    // medio megabyte retenido y los psmf del video no cabian.
+    for (auto &t : threads) {
+        if (t.dead && !t.pila_libre) {
+            psprecomp::pes6_ram_pila_liberar(t.uid);
+            t.pila_libre = true;
+        }
+    }
     if (std::count_if(threads.begin(), threads.end(),
                       [](const HostThread &t) { return t.dead; }) > 4) {
         threads.erase(std::remove_if(threads.begin(), threads.end(),
@@ -528,20 +538,24 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
     std::uint32_t te = 0, tl = 0, tp = 0, tuid = 0;
     auto alive = static_cast<std::size_t>(std::count_if(
         threads.begin(), threads.end(), [](const HostThread &t) { return !t.dead; }));
-    while (alive < 8 &&
+    // Sin tope fijo de 8 (dejaba fuera a los psmf del video); el limite real es
+    // la zona de pilas. Se mira la pila pedida antes de sacar el hilo de la
+    // cola: si no cabe, se queda pendiente para cuando se libere una.
+    std::uint32_t pedida = 0;
+    const char *nombre = "?";
+    while (alive < 24 &&
+           psprecomp::pes6_pending_thread_pila(&pedida, &nombre) &&
+           psprecomp::pes6_ram_pila_cabe(pedida) != 0u &&
            psprecomp::pes6_take_pending_thread(&tuid, &te, &tl, &tp)) {
-        // Ranura de pila libre mas baja entre los hilos vivos (antes se usaba
-        // threads.size(): con hilos muertos acumulados agotaba la pila y se
-        // perdian hilos recien arrancados, p.ej. los psmf del video).
-        std::uint32_t slot = 0;
-        for (;; ++slot) {
-            bool usada = false;
-            for (const auto &t : threads)
-                if (!t.dead && t.slot == slot) { usada = true; break; }
-            if (!usada) break;
+        std::uint32_t base_pila = 0, tam_pila = 0;
+        if (!psprecomp::pes6_ram_pila_asignar(tuid, nombre, pedida, &base_pila,
+                                              &tam_pila)) {
+            std::fprintf(stderr,
+                         "[ram] sin pila para '%s' uid=%u (%u B): hilo no arranca\n",
+                         nombre, tuid, pedida);
+            continue;
         }
-        const std::uint32_t sp = kThreadSpTop - kThreadSpStride * slot;
-        if (sp <= kThreadSpFloor) break;
+        const std::uint32_t sp = base_pila + tam_pila - 16u;
         std::uint32_t alen = 0;
         const std::uint8_t *abytes = psprecomp::pes6_last_thread_args(&alen);
         std::uint32_t sp_ini = sp, a1 = tp;
@@ -553,7 +567,8 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             a1 = sp_ini + 16u;
         }
         add_thread(game, tuid, te, sp_ini, tl, a1);
-        threads.back().slot = slot;
+        threads.back().pila_base = base_pila;
+        threads.back().pila_tam = tam_pila;
         ++alive;
     }
     if (alive == 0) {
@@ -585,11 +600,26 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             ultimo_volcado_us = t_us;
             volcar_traza_hle("estado de escena sin cambios", 120);
             volcar_cuentas_hle();
+            psprecomp::pes6_ram_volcar(runtime, "bloqueo");
             for (const auto &t : threads) {
                 if (t.dead || !t.blocked) continue;
                 std::fprintf(stderr, "[seq]   espera uid=%u pc=%08X %s sema=%u\n", t.uid, t.ctx.pc,
                              t.is_delay ? "delay" : "semaforo/otro", t.sema);
             }
+        }
+        // Mapa de RAM cada N segundos si PES6_RAM=N (0 o sin variable: solo
+        // arranque y bloqueo). Sirve para comparar con docs/MEMORIA.md.
+        static std::uint64_t ultimo_ram_us = 0;
+        static const std::uint64_t ram_cada_us = [] {
+            // En el APK no se pueden poner variables: por defecto, un volcado
+            // por minuto (PES6_RAM=0 lo apaga).
+            const char *v = std::getenv("PES6_RAM");
+            const auto s = v != nullptr ? std::strtoull(v, nullptr, 0) : 60ull;
+            return static_cast<std::uint64_t>(s) * 1000000ull;
+        }();
+        if (ram_cada_us != 0u && t_us - ultimo_ram_us >= ram_cada_us) {
+            ultimo_ram_us = t_us;
+            psprecomp::pes6_ram_volcar(runtime, "periodico");
         }
         if (state != last_state || t_us - last_diag_us >= 1000000u) {
             last_state = state;

@@ -102,3 +102,52 @@ estáticamente, así que este mapa es el real, no una aproximación.
 
 Falla (código 1) si un overlay se sale de la imagen o invade el heap del host;
 los solapes entre ventanas que no coexisten salen como aviso.
+
+## Medidor en vivo (`[ram]`)
+
+El host vuelca el mapa que él mismo decide (el resto es fijo):
+
+- **al arrancar** y **cuando detecta un bloqueo** (estado de escena sin cambios
+  10 s);
+- **cada N segundos** si se define `PES6_RAM=N` (por ejemplo `PES6_RAM=30`).
+  En el APK la variable se pone en `play.cpp`; para el host nativo basta con
+  `PES6_RAM=10 ./pes6_native --run 200000000`.
+
+Líneas que emite:
+
+```
+[ram] ---- bloqueo t=5130ms ----
+[ram] heap 0x09C10000-0x09F00000 usado=2404352 libre=675840 bloques=1
+[ram]   heap uid=277 'UserSbrk' tipo=3 base=0x09C10000 tam=0x24B000 fin=0x09E5B000
+[ram] pilas 0x09F00000-0x09FF0000 usadas=... hueco_max=... hilos=... fallos=0
+[ram]   pila uid=442 'psmf display thread' base=0x09F... tam=0x1000 sp=0x09F...
+[ram] overlays montados=2 conocidos=36
+[ram]   overlay id=4 game load=0x08D4E800 text=0x34A638 bss=0x18280 fin=0x09... INTACTO
+[ram]   fb 0x04000000 stride=512 fmt=1 tam=278528 veces=9490
+[ram] host rss=...KB
+```
+
+`INTACTO`/`CAMBIADO` sale de comparar el hash del texto en RAM con el del primer
+volcado tras montar: si otro módulo lo pisó, se ve aquí.
+
+### Comparar con el mapa normal
+
+```
+./tools/mapa_ram.py --vivo PES6Recomp_log.txt
+```
+
+Coteja el último volcado con el mapa estático y con el inventario del oráculo
+(`build/evidencia/partido_ref/ref.log` por defecto: hilos, heap y
+framebuffers) y saca:
+
+- `FALLO`: bloque fuera de su zona, pila que no cabe, overlay con el texto
+  cambiado o ventana distinta de la del fichero;
+- `NOTA`: hilos/heap/framebuffers que el oráculo creó y en ese volcado no están.
+
+### Reparto de pilas
+
+Las pilas no son ranuras fijas: se reparte `0x09F00000-0x09FF0000` con el
+tamaño que pide el juego en `a3` de `sceKernelCreateThread` (2 KB los psmf,
+8 KB los `kt thread`, 64 KB `thread 1/2`, 128 KB `At3`), y se devuelve el hueco
+en cuanto el hilo muere. Así caben los 11 hilos que el oráculo tiene vivos en
+el vídeo; antes había un tope de 8 y los psmf se quedaban fuera.
