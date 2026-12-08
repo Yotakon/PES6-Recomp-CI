@@ -1486,7 +1486,10 @@ void pes6_fire_vblank_handler(Runtime &rt, AllegrexContext &caller) {
     if (in_handler) return;
     in_handler = true;
     g_vblank_last_us = pes6_now_us();
-    AllegrexContext cb{};
+    // El handler corre con el estado del hilo interrumpido, no con registros a
+    // cero: si es el motor de sonido/estado del PMF, lee sus globales y $sX y
+    // con un contexto vacio toma otra rama (sonido mudo, sin SetFrameBuf).
+    AllegrexContext cb = caller;
     cb.gpr[4] = 30u;
     cb.gpr[5] = g_vblank_arg;
     cb.gpr[28] = g_vblank_gp != 0u ? g_vblank_gp : caller.gpr[28];
