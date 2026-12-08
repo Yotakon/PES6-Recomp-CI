@@ -109,9 +109,9 @@ El host vuelca el mapa que él mismo decide (el resto es fijo):
 
 - **al arrancar** y **cuando detecta un bloqueo** (estado de escena sin cambios
   10 s);
-- **cada N segundos** si se define `PES6_RAM=N` (por ejemplo `PES6_RAM=30`).
-  En el APK la variable se pone en `play.cpp`; para el host nativo basta con
-  `PES6_RAM=10 ./pes6_native --run 200000000`.
+- **cada minuto** en el APK (no se pueden poner variables de entorno); con
+  `PES6_RAM=N` se cambia el periodo y con `PES6_RAM=0` se apaga. En el host
+  nativo: `PES6_RAM=10 ./pes6_native --run 200000000`.
 
 Líneas que emite:
 
