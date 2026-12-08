@@ -1489,13 +1489,25 @@ void pes6_delay_us(Runtime &rt, std::uint64_t us) {
 std::size_t pes6_dropped_threads() { return g_pending_dropped; }
 
 bool event_matches(std::uint32_t value, std::uint32_t bits, std::uint32_t wait) {
-    return (wait & 1u) != 0u ? (value & bits) != 0u : (value & bits) == bits;
+    // Flags de sceKernelWaitEventFlag: WAITAND=0x00, WAITOR=0x20,
+    // WAITCLEAR=0x40. El bit 0 de `wait` no significa OR; antes se miraba ahi
+    // y ademas se limpiaban los bits con 0x20 (que es WAITOR, no WAITCLEAR),
+    // lo que rompia el handshake de los hilos psmf del video.
+    return (wait & 0x20u) != 0u ? (value & bits) != 0u : (value & bits) == bits;
+}
+
+// Diagnostico acotado de eventos (los psmf usan 437/438/441): primeras 300
+// operaciones, sin variable de entorno para que salga tambien en el APK.
+bool evento_log_activo() {
+    static unsigned n = 0;
+    return n++ < 300u;
 }
 
 void install_thread_extras(Runtime &rt) {
     const auto wake_events = [](EventFlagState &flag) {
         for (auto it = flag.waiters.begin(); it != flag.waiters.end();) {
             if (event_matches(flag.bits, it->bits, it->wait)) {
+                if ((it->wait & 0x40u) != 0u) flag.bits &= ~it->bits;
                 g_woken.push_back(it->uid);
                 it = flag.waiters.erase(it);
             } else {
@@ -1513,15 +1525,16 @@ void install_thread_extras(Runtime &rt) {
         flag.bits = c.gpr[6];
         flag.name = safe_name(rt, c.gpr[4]);
         g_events[uid] = std::move(flag);
+        std::fprintf(stderr, "[evt] create uid=%u '%s' attr=%X bits=%X\n",
+                     uid, flag.name.c_str(), c.gpr[5], c.gpr[6]);
         c.gpr[2] = uid;
     });
     rt.register_hle("ThreadManForUser", 0x1FB15A32u, [wake_events](Runtime &, AllegrexContext &c) {
         auto it = g_events.find(c.gpr[4]);
-        if (std::getenv("PES6_EVT_LOG")) {
-            static unsigned n = 0;
-            if (n++ < 40)
-                std::fprintf(stderr, "[evt] SetEventFlag(%u, %X) %s hilo=%d\n", c.gpr[4], c.gpr[5],
-                             it != g_events.end() ? "ok" : "NO EXISTE", runtime_thread_uid());
+        if (std::getenv("PES6_EVT_LOG") || evento_log_activo()) {
+            std::fprintf(stderr, "[evt] set uid=%u bits=%X %s hilo=%d\n", c.gpr[4],
+                         c.gpr[5], it != g_events.end() ? "ok" : "NO EXISTE",
+                         runtime_thread_uid());
         }
         if (it != g_events.end()) {
             it->second.bits |= c.gpr[5];
@@ -1540,9 +1553,14 @@ void install_thread_extras(Runtime &rt) {
         EventFlagState &flag = it->second;
         const std::uint32_t bits = c.gpr[5];
         const std::uint32_t wait = c.gpr[6];
-        if (event_matches(flag.bits, bits, wait)) {
+        const bool listo = event_matches(flag.bits, bits, wait);
+        if (std::getenv("PES6_EVT_LOG") || evento_log_activo()) {
+            std::fprintf(stderr, "[evt] wait uid=%u bits=%X modo=%X hilo=%d listo=%d\n",
+                         c.gpr[4], bits, wait, runtime_thread_uid(), int(listo));
+        }
+        if (listo) {
             if (c.gpr[7]) rt.memory().store32(c.gpr[7], flag.bits);
-            if ((wait & 0x20u) != 0u) flag.bits &= ~bits;
+            if ((wait & 0x40u) != 0u) flag.bits &= ~bits;
             c.gpr[2] = 0u;
             return;
         }

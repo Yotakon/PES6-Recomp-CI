@@ -1,5 +1,7 @@
 #include "ge/ge_gpu_vk.hpp"
 
+#include "ge/ge_perf.hpp"
+
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
@@ -42,6 +44,7 @@ bool same_state(const GpuDrawState &a, const GpuDrawState &b) {
            a.blend_dst == b.blend_dst && a.blend_fix_a == b.blend_fix_a &&
            a.blend_fix_b == b.blend_fix_b && a.alpha_test == b.alpha_test &&
            a.atest_func == b.atest_func && a.atest_ref == b.atest_ref &&
+           a.wrap_u == b.wrap_u && a.wrap_v == b.wrap_v &&
            a.clamp_u == b.clamp_u && a.clamp_v == b.clamp_v && a.linear == b.linear &&
            a.scissor == b.scissor && a.sc_x0 == b.sc_x0 && a.sc_y0 == b.sc_y0 &&
            a.sc_x1 == b.sc_x1 && a.sc_y1 == b.sc_y1;
@@ -75,6 +78,34 @@ VkBlendOp map_op(std::uint8_t eq) {
         default: return VK_BLEND_OP_ADD;
     }
 }
+
+// Modo de direccion efectivo de un eje: TWRAP manda si lo fija; si no, se
+// conservan clamp_u/clamp_v (compatibilidad con el estado anterior).
+std::uint8_t sampler_mode(std::uint8_t wrap, bool clamp) {
+    if (wrap >= 2u) return wrap == 2u ? 2u : 1u;  // 2 espejo; 3 -> clamp
+    if (wrap == 1u) return 1u;
+    return clamp ? 1u : 0u;
+}
+
+VkSamplerAddressMode address_mode(std::uint8_t mode) {
+    switch (mode) {
+        case 0: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        case 2: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+        default: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    }
+}
+
+// Indices 0-7: las 8 combinaciones de repetir/clamp y filtro de siempre.
+// Indices 8-25: combinaciones con espejo en algun eje (3x3 modos x 2 filtros).
+std::uint32_t sampler_index(const GpuDrawState &st) {
+    const std::uint32_t u = sampler_mode(st.wrap_u, st.clamp_u);
+    const std::uint32_t v = sampler_mode(st.wrap_v, st.clamp_v);
+    const std::uint32_t lin = st.linear ? 1u : 0u;
+    if (u < 2u && v < 2u) return (u ? 1u : 0u) | (v ? 2u : 0u) | (lin << 2u);
+    return 8u + (u * 3u + v) * 2u + lin;
+}
+
+constexpr std::uint32_t kSamplerCount = 8u + 9u * 2u;
 
 struct Tex {
     VkImage image = VK_NULL_HANDLE;
@@ -115,7 +146,7 @@ struct GpuRenderer::Impl {
     VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
     VkShaderModule vert = VK_NULL_HANDLE;
     VkShaderModule frag = VK_NULL_HANDLE;
-    VkSampler samplers[8]{};
+    VkSampler samplers[kSamplerCount]{};
     std::map<std::uint32_t, VkPipeline> pipelines;
     std::unordered_map<std::uint64_t, VkDescriptorSet> sets;
     bool reset_pool_after_flush = false;
@@ -261,17 +292,27 @@ std::unique_ptr<GpuRenderer> GpuRenderer::create(VulkanOffscreen &vk, std::uint3
         !make_module(shaders::kGeFragSpv, shaders::kGeFragSpvWords, v.frag))
         return fail("shaders GE");
 
-    // 8 samplers: clamp U, clamp V, lineal.
-    for (std::uint32_t i = 0; i < 8u; ++i) {
+    // 8 samplers base (repetir/clamp U, V y filtro) + los de espejo.
+    for (std::uint32_t i = 0; i < kSamplerCount; ++i) {
+        std::uint32_t mode_u = 0, mode_v = 0, linear = 0;
+        if (i < 8u) {
+            mode_u = (i & 1u) != 0u ? 1u : 0u;
+            mode_v = (i & 2u) != 0u ? 1u : 0u;
+            linear = (i & 4u) != 0u ? 1u : 0u;
+        } else {
+            const std::uint32_t combo = (i - 8u) / 2u;
+            mode_u = combo / 3u;
+            mode_v = combo % 3u;
+            linear = (i - 8u) & 1u;
+            if (mode_u < 2u && mode_v < 2u) continue;  // ya esta en 0-7
+        }
         VkSamplerCreateInfo sci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-        const VkFilter filter = (i & 4u) != 0u ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+        const VkFilter filter = linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
         sci.magFilter = filter;
         sci.minFilter = filter;
         sci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-        sci.addressModeU = (i & 1u) != 0u ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
-                                          : VK_SAMPLER_ADDRESS_MODE_REPEAT;
-        sci.addressModeV = (i & 2u) != 0u ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
-                                          : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        sci.addressModeU = address_mode(static_cast<std::uint8_t>(mode_u));
+        sci.addressModeV = address_mode(static_cast<std::uint8_t>(mode_v));
         sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
         sci.maxLod = 0.0f;
         if (vkCreateSampler(v.device, &sci, nullptr, &v.samplers[i]) != VK_SUCCESS)
@@ -377,6 +418,7 @@ std::uint32_t GpuRenderer::find_texture(std::uint64_t key) {
 
 std::uint32_t GpuRenderer::create_texture(std::uint64_t key, std::uint32_t w, std::uint32_t h,
                                           const std::uint8_t *rgba) {
+    PerfTimer timer(PerfSlot::TexUpload);
     Impl &v = *impl_;
     if (broken_ || rgba == nullptr || w == 0u || h == 0u) return 0u;
     Tex t;
@@ -689,7 +731,7 @@ VkPipeline get_pipeline(GpuRenderer::Impl &v, const GpuDrawState &st, bool &uses
 
 // Descriptor (textura, sampler). Devuelve el dummy blanco si no hay sitio.
 VkDescriptorSet get_set(GpuRenderer::Impl &v, std::uint32_t tex, std::uint32_t sampler_idx) {
-    const std::uint64_t key = (static_cast<std::uint64_t>(tex) << 3u) | sampler_idx;
+    const std::uint64_t key = (static_cast<std::uint64_t>(tex) << 5u) | sampler_idx;
     const auto it = v.sets.find(key);
     if (it != v.sets.end()) return it->second;
     const Tex &t = tex == 0u ? v.dummy : v.texs[tex - 1u];
@@ -750,8 +792,7 @@ void GpuRenderer::flush() {
             vkCmdBindPipeline(v.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
             bound_pipe = pipe;
         }
-        const std::uint32_t sampler_idx = (st.clamp_u ? 1u : 0u) | (st.clamp_v ? 2u : 0u) |
-                                          (st.linear ? 4u : 0u);
+        const std::uint32_t sampler_idx = sampler_index(st);
         const VkDescriptorSet set = get_set(v, st.texture, st.texture != 0u ? sampler_idx : 0u);
         if (set == VK_NULL_HANDLE) continue;
         if (set != bound_set) {
@@ -793,10 +834,16 @@ void GpuRenderer::flush() {
         }
         vkCmdSetScissor(v.cmd, 0, 1, &sc);
         vkCmdDraw(v.cmd, d.count, 1, d.first, 0);
+        perf_count(PerfSlot::Draws);
+        perf_count(PerfSlot::Triangles, d.count / 3u);
     }
     vkCmdEndRenderPass(v.cmd);
     vkEndCommandBuffer(v.cmd);
-    if (!submit_wait(v.device, v.queue, v.cmd, v.fence)) broken_ = true;
+    {
+        PerfTimer timer(PerfSlot::GpuSubmit);
+        if (!submit_wait(v.device, v.queue, v.cmd, v.fence)) broken_ = true;
+    }
+    perf_count(PerfSlot::Flushes);
     v.draws.clear();
     v.vused = 0;
     if (v.reset_pool_after_flush) {
@@ -804,6 +851,11 @@ void GpuRenderer::flush() {
         v.sets.clear();
         v.reset_pool_after_flush = false;
     }
+}
+
+bool GpuRenderer::has_target(std::uint32_t address) const {
+    const Impl &v = *impl_;
+    return v.targets.find(address) != v.targets.end();
 }
 
 bool GpuRenderer::present(std::uint32_t address) {
@@ -828,12 +880,59 @@ bool GpuRenderer::present(std::uint32_t address) {
         vkResetDescriptorPool(v.device, v.desc_pool, 0);
         v.sets.clear();
     }
-    const auto it = v.targets.find(address);
-    if (it == v.targets.end() || !it->second.drawn) return false;
-    // Si el GE lleva tiempo sin dibujar aqui, el contenido lo escribio la CPU.
-    if (v.frame - it->second.last_draw_frame > 4u) return false;
-    return vk_->present_image((std::uint64_t)it->second.image,
-                              480u * scale_, v.height);
+    // El destino de presentacion es el framebuffer que el juego acaba de
+    // mostrar. Si aun no se dibujo ahi (arranque, doble buffer) se presenta el
+    // target dibujado mas reciente en vez de devolver false: en GPU la VRAM del
+    // guest no tiene pixeles nuevos y caer a la CPU produciria parpadeo
+    // (frame bueno / frame viejo alternos).
+    auto it = v.targets.find(address);
+    if (it == v.targets.end()) return false;  // sin GPU: lo escribe la CPU (video)
+    bool chosen = it->second.drawn && v.frame - it->second.last_draw_frame <= 4u;
+    if (!chosen) {
+        if (!it->second.drawn) {
+            // Existe target pero nunca se dibujo: aun no hay imagen del GE.
+            Target *best = nullptr;
+            for (auto &entry : v.targets) {
+                if (!entry.second.drawn) continue;
+                if (best == nullptr || entry.second.last_draw_frame > best->last_draw_frame)
+                    best = &entry.second;
+            }
+            if (best == nullptr) return false;
+            return vk_->present_image((std::uint64_t)best->image, 480u * scale_, v.height);
+        }
+        Target *best = nullptr;
+        for (auto &entry : v.targets) {
+            if (!entry.second.drawn) continue;
+            if (best == nullptr ||
+                entry.second.last_draw_frame > best->last_draw_frame) {
+                best = &entry.second;
+            }
+        }
+        if (best == nullptr) return false;
+        chosen = vk_->present_image((std::uint64_t)best->image, 480u * scale_,
+                                    v.height);
+        if (const char *trace = std::getenv("PES6_PRESENT_TRACE")) {
+            if (trace[0] != '0') {
+                std::fprintf(stderr,
+                             "[present-gpu] 0x%X sin dibujo reciente; se usa el "
+                             "ultimo target (frame %llu) ok=%d\n",
+                             address, static_cast<unsigned long long>(best->last_draw_frame),
+                             chosen ? 1 : 0);
+            }
+        }
+        return chosen;
+    }
+    const bool ok = vk_->present_image((std::uint64_t)it->second.image,
+                                       480u * scale_, v.height);
+    if (const char *trace = std::getenv("PES6_PRESENT_TRACE")) {
+        if (trace[0] != '0') {
+            std::fprintf(stderr, "[present-gpu] 0x%X dibujado hace %llu frames ok=%d\n",
+                         address,
+                         static_cast<unsigned long long>(v.frame - it->second.last_draw_frame),
+                         ok ? 1 : 0);
+        }
+    }
+    return ok;
 }
 
 }  // namespace pes6::ge

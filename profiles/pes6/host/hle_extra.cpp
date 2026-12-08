@@ -13,6 +13,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -27,6 +28,14 @@
 #include "pmf_audio.hpp"
 #include "pmf_demux.hpp"
 #include "psprecomp/runtime.hpp"
+
+// `ge_present.cpp` solo se enlaza en los builds con Vulkan (Android). La
+// referencia es debil para que PES6_MPEG_TRACE pueda anotar que framebuffer
+// presenta el host sin romper el build nativo sin Vulkan.
+namespace pes6::ge {
+void pes6_ge_get_framebuffer(std::uint32_t &address, std::uint32_t &stride,
+                             std::uint32_t &format) __attribute__((weak));
+}
 
 namespace psprecomp {
 
@@ -689,15 +698,33 @@ void audio_stop() {
 
 bool avc_active() { return g_avc.active(); }
 
+// ---- traza de diagnostico del video (PES6_MPEG_TRACE=1) -------------------
+bool mpeg_trace_enabled() {
+    static const bool enabled = [] {
+        const char *v = std::getenv("PES6_MPEG_TRACE");
+        return v != nullptr && v[0] != '\0' && v[0] != '0';
+    }();
+    return enabled;
+}
+
 void avc_start() {
     g_au_index = 0u;
     g_have_last_frame = false;
     if (g_avc.start(kPmfPath)) {
         std::fprintf(stderr, "[hle] sceMpeg: decodificando %s (%zu AU)\n", kPmfPath,
                      g_avc.au_count());
+        if (mpeg_trace_enabled())
+            std::fprintf(stderr, "[mpeg-trace] AvcStart %s au=%zu dec=%ux%u active=%d\n",
+                         kPmfPath, g_avc.au_count(), g_avc.width(), g_avc.height(),
+                         int(g_avc.active()));
     } else {
+        // TODO(video): si AMediaCodec no arranca en el dispositivo, el juego
+        // recibe fotogramas negros: se oye el ATRAC3+ pero no hay imagen.
+        // Con PES6_MPEG_TRACE=1 cada AvcDecode sale con `src=black`.
         std::fprintf(stderr,
                      "[hle] sceMpeg: sin decoder real; se usan fotogramas negros\n");
+        if (mpeg_trace_enabled())
+            std::fprintf(stderr, "[mpeg-trace] AvcStart FALLO: solo audio\n");
     }
 }
 
@@ -752,19 +779,115 @@ void write_black_rgba(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_wid
     write_rgba_frame(rt, buffer, frame_width, black);
 }
 
+// ---- resumen de pixeles para la traza ------------------------------------
+struct PixelStats {
+    std::uint32_t nonzero = 0u;
+    std::uint32_t total = 0u;
+    std::uint32_t first_value = 0u;
+    std::uint32_t first_x = 0u;
+    std::uint32_t first_y = 0u;
+    bool has_first = false;
+    std::uint64_t hash = 1469598103934665603ull;
+};
+
+// Recorre `height` filas de `stride` pixeles RGBA en `address` y resume lo que
+// hay. Solo se llama con PES6_MPEG_TRACE=1: distingue un fotograma real de un
+// buffer negro y un framebuffer de video ya copiado de uno sin tocar.
+PixelStats scan_pixels(Runtime &rt, std::uint32_t address, std::uint32_t width,
+                       std::uint32_t height, std::uint32_t stride) {
+    PixelStats st;
+    if (address == 0u || width == 0u || height == 0u || stride < width) return st;
+    st.total = width * height;
+    const std::uint64_t span = std::uint64_t(stride) * height * 4u;
+    if (span == 0u || span > 0x2000000u) return st;
+    const std::uint8_t *base = rt.memory().raw_pointer(address, std::size_t(span));
+    for (std::uint32_t y = 0; y < height; ++y) {
+        for (std::uint32_t x = 0; x < width; ++x) {
+            const std::uint64_t at = (std::uint64_t(y) * stride + x) * 4u;
+            std::uint32_t px = 0u;
+            if (base != nullptr) {
+                std::memcpy(&px, base + std::size_t(at), 4u);
+            } else if (address + at + 4u <= 0xFFFFFFFFull &&
+                       rt.memory().contains(std::uint32_t(address + at), 4u)) {
+                px = rt.memory().load32(std::uint32_t(address + at));
+            } else {
+                continue;
+            }
+            if ((px & 0x00FFFFFFu) != 0u) {
+                ++st.nonzero;
+                if (!st.has_first) {
+                    st.has_first = true;
+                    st.first_x = x;
+                    st.first_y = y;
+                    st.first_value = px;
+                }
+            }
+            st.hash = (st.hash ^ px) * 1099511628211ull;
+        }
+    }
+    return st;
+}
+
+void trace_pixels(const char *tag, const PixelStats &st) {
+    if (st.has_first) {
+        std::fprintf(stderr, " %s=%u/%u first=(%u,%u)=0x%08X hash=%016llx", tag,
+                     st.nonzero, st.total, st.first_x, st.first_y, st.first_value,
+                     static_cast<unsigned long long>(st.hash));
+    } else {
+        std::fprintf(stderr, " %s=%u/%u first=-", tag, st.nonzero, st.total);
+    }
+}
+
+// Framebuffer que el host va a presentar (lo dejo sceDisplaySetFrameBuf) y
+// muestra de la VRAM: si trae pixeles, el hilo `psmf display` del juego ya
+// copio el fotograma con sceDmacMemcpy y el problema esta solo al presentar.
+void trace_present_state(Runtime &rt) {
+    std::uint32_t address = 0u, stride = 0u, format = 0u;
+    if (::pes6::ge::pes6_ge_get_framebuffer == nullptr) {
+        std::fprintf(stderr, " fb=?");
+        return;
+    }
+    ::pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+    std::fprintf(stderr, " fb=0x%08X stride=%u fmt=%u", address, stride, format);
+    if (stride == 0u) return;
+    if (format != 3u) {
+        // El video siempre se presenta en 8888; no inspeccionar 16 bpp.
+        std::fprintf(stderr, " vram=-(fmt%u)", format);
+        return;
+    }
+    const std::uint32_t width = std::min(stride, 512u);
+    trace_pixels("vram", scan_pixels(rt, address, width, kFrameHeight, stride));
+}
+
+enum class FrameSource { Decoded, Repeated, Black };
+
+const char *frame_source_name(FrameSource s) {
+    switch (s) {
+        case FrameSource::Decoded: return "decoded";
+        case FrameSource::Repeated: return "repeat";
+        case FrameSource::Black: return "black";
+    }
+    return "?";
+}
+
 // Entrega el siguiente fotograma decodificado; si el decoder va retrasado
-// repite el ultimo (o negro) para no parar al juego.
-void deliver_frame(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_width) {
+// repite el ultimo (o negro) para no parar al juego. Devuelve el origen para
+// que la traza distinga "no hay imagen decodificada" de "no se presenta".
+FrameSource deliver_frame(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_width) {
     AvcFrame f;
-    if (avc_active() && g_avc.pop_frame(f, g_have_last_frame ? kFrameWaitMs : kFirstFrameWaitMs)) {
+    bool decoded = false;
+    if (avc_active() &&
+        g_avc.pop_frame(f, g_have_last_frame ? kFrameWaitMs : kFirstFrameWaitMs)) {
         g_last_frame = std::move(f);
         g_have_last_frame = true;
+        decoded = true;
     }
     if (g_have_last_frame) {
         write_rgba_frame(rt, buffer, frame_width, g_last_frame);
-    } else {
-        write_black_rgba(rt, buffer, frame_width);
+        return decoded ? FrameSource::Decoded : FrameSource::Repeated;
     }
+    write_black_rgba(rt, buffer, frame_width);
+    return FrameSource::Black;
 }
 
 void install_mpeg(Runtime &rt) {
@@ -890,6 +1013,10 @@ void install_mpeg(Runtime &rt) {
                         const std::uint32_t id = c.gpr[5] & 0xFu;
                         if (id == 0u) avc_start();  // stream 0 = AVC, 1 = ATRAC
                         if (!g_aud.started) audio_start();
+                        if (mpeg_trace_enabled())
+                            std::fprintf(stderr,
+                                         "[mpeg-trace] RegistStream uid=%u num=%u video=%d audio=1\n",
+                                         id, c.gpr[6], int(id == 0u));
                         c.gpr[2] = 0x09C0F000u + id * 0x40u;
                     });
     rt.register_hle("sceMpeg", 0x591A4AA2u,  // UnRegistStream
@@ -922,6 +1049,12 @@ void install_mpeg(Runtime &rt) {
                         }
                         if (real ? g_au_index >= g_avc.au_count()
                                  : g_mpeg.frame >= kMaxFrames) {
+                            if (mpeg_trace_enabled())
+                                std::fprintf(stderr,
+                                             "[mpeg-trace] GetAvcAu EOS idx=%zu au=%zu real=%d\n",
+                                             std::size_t(g_au_index),
+                                             real ? std::size_t(g_avc.au_count()) : std::size_t(0),
+                                             int(real));
                             c.gpr[2] = kMpegEndOfStream;
                             return;
                         }
@@ -991,21 +1124,42 @@ void install_mpeg(Runtime &rt) {
                         const std::uint32_t width = c.gpr[6];
                         const std::uint32_t buffer = rd32(rt, c.gpr[7]);
                         const std::uint32_t init_ptr = c.gpr[8];
-                        deliver_frame(rt, buffer, width);
+                        const FrameSource src = deliver_frame(rt, buffer, width);
                         if (init_ptr != 0u) rt.memory().store32(init_ptr, 1u);
-                        {
-                            static unsigned n = 0;
-                            if (n < 10u || n % 100u == 0u)
-                                std::fprintf(stderr,
-                                             "[mpeg] AvcDecode #%u frame=%u pts=%lld width=%u "
-                                             "buffer=0x%08X t=%llums\n",
-                                             n, unsigned(g_mpeg.frame),
-                                             static_cast<long long>(kVideoStartPts +
-                                                                    std::int64_t(g_mpeg.frame) * 3003),
-                                             width, buffer,
-                                             static_cast<unsigned long long>(pes6_now_us() / 1000u));
-                            ++n;
+                        static unsigned n = 0;
+                        if (mpeg_trace_enabled()) {
+                            // Que se decodifico y en que buffer.
+                            const std::uint32_t dec_w =
+                                g_have_last_frame ? g_last_frame.width : 480u;
+                            const std::uint32_t dec_h =
+                                g_have_last_frame ? g_last_frame.height : kFrameHeight;
+                            const std::uint64_t span =
+                                std::uint64_t(width) * kFrameHeight * 4u;
+                            std::fprintf(stderr,
+                                         "[mpeg-trace] AvcDecode #%u frame=%u ret=0x%08X "
+                                         "src=%s dec=%ux%u buf=0x%08X stride=%u span=0x%llX "
+                                         "decoder=%d/%d t=%llums",
+                                         n, unsigned(g_mpeg.frame), kOk,
+                                         frame_source_name(src), dec_w, dec_h, buffer,
+                                         width, static_cast<unsigned long long>(span),
+                                         int(g_avc.active()), int(g_avc.finished()),
+                                         static_cast<unsigned long long>(pes6_now_us() / 1000u));
+                            trace_pixels("px", scan_pixels(rt, buffer, std::min(dec_w, width),
+                                                           dec_h, width));
+                            // Framebuffer que presenta el host y que hay en su VRAM.
+                            trace_present_state(rt);
+                            std::fputc('\n', stderr);
+                        } else if (n < 10u || n % 100u == 0u) {
+                            std::fprintf(stderr,
+                                         "[mpeg] AvcDecode #%u frame=%u pts=%lld width=%u "
+                                         "buffer=0x%08X t=%llums\n",
+                                         n, unsigned(g_mpeg.frame),
+                                         static_cast<long long>(kVideoStartPts +
+                                                                std::int64_t(g_mpeg.frame) * 3003),
+                                         width, buffer,
+                                         static_cast<unsigned long long>(pes6_now_us() / 1000u));
                         }
+                        ++n;
                         ++g_mpeg.frame;
                         c.gpr[2] = kOk;
                     });
@@ -1019,6 +1173,11 @@ void install_mpeg(Runtime &rt) {
                             write_black_rgba(rt, buffer, c.gpr[5]);
                         }
                         wr32(rt, c.gpr[7], g_mpeg.frame);
+                        if (mpeg_trace_enabled())
+                            std::fprintf(stderr,
+                                         "[mpeg-trace] AvcDecodeStop frames=%u buf=0x%08X last=%d\n",
+                                         unsigned(g_mpeg.frame), buffer,
+                                         int(g_have_last_frame));
                         c.gpr[2] = kOk;
                     });
     rt.register_hle("sceMpeg", 0x4571CC64u,  // AvcDecodeFlush

@@ -20,11 +20,8 @@ enum class PixelFormat {
 };
 
 // Decodifica un pixel de 16 bits a RGBA8 (alfa 255 si el formato no la tiene).
-//
-// decode16 conserva el orden de canales que venia usando el Presenter
-// (R en los bits altos de 565/4444). El GE real usa el orden BGR de la PSP
-// (R en los bits bajos); para datos del juego hay que usar decode_ge16.
-void decode16(std::uint16_t value, PixelFormat format, std::uint8_t out[4]);
+// Usa el orden real del GE (PSP): R en los bits bajos de 565/5551/4444.
+void decode_ge16(std::uint16_t value, PixelFormat format, std::uint8_t out[4]);
 
 // Decodifica un pixel de 32 bits a RGBA8.
 void decode32(std::uint32_t value, std::uint8_t out[4]);
@@ -80,7 +77,8 @@ bool decode_texture_rgba(const TextureView &texture, std::vector<std::uint8_t> &
 //   width,height dimensiones en pixeles
 //   format       formato del pixel
 //   swizzled     filas en bloques de 16 B x 8
-//   clut         paleta RGBA4444 (solo para formatos con paleta)
+//   clut         paleta RGBA4444 en orden GE (R en el nibble bajo; solo para
+//                formatos con paleta)
 //   index_bits   4 u 8 si la textura es indexada; 0 si no
 bool convert_texture(const std::uint8_t *src, std::size_t src_len,
                      std::uint32_t width, std::uint32_t height,

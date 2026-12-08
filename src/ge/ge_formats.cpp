@@ -104,41 +104,6 @@ void decode_ge16(std::uint16_t value, PixelFormat format, std::uint8_t out[4]) {
 
 void decode_ge32(std::uint32_t value, std::uint8_t out[4]) { decode32(value, out); }
 
-void decode16(std::uint16_t value, PixelFormat format, std::uint8_t out[4]) {
-    switch (format) {
-        case PixelFormat::Psm5650: {
-            const std::uint32_t r = (value >> 11) & 0x1F;
-            const std::uint32_t g = (value >> 5) & 0x3F;
-            const std::uint32_t b = value & 0x1F;
-            out[0] = expand5(r);
-            out[1] = static_cast<std::uint8_t>((g << 2) | (g >> 4));
-            out[2] = expand5(b);
-            out[3] = 255;
-            return;
-        }
-        case PixelFormat::Psm5551: {
-            const std::uint32_t r = value & 0x1F;
-            const std::uint32_t g = (value >> 5) & 0x1F;
-            const std::uint32_t b = (value >> 10) & 0x1F;
-            out[0] = expand5(r);
-            out[1] = expand5(g);
-            out[2] = expand5(b);
-            out[3] = (value & 0x8000) ? 255 : 0;
-            return;
-        }
-        case PixelFormat::Psm4444: {
-            out[0] = expand4((value >> 12) & 0xF);
-            out[1] = expand4((value >> 8) & 0xF);
-            out[2] = expand4((value >> 4) & 0xF);
-            out[3] = expand4(value & 0xF);
-            return;
-        }
-        case PixelFormat::Psm8888:
-            decode32(value, out);
-            return;
-    }
-}
-
 void decode32(std::uint32_t value, std::uint8_t out[4]) {
     out[0] = static_cast<std::uint8_t>(value & 0xFF);
     out[1] = static_cast<std::uint8_t>((value >> 8) & 0xFF);
@@ -248,12 +213,15 @@ bool convert_texture(const std::uint8_t *src, std::size_t src_len,
                 const std::uint32_t shift = static_cast<std::uint32_t>((x * index_bits) & 7u);
                 const std::uint32_t index = (src[off] >> shift) & ((1u << index_bits) - 1u);
                 if (index >= clut_entries) return false;
-                decode16(static_cast<std::uint16_t>(clut[index]), PixelFormat::Psm4444, rgba);
+                // La paleta de esta API son entradas 4444 en orden GE (R en el
+                // nibble bajo), igual que las que decodifica decode_texture_rgba.
+                decode_ge16(static_cast<std::uint16_t>(clut[index]),
+                            PixelFormat::Psm4444, rgba);
             } else if (bpp_bits == 16u) {
                 if (off + 2u > src_len) return false;
                 const auto value = static_cast<std::uint16_t>(
                     src[off] | (static_cast<std::uint16_t>(src[off + 1]) << 8));
-                decode16(value, format, rgba);
+                decode_ge16(value, format, rgba);
             } else {
                 if (off + 4u > src_len) return false;
                 const auto value = static_cast<std::uint32_t>(

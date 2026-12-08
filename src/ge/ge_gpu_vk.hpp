@@ -22,8 +22,13 @@ public:
     [[nodiscard]] std::uint32_t scale() const { return scale_; }
 
     // Envia lo pendiente y presenta el framebuffer `address` si el GE dibujo en
-    // el hace poco. Devuelve false si hay que usar la ruta CPU.
+    // el hace poco. Devuelve false si hay que usar la ruta CPU (p. ej. buffers
+    // de video que escribe el decodificador sin pasar por el GE).
     bool present(std::uint32_t address);
+
+    // Hay imagen GPU para esa direccion (aunque este vieja). Sirve para decidir
+    // entre "target obsoleto" (presentar el ultimo bueno) y "sin target" (CPU).
+    [[nodiscard]] bool has_target(std::uint32_t address) const;
 
     void begin_target(std::uint32_t address, std::uint32_t stride,
                       std::uint32_t format) override;

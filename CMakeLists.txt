@@ -95,11 +95,21 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
     add_executable(ge_present_test tools/ge_present_test.cpp src/ge/ge_present.cpp
         src/ge/ge_vulkan.cpp src/ge/ge_gpu_vk.cpp src/ge/ge_raster.cpp src/ge/ge_state.cpp
         src/ge/ge_decode.cpp src/ge/ge_list.cpp src/ge/ge_opcodes.cpp src/ge/ge_formats.cpp
+        src/ge/ge_perf.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
     target_include_directories(ge_present_test PRIVATE src
         "${CMAKE_CURRENT_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")
     target_link_libraries(ge_present_test PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
     add_test(NAME ge_present_test COMMAND ge_present_test)
+
+    add_executable(ge_bench_list tools/ge_bench_list.cpp
+        src/ge/ge_raster.cpp src/ge/ge_state.cpp src/ge/ge_gpu_vk.cpp
+        src/ge/ge_vulkan.cpp src/ge/ge_formats.cpp src/ge/ge_decode.cpp
+        src/ge/ge_opcodes.cpp src/ge/ge_list.cpp src/ge/ge_perf.cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
+    target_include_directories(ge_bench_list PRIVATE src
+        "${CMAKE_CURRENT_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")
+    target_link_libraries(ge_bench_list PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
 endif()
 
 # GE fase G1: formatos de pixel y CLUT
@@ -108,6 +118,11 @@ target_include_directories(ge_formats_test PRIVATE src)
 add_test(NAME ge_formats_test COMMAND ge_formats_test)
 
 # GE fase G1: catalogo de opcodes (tamano y papel)
+# Banco de acceso a memoria del AOT (fastmem vs puntero crudo)
+add_executable(mem_bench tools/mem_bench.cpp
+    third_party/PSPRecomp/src/guest_memory.cpp)
+target_include_directories(mem_bench PRIVATE third_party/PSPRecomp/include)
+
 add_executable(ge_opcodes_test tools/ge_opcodes_test.cpp src/ge/ge_opcodes.cpp
     src/ge/ge_decode.cpp)
 target_include_directories(ge_opcodes_test PRIVATE src)
