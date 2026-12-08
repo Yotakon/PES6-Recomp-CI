@@ -1,11 +1,21 @@
 // Banco de pruebas del coste de render con una lista real del juego.
 //
-//   ge_bench_list LISTA.bin [FRAMES] [--cpu] [--width W --height H]
+//   ge_bench_list LISTA.bin [--repeat N] [--cpu] [--no-present]
+//                 [--opaque] [--width W --height H]
 //
 // Coloca el volcado en 0x089D78C0 (donde el juego tiene la lista del menu),
-// aplica su estado y rasteriza N frames sobre una VRAM sintetica. Con GPU,
-// mide tambien el present. Sirve para cuantificar el coste por frame sin
-// depender de que el arranque llegue a sceDisplaySetFrameBuf.
+// aplica su estado y rasteriza N frames sobre una VRAM sintetica.
+//
+// Con GPU se cronometra cada etapa por separado, todas en ms/frame:
+//   raster   ge_raster_list: setup de triangulos en CPU (no toca Vulkan)
+//   submit   GpuRenderer::flush(): grabacion del command buffer + submit + espera
+//            del fence (con lavapipe, aqui se ejecuta el rasterizado por software)
+//   present  GpuRenderer::present(): copia a la swapchain y queue present
+//
+// `--no-present` (alias `--submit`) hace raster + submit y se salta el present:
+// asi se separa el coste de Vulkan del coste de presentar (lavapipe).
+//
+// La ruta CPU (`--cpu`) no tiene submit ni present: solo se mide el raster.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -15,11 +25,18 @@
 #include <vector>
 
 #include "ge/ge_decode.hpp"
-#include "ge/ge_gpu_vk.hpp"
+#include "ge/ge_gpu.hpp"
 #include "ge/ge_list.hpp"
 #include "ge/ge_raster.hpp"
 #include "ge/ge_state.hpp"
 #include "ge/ge_vulkan.hpp"
+// GpuRenderer solo ofrece present(); para cronometrar el submit sin presentar
+// se abre el acceso a flush() unicamente en esta herramienta. No se toca
+// src/ge (lo comparten otros cambios en curso) y el layout de la clase no
+// cambia: el #define solo afecta a los especificadores de acceso de la cabecera.
+#define private public
+#include "ge/ge_gpu_vk.hpp"
+#undef private
 
 namespace {
 
@@ -60,21 +77,44 @@ double ms_since(std::chrono::steady_clock::time_point t0) {
                std::chrono::steady_clock::now() - t0).count();
 }
 
+void usage(const char *argv0) {
+    std::fprintf(stderr,
+                 "uso: %s LISTA.bin [OPCIONES]\n"
+                 "  --repeat N, --frames N  frames a medir (por defecto 60)\n"
+                 "  --cpu                   ruta CPU (sin Vulkan ni present)\n"
+                 "  --no-present, --submit  GPU sin presentar a la swapchain\n"
+                 "  --opaque                fuerza vertices opacos (alfa 0xFF)\n"
+                 "  --width W --height H    tamano de la swapchain (512x272)\n",
+                 argv0);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
+            usage(argv[0]);
+            return 0;
+        }
+    }
     if (argc < 2) {
-        std::fprintf(stderr, "uso: ge_bench_list LISTA.bin [FRAMES] [--cpu]\n");
+        usage(argv[0]);
         return 2;
     }
     const char *list_path = argv[1];
     int frames = 60;
     bool cpu = false;
     bool opaque = false;
+    bool no_present = false;
     std::uint32_t width = 512, height = 272;
     for (int i = 2; i < argc; ++i) {
         if (std::strcmp(argv[i], "--cpu") == 0) cpu = true;
         else if (std::strcmp(argv[i], "--opaque") == 0) opaque = true;
+        else if (std::strcmp(argv[i], "--no-present") == 0 ||
+                 std::strcmp(argv[i], "--submit") == 0) no_present = true;
+        else if ((std::strcmp(argv[i], "--repeat") == 0 ||
+                  std::strcmp(argv[i], "--frames") == 0) && i + 1 < argc)
+            frames = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--width") == 0 && i + 1 < argc)
             width = static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 0));
         else if (std::strcmp(argv[i], "--height") == 0 && i + 1 < argc)
@@ -122,8 +162,8 @@ int main(int argc, char **argv) {
             std::fprintf(stderr, "Vulkan: %s\n", vk->error().c_str());
             return 1;
         }
-        if (!vk->has_swapchain()) {
-            std::fprintf(stderr, "sin swapchain headless: usa --cpu\n");
+        if (!vk->has_swapchain() && !no_present) {
+            std::fprintf(stderr, "sin swapchain headless: usa --cpu o --no-present\n");
             return 1;
         }
         std::string error;
@@ -134,8 +174,9 @@ int main(int argc, char **argv) {
         }
         pes6::ge::ge_raster_set_gpu(gpu.get());
     }
+    const bool presents = gpu != nullptr && !no_present;
 
-    double raster_ms = 0.0, present_ms = 0.0;
+    double raster_ms = 0.0, submit_ms = 0.0, present_ms = 0.0;
     std::uint64_t pixels = 0;
     for (int frame = 0; frame < frames; ++frame) {
         const auto t0 = std::chrono::steady_clock::now();
@@ -143,17 +184,33 @@ int main(int argc, char **argv) {
                                  g_vram.data(), g_vram.size());
         raster_ms += ms_since(t0);
         if (gpu != nullptr) {
+            // Grabacion + submit + espera del fence: el trabajo de Vulkan
+            // (con lavapipe, el rasterizado) sin tocar la swapchain.
             const auto t1 = std::chrono::steady_clock::now();
+            gpu->flush();
+            submit_ms += ms_since(t1);
+        }
+        if (presents) {
+            // flush() ya vacio los draws pendientes: esto mide solo copia a la
+            // swapchain + queue present.
+            const auto t2 = std::chrono::steady_clock::now();
             gpu->present(0u);
-            present_ms += ms_since(t1);
+            present_ms += ms_since(t2);
         }
         pixels += pes6::ge::ge_raster_last_stats().pixels;
     }
+
     const auto &stats = pes6::ge::ge_raster_last_stats();
-    std::printf("%s frames=%d %ux%u raster=%.2fms present=%.2fms/frame "
+    const double total_ms = (raster_ms + submit_ms + present_ms) / frames;
+    char present_txt[32];
+    if (presents) std::snprintf(present_txt, sizeof present_txt, "%.2f", present_ms / frames);
+    else std::snprintf(present_txt, sizeof present_txt, "-");
+    std::printf("%s present=%s frames=%d %ux%u raster=%.2fms submit=%.2fms "
+                "present=%sms total=%.2fms fps=%.1f "
                 "(prims=%u tris=%u pixels=%llu fmt=%d %ux%u)\n",
-                cpu ? "cpu" : "gpu", frames, width, height, raster_ms / frames,
-                gpu != nullptr ? present_ms / frames : 0.0, stats.primitives,
+                cpu ? "cpu" : "gpu", presents ? "on" : "off", frames, width, height,
+                raster_ms / frames, submit_ms / frames, present_txt, total_ms,
+                total_ms > 0.0 ? 1000.0 / total_ms : 0.0, stats.primitives,
                 stats.triangles, static_cast<unsigned long long>(pixels),
                 stats.texture_format, stats.texture_width, stats.texture_height);
     return 0;

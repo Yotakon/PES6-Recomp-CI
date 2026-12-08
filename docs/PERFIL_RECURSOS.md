@@ -39,7 +39,7 @@ del oráculo) en RAM, aplica su estado y rasteriza N frames:
 | Ruta | raster (setup + píxeles) | present |
 | --- | --- | --- |
 | CPU (16 triángulos, pantalla completa, vértices opacos) | **4,49 ms** | — |
-| GPU (mismo listado) | **0,03 ms** | 8,42 ms (lavapipe, software) |
+| GPU (mismo listado) | **0,03 ms** | 8,42 ms (lavapipe, software; desglose en la sección siguiente) |
 
 - La lista llena 139k píxeles (512×272) con **16 triángulos**: el coste CPU es
   casi todo píxel.
@@ -50,11 +50,47 @@ del oráculo) en RAM, aplica su estado y rasteriza N frames:
 - El present actual espera submit y present (`fence`); en GPU real conviene
   1 submit por frame y sin espera completa para bajar latencia.
 
+## Separar Vulkan de present (`ge_bench_list --no-present`)
+
+`tools/ge_bench_list.cpp` cronometra ya las tres etapas por frame, en ms:
+
+| Etapa | Qué mide |
+| --- | --- |
+| `raster` | `ge_raster_list`: decodifica la lista y prepara los triángulos en CPU |
+| `submit` | `GpuRenderer::flush`: graba el command buffer, `vkQueueSubmit` y espera del fence |
+| `present` | `GpuRenderer::present`: blit a la swapchain, `vkQueuePresentKHR` y espera del fence |
+
+`--repeat N` fija los frames (el posicional sigue valiendo) y `--no-present`
+(alias `--submit`) ejecuta raster + submit **sin tocar la swapchain**. Lista
+real del menú (`build/ge/list_menu.bin`, 16 triángulos, pantalla completa,
+`--opaque`, 300 frames, lavapipe):
+
+| Ruta | raster | submit | present | total |
+| --- | --- | --- | --- | --- |
+| CPU | **5,22** | — | — | 5,22 ms |
+| GPU con present | 0,01 | 3,29 | 4,34 | **7,64 ms** |
+| GPU `--no-present` | 0,01 | 3,05 | — | **3,07 ms** |
+
+- El desglose confirma que los 8,42 ms de la tabla anterior eran
+  **submit + present**: presentar en lavapipe cuesta **~4,3 ms/frame**, más que
+  el submit (~3,1 ms), porque `vkCmdBlitImage` + present + fence copian y
+  sincronizan toda la imagen cada frame.
+- Sin present el bucle baja a 3,07 ms/frame (326 fps): con GPU real (Adreno) el
+  presupuesto de 60 Hz lo marca el present, no el raster ni el submit.
+- Medido con `taskset -c 4-6 nice -n 19` porque el PPSSPPHeadless de otra
+  sesión ocupaba los núcleos 0-3 al ~290 %; con esa carga el mismo banco da
+  CPU 18,95 ms, GPU con present 32,84 ms y `--no-present` 12,59 ms (mismos
+  órdenes). Repetir con la máquina libre para cifras absolutas.
+
 ## Cómo medir el port
 
 - `PES6_PERF=1` imprime `[perf] fps=… raster=… submit=… present=… tex=…` por
   segundo; `tools/bench_ge.sh [SEG] [BIN] [--cpu]` lo resume.
 - `tools/emu_prueba.sh` extrae esas líneas del logcat y calcula fps medio/mínimo
   (`FPS_MIN` falla el job si no se alcanza).
+- `tools/informe_frames.py LOG` resume cualquier log con `[perf]`, `[ge]`,
+  `[tex]` y `[gpu]`: fps medio/mínimo/p50, ms/frame por etapa (media y p50
+  aproximado), listas/frame y draws/triángulos por frame. Sin dependencias
+  externas; `--json` para encadenarlo con otros scripts.
 - `tools/perfil_recursos.py LOG` sirve para cualquier log del oráculo o del
   port: frames, framebuffers, listas y eventos.
