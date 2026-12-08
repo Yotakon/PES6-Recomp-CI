@@ -510,6 +510,15 @@ int main(int argc, char **argv) {
             siguiente = static_cast<std::size_t>(elegido) + 1;
             auto &t = hilos[static_cast<std::size_t>(elegido)];
 
+            if (const char *po = std::getenv("PES6_POISON"); po != nullptr) {
+                static bool poisoned = false;
+                if (!poisoned) {
+                    poisoned = true;
+                    const auto a = static_cast<std::uint32_t>(std::strtoul(po, nullptr, 0));
+                    if (auto *m = const_cast<std::uint8_t *>(runtime.memory().raw_pointer(a, 0x2000u)))
+                        std::memset(m, 0xAA, 0x2000u);
+                }
+            }
             runtime.context() = t.ctx;
             psprecomp::set_runtime_thread_identity(static_cast<std::int32_t>(t.uid), "host");
             // Tamano de slice configurable: slices grandes hacen que un hilo

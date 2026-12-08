@@ -272,6 +272,11 @@ TextureState texture_state(const std::uint32_t *regs) {
     t.swizzled = (regs[0xC2] & 1u) != 0u;
     t.unsupported = t.format >= 6 || format_bits(t.format) == 0u;
     const bool configured = size != 0u || regs[0xA0] != 0u;
+    if (std::getenv("PES6_GE_TEX_TRACE") != nullptr) {
+        std::fprintf(stderr, "[tex] addr=%08X %ux%u bw=%u fmt=%d sw=%d clut=%08X cmode=%08X\n",
+                     t.address, t.width, t.height, t.buffer_width, t.format,
+                     t.swizzled ? 1 : 0, (regs[0xB0] & 0x00FFFFF0u) | ((regs[0xB1] << 8u) & 0x0F000000u), regs[0xC5]);
+    }
     t.valid = configured && !t.unsupported && width_log <= kMaxTextureLog2 &&
               height_log <= kMaxTextureLog2 && format_bits(t.format) != 0u;
     t.clut_address = (regs[0xB0] & 0x00FFFFF0u) |
@@ -329,6 +334,33 @@ bool prepare_texture(const TextureState &state, TextureCache &cache) {
         view.clut_start = state.clut_start;
     }
     cache.ok = decode_texture_rgba(view, cache.rgba);
+    if (std::getenv("PES6_GE_TEX_TRACE") != nullptr && state.format == 4) {
+        static int n = 0;
+        if (n++ >= 0) {
+            std::size_t nz = 0, opaque = 0, rawnz = 0;
+            for (std::size_t i = 0; i < view.size; ++i) if (view.data[i]) ++rawnz;
+            std::fprintf(stderr, "[tex] raw bytes=%zu nonzero=%zu\n", view.size, rawnz);
+            for (std::size_t i = 0; i + 3 < cache.rgba.size(); i += 4) {
+                if (cache.rgba[i] | cache.rgba[i + 1] | cache.rgba[i + 2]) ++nz;
+                if (cache.rgba[i + 3]) ++opaque;
+            }
+            std::fprintf(stderr, "[tex] decode ok=%d nonzero_rgb=%zu alpha>0=%zu clut0..3=%08X %08X %08X %08X\n",
+                         cache.ok ? 1 : 0, nz, opaque,
+                         view.clut ? *reinterpret_cast<const std::uint32_t *>(view.clut) : 0u,
+                         view.clut ? *reinterpret_cast<const std::uint32_t *>(view.clut + 4) : 0u,
+                         view.clut ? *reinterpret_cast<const std::uint32_t *>(view.clut + 8) : 0u,
+                         view.clut ? *reinterpret_cast<const std::uint32_t *>(view.clut + 12) : 0u);
+            if (FILE *f = std::fopen("/tmp/glyph.ppm", "wb")) {
+                std::fprintf(f, "P6\n128 128\n255\n");
+                for (std::size_t i = 0; i + 3 < cache.rgba.size(); i += 4) {
+                    unsigned char a = cache.rgba[i + 3];
+                    unsigned char px[3] = {a, a, a};
+                    std::fwrite(px, 1, 3, f);
+                }
+                std::fclose(f);
+            }
+        }
+    }
     return cache.ok;
 }
 
