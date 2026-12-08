@@ -213,19 +213,7 @@ struct AvcStreamDecoder::Impl {
             const ssize_t out = AMediaCodec_dequeueOutputBuffer(codec, &info, 2000);
             if (out >= 0) {
                 const bool last = (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0;
-                // El codec esta configurado con superficie (ImageReader): en modo
-                // superficie BufferInfo.size suele ser 0 aunque el frame si se
-                // haya producido. Con render = (size > 0) nunca se dibujaba el
-                // video (solo se oia el audio). Se renderiza todo salvo la
-                // configuracion del codec.
-                const bool config = (info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) != 0;
-                const bool render = !config;
-                if (render) {
-                    // Vaciar antes de soltar: si el ImageReader no tiene hueco,
-                    // releaseOutputBuffer(render=true) se queda bloqueado y el
-                    // decoder deja de sacar frames (se paraba a las 2 AUs).
-                    drain_images(reader, 0);
-                }
+                const bool render = info.size > 0;
                 AMediaCodec_releaseOutputBuffer(codec, static_cast<size_t>(out), render);
                 if (render) drain_images(reader, 30);
                 if (last) output_eos = true;
