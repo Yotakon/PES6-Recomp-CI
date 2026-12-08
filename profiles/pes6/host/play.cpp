@@ -901,6 +901,8 @@ static int run_main() {
         return 1;
     }
 
+    // Perfilado a logcat para el banco de pruebas del emulador (1 linea/s).
+    setenv("PES6_PERF", "1", 0);
     init_presenter(window);
     set_status("Esperando datos del juego");
 

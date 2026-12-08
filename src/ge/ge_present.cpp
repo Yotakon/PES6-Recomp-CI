@@ -4,6 +4,7 @@
 #include <cstdlib>
 
 #include "ge/ge_formats.hpp"
+#include "ge/ge_perf.hpp"
 #include "ge/ge_raster.hpp"
 
 namespace pes6::ge {
@@ -85,8 +86,16 @@ bool Presenter::present(const std::uint8_t *vram, std::size_t vram_size) {
             std::fprintf(stderr, "[gpu] error del backend GPU: vuelve la ruta CPU\n");
             ge_raster_set_gpu(nullptr);
             gpu_.reset();
-        } else if (gpu_->present(address_)) {
-            return true;
+        } else {
+            bool presented = false;
+            {
+                PerfTimer timer(PerfSlot::Present);
+                presented = gpu_->present(address_);
+            }
+            if (presented) {
+                perf_frame();
+                return true;
+            }
         }
     }
     const PixelFormat format = format_ == 0 ? PixelFormat::Psm5650
@@ -121,9 +130,14 @@ bool Presenter::present(const std::uint8_t *vram, std::size_t vram_size) {
             rgba_[dst + 3] = px[3];
         }
     }
-    if (!vk_->upload_rgba(rgba_.data(), width_, height_)) return false;
-    if (!vk_->draw_textured()) return false;
-    return vk_->present();
+    bool ok = false;
+    {
+        PerfTimer timer(PerfSlot::PresentCpu);
+        ok = vk_->upload_rgba(rgba_.data(), width_, height_) &&
+             vk_->draw_textured() && vk_->present();
+    }
+    if (ok) perf_frame();
+    return ok;
 }
 
 bool Presenter::save_ppm(const std::string &path) const {

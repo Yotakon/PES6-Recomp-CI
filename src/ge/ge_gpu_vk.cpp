@@ -1,5 +1,7 @@
 #include "ge/ge_gpu_vk.hpp"
 
+#include "ge/ge_perf.hpp"
+
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
@@ -377,6 +379,7 @@ std::uint32_t GpuRenderer::find_texture(std::uint64_t key) {
 
 std::uint32_t GpuRenderer::create_texture(std::uint64_t key, std::uint32_t w, std::uint32_t h,
                                           const std::uint8_t *rgba) {
+    PerfTimer timer(PerfSlot::TexUpload);
     Impl &v = *impl_;
     if (broken_ || rgba == nullptr || w == 0u || h == 0u) return 0u;
     Tex t;
@@ -793,10 +796,16 @@ void GpuRenderer::flush() {
         }
         vkCmdSetScissor(v.cmd, 0, 1, &sc);
         vkCmdDraw(v.cmd, d.count, 1, d.first, 0);
+        perf_count(PerfSlot::Draws);
+        perf_count(PerfSlot::Triangles, d.count / 3u);
     }
     vkCmdEndRenderPass(v.cmd);
     vkEndCommandBuffer(v.cmd);
-    if (!submit_wait(v.device, v.queue, v.cmd, v.fence)) broken_ = true;
+    {
+        PerfTimer timer(PerfSlot::GpuSubmit);
+        if (!submit_wait(v.device, v.queue, v.cmd, v.fence)) broken_ = true;
+    }
+    perf_count(PerfSlot::Flushes);
     v.draws.clear();
     v.vused = 0;
     if (v.reset_pool_after_flush) {

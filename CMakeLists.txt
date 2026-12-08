@@ -95,6 +95,7 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
     add_executable(ge_present_test tools/ge_present_test.cpp src/ge/ge_present.cpp
         src/ge/ge_vulkan.cpp src/ge/ge_gpu_vk.cpp src/ge/ge_raster.cpp src/ge/ge_state.cpp
         src/ge/ge_decode.cpp src/ge/ge_list.cpp src/ge/ge_opcodes.cpp src/ge/ge_formats.cpp
+        src/ge/ge_perf.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
     target_include_directories(ge_present_test PRIVATE src
         "${CMAKE_CURRENT_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")

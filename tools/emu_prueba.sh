@@ -78,3 +78,24 @@ for p in (last[3:4] + last[-1:]):
     for y in range(36):
         print("".join(ramp[min(9, c.getpixel((x, y)) * 10 // 256)] for x in range(110)))
 PY
+
+# --- Rendimiento: fps y etapas desde logcat (PES6_PERF=1 en la app) ---
+grep -a "\[perf\]" "$OUT/logcat.txt" > "$OUT/perf.txt" 2>/dev/null || true
+if [ -s "$OUT/perf.txt" ]; then
+  awk '
+    /\[perf\]/ {
+      for (i = 1; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "fps") fps = kv[2] }
+      n++; s += fps; if (n == 1 || fps < m) m = fps
+    }
+    END { if (n) printf "fps medio=%.1f  fps minimo=%.1f  muestras=%d\n", s / n, m, n }
+  ' "$OUT/perf.txt" | tee "$OUT/fps.txt"
+  if [ -n "${FPS_MIN:-}" ]; then
+    MEDIA=$(awk -F'[= ]' '{print $3}' "$OUT/fps.txt")
+    awk -v m="$MEDIA" -v min="$FPS_MIN" 'BEGIN { exit (m + 0 >= min + 0) ? 0 : 1 }' || {
+      echo "FALLO: fps medio $MEDIA < minimo $FPS_MIN" >&2
+      exit 1
+    }
+  fi
+else
+  echo "sin lineas [perf] en logcat (PES6_PERF no activo)" | tee "$OUT/fps.txt"
+fi

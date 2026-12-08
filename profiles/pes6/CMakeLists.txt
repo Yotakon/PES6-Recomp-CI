@@ -34,6 +34,7 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
         "${CMAKE_SOURCE_DIR}/src/ge/ge_vulkan.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_gpu_vk.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_present.cpp"
+        "${CMAKE_SOURCE_DIR}/src/ge/ge_perf.cpp"
         "${CMAKE_BINARY_DIR}/ge_shaders.hpp")
     list(APPEND PES6_GE_INCLUDES "${CMAKE_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")
     list(APPEND PES6_GE_LIBS "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})

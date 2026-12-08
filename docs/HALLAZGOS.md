@@ -857,3 +857,25 @@ Sin esto, el AOT de overlay quedaba 0x40 B bajo y el dispatcher no encontraba
 las funciones que el juego ejecuta. La generacion local en el telefono supera
 los 10 min (analisis completo); en CI tarda ~21 s, asi que el corpus de overlays
 se regenera en CI.
+
+## Rendimiento: perfilado por etapas y banco de pruebas (2026-12-08)
+
+El backend GE por GPU ya estaba integrado en la rama local (cherry-pick de
+`cf3fb30`, commit `1b3eaba`): `ge_raster` entrega triangulos, `ge_gpu_vk`
+dibuja en Vulkan con cache de pipelines y texturas, y `Presenter` presenta sin
+pasar por CPU. Se activa con swapchain y `PES6_GE_GPU` (0 lo desactiva);
+`PES6_GE_SCALE` fija la resolucion interna (1..4).
+
+Para saber por que no se llega a 60 FPS se anade perfilado por etapas:
+
+- `src/ge/ge_perf.*`: cronometros RAII y contadores con `PES6_PERF=1`. Slots:
+  `RasterCpu` (setup de triangulos), `GpuSubmit` (espera del submit),
+  `Present`, `PresentCpu` (conversion VRAM->RGBA), `TexUpload`, y contadores
+  de draws/triangulos/flushes.
+- `[perf] fps=.. frame=..ms raster=.. submit=.. present=.. cpuconv=.. tex=..`
+  una vez por segundo por stderr (logcat en Android).
+- `tools/bench_ge.sh [SEGUNDOS] [BINARIO] [--cpu]`: ejecuta el port headless con
+  presentacion Vulkan y resume fps medio/minimo y ms por etapa.
+- `tools/emu_prueba.sh`: extrae las lineas `[perf]` del logcat a `perf.txt` y
+  `fps.txt`, y falla el job si `FPS_MIN` esta definido y la media no lo alcanza.
+- `play.cpp` activa `PES6_PERF=1` para que el APK emita las metricas en logcat.

@@ -24,6 +24,7 @@
 #include "ge/ge_formats.hpp"
 #include "ge/ge_list.hpp"
 #include "ge/ge_present.hpp"
+#include "ge/ge_perf.hpp"
 #include "ge/ge_raster.hpp"
 #include "ge/ge_state.hpp"
 #include "psprecomp/runtime.hpp"
@@ -164,8 +165,11 @@ void rasterize_captured(psprecomp::Runtime &rt, const CapturedList &captured,
                 r[0x9E] & 0xFFFFFFu, r[0x12] & 0xFFFFFFu, prims, trx, clr);
         }
     }
-    pes6::ge::ge_raster_list(g_ge_state, captured.data, captured.length, offset,
-                             stride, format, base, size);
+    {
+        pes6::ge::PerfTimer timer(pes6::ge::PerfSlot::RasterCpu);
+        pes6::ge::ge_raster_list(g_ge_state, captured.data, captured.length, offset,
+                                 stride, format, base, size);
+    }
     const auto &stats = pes6::ge::ge_raster_last_stats();
     if (scratch_mode && stats.primitives > 0u) {
         if (const char *out = std::getenv("PES6_GE_RASTER_PPM")) {
