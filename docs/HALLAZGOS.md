@@ -932,3 +932,16 @@ Reglas nuevas:
   los buffers de video (`0x040CC000`/`0x04154000`, formato 3), que escribe el
   decodificador y no el GE.
 - `PES6_PRESENT_TRACE=1` registra la decision por frame.
+
+## GE: texto fantasma / desdibujado al cerrar ventanas (2026-12-08)
+
+El shader del GE descartaba todo pixel con alfa 0 (`if (c.a <= 0.0) discard`).
+El raster CPU de referencia (que coincide con PPSSPP) **escribe** esos pixeles
+y deja que el blend decida; el GE real tambien. Al descartarlos, los quads de
+limpieza/fade con alfa 0 no sobrescribian el fondo y quedaba el frame anterior:
+texto fantasma y aspecto de desdibujado en las transiciones.
+
+- `src/ge/shaders/ge.frag`: se elimina el descarte por alfa 0; solo queda el
+  alpha test cuando el juego lo habilita.
+- Efecto lateral esperado: los sprites con texeles transparentes y blend
+  deshabilitado se dibujan como el hardware (caja), igual que la ruta CPU.

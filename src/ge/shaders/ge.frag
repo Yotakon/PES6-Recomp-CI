@@ -27,7 +27,10 @@ void main() {
             c = vec4(c.rgb + t.rgb, c.a * t.a);
         }
     }
-    if (c.a <= 0.0) discard;
+    // NO se descarta por alfa 0: el GE escribe el pixel y el blend decide. El
+    // raster CPU de referencia (que coincide con PPSSPP) tambien lo escribe;
+    // descartarlo aqui dejaba sin sobrescribir el fondo en las transiciones
+    // (texto fantasma / desdibujado).
     if ((pc.flags & 2u) != 0u) {
         uint a = uint(clamp(c.a, 0.0, 1.0) * 255.0 + 0.5);
         bool pass = true;
