@@ -960,6 +960,104 @@ bool VulkanOffscreen::present() {
     return presented == VK_SUCCESS || presented == VK_SUBOPTIMAL_KHR;
 }
 
+VulkanOffscreen::CoreHandles VulkanOffscreen::core_handles() const {
+    const Impl &v = *impl_;
+    CoreHandles h;
+    h.instance = reinterpret_cast<void *>(v.instance);
+    h.gpu = reinterpret_cast<void *>(v.gpu);
+    h.device = reinterpret_cast<void *>(v.device);
+    h.queue = reinterpret_cast<void *>(v.queue);
+    h.pool = (std::uint64_t)v.pool;
+    h.queue_family = v.queue_family;
+    h.color_format = static_cast<std::uint32_t>(v.color_format);
+    return h;
+}
+
+bool VulkanOffscreen::present_image(std::uint64_t vk_image, std::uint32_t src_w,
+                                    std::uint32_t src_h) {
+    Impl &v = *impl_;
+    if (!v.has_swap || v.swapchain == VK_NULL_HANDLE || vk_image == 0u) return false;
+    const VkImage src = (VkImage)vk_image;
+    std::uint32_t index = 0;
+    if (vkAcquireNextImageKHR(v.device, v.swapchain, UINT64_MAX, v.acquire_sem,
+                              VK_NULL_HANDLE, &index) != VK_SUCCESS) {
+        return false;
+    }
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    if (vkBeginCommandBuffer(v.cmd, &bi) != VK_SUCCESS) return false;
+    VkImageMemoryBarrier src_to_read{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    src_to_read.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    src_to_read.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    src_to_read.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    src_to_read.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    src_to_read.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    src_to_read.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    src_to_read.image = src;
+    src_to_read.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    VkImageMemoryBarrier to_dst{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    to_dst.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    to_dst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    to_dst.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    to_dst.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    to_dst.image = v.swap_images[index];
+    to_dst.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    to_dst.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    const VkImageMemoryBarrier first[2] = {src_to_read, to_dst};
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                    VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 2,
+                         first);
+    VkImageBlit blit{};
+    blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    blit.srcOffsets[0] = {0, 0, 0};
+    blit.srcOffsets[1] = {static_cast<std::int32_t>(src_w), static_cast<std::int32_t>(src_h), 1};
+    blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    blit.dstOffsets[0] = {0, 0, 0};
+    blit.dstOffsets[1] = {static_cast<std::int32_t>(v.swap_extent.width),
+                          static_cast<std::int32_t>(v.swap_extent.height), 1};
+    vkCmdBlitImage(v.cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   v.swap_images[index], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit,
+                   VK_FILTER_LINEAR);
+    VkImageMemoryBarrier to_present = to_dst;
+    to_present.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    to_present.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    to_present.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    to_present.dstAccessMask = 0;
+    VkImageMemoryBarrier src_back = src_to_read;
+    src_back.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    src_back.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                             VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    src_back.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    src_back.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    const VkImageMemoryBarrier last[2] = {to_present, src_back};
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT |
+                             VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                         0, 0, nullptr, 0, nullptr, 2, last);
+    vkEndCommandBuffer(v.cmd);
+
+    vkResetFences(v.device, 1, &v.present_fence);
+    const VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.waitSemaphoreCount = 1;
+    submit.pWaitSemaphores = &v.acquire_sem;
+    submit.pWaitDstStageMask = &wait_stage;
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &v.cmd;
+    submit.signalSemaphoreCount = 1;
+    submit.pSignalSemaphores = &v.render_sem;
+    if (vkQueueSubmit(v.queue, 1, &submit, v.present_fence) != VK_SUCCESS) return false;
+    VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+    pi.waitSemaphoreCount = 1;
+    pi.pWaitSemaphores = &v.render_sem;
+    pi.swapchainCount = 1;
+    pi.pSwapchains = &v.swapchain;
+    pi.pImageIndices = &index;
+    const VkResult presented = vkQueuePresentKHR(v.queue, &pi);
+    vkWaitForFences(v.device, 1, &v.present_fence, VK_TRUE, UINT64_MAX);
+    return presented == VK_SUCCESS || presented == VK_SUBOPTIMAL_KHR;
+}
+
 bool VulkanOffscreen::read_pixels(std::vector<std::uint8_t> &out) {
     Impl &v = *impl_;
     const VkDeviceSize bytes = static_cast<VkDeviceSize>(width_) * height_ * 4u;

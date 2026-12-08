@@ -59,6 +59,24 @@ public:
     // Lee el framebuffer actual a `out` (width*height*4 bytes, RGBA8).
     bool read_pixels(std::vector<std::uint8_t> &out);
 
+    // Handles de bajo nivel para backends que dibujan en el mismo dispositivo
+    // (ge_gpu_vk.cpp). Son punteros opacos de Vulkan.
+    struct CoreHandles {
+        void *instance = nullptr;
+        void *gpu = nullptr;
+        void *device = nullptr;
+        void *queue = nullptr;
+        std::uint64_t pool = 0;  // VkCommandPool
+        std::uint32_t queue_family = 0;
+        std::uint32_t color_format = 0;  // VkFormat de la swapchain
+    };
+    [[nodiscard]] CoreHandles core_handles() const;
+
+    // Presenta una imagen externa (VkImage) que esta en
+    // COLOR_ATTACHMENT_OPTIMAL: se recortan las primeras `src_w` x `src_h`
+    // columnas/filas y se estiran a toda la swapchain. La deja en el mismo layout.
+    bool present_image(std::uint64_t vk_image, std::uint32_t src_w, std::uint32_t src_h);
+
     // Copia el framebuffer al swapchain headless y lo presenta.
     [[nodiscard]] bool has_swapchain() const;
     bool present();

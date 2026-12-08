@@ -71,7 +71,7 @@ endif()
 set(PES6_SHADER_OUT "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders")
 file(MAKE_DIRECTORY "${PES6_SHADER_OUT}")
 set(PES6_SHADER_SPV)
-foreach(shader quad.vert quad.frag color.vert color.frag)
+foreach(shader quad.vert quad.frag color.vert color.frag ge.vert ge.frag)
     get_filename_component(shader_name "${shader}" NAME)
     set(spv "${PES6_SHADER_OUT}/${shader_name}.spv")
     add_custom_command(OUTPUT "${spv}"
@@ -88,6 +88,8 @@ add_custom_command(OUTPUT "${PES6_SHADER_HPP}"
             kQuadFrag=${PES6_SHADER_OUT}/quad.frag.spv
             kColorVert=${PES6_SHADER_OUT}/color.vert.spv
             kColorFrag=${PES6_SHADER_OUT}/color.frag.spv
+            kGeVert=${PES6_SHADER_OUT}/ge.vert.spv
+            kGeFrag=${PES6_SHADER_OUT}/ge.frag.spv
     DEPENDS ${PES6_SHADER_SPV} "${PES6_ROOT}/tools/spirv_embed.py"
     COMMENT "embebiendo SPIR-V")
 add_custom_target(pes6_android_shaders DEPENDS "${PES6_SHADER_HPP}")
@@ -155,6 +157,7 @@ set(PES6_PLAY_SOURCES
     ${PES6_ROOT}/src/ge/ge_opcodes.cpp
     ${PES6_ROOT}/src/ge/ge_formats.cpp
     ${PES6_ROOT}/src/ge/ge_vulkan.cpp
+    ${PES6_ROOT}/src/ge/ge_gpu_vk.cpp
     ${PES6_ROOT}/src/ge/ge_present.cpp
     ${PES6_OVL_AOT}
     ${PES6_AOT}

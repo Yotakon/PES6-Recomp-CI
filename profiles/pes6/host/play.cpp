@@ -71,6 +71,7 @@ bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
 bool pes6_take_woken(std::uint32_t *uid);
 std::uint32_t pes6_thread_prio(std::uint32_t uid);
 void pes6_thread_ended(std::uint32_t uid);
+bool pes6_thread_deleted(std::uint32_t uid);
 std::size_t pes6_dropped_threads();
 }  // namespace psprecomp
 
@@ -574,6 +575,9 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         for (auto &thread : threads) {
             if (thread.uid == woken) thread.blocked = false;
         }
+    }
+    for (auto &thread : threads) {
+        if (!thread.dead && psprecomp::pes6_thread_deleted(thread.uid)) thread.dead = true;
     }
     const std::uint64_t now = psprecomp::pes6_now_us();
     for (auto &thread : threads) {

@@ -11,12 +11,16 @@
 #include <string>
 #include <vector>
 
+#include "ge/ge_gpu_vk.hpp"
 #include "ge/ge_vulkan.hpp"
 
 namespace pes6::ge {
 
 class Presenter {
 public:
+    Presenter() = default;
+    ~Presenter();
+
     // `native_window` != 0 presenta en esa ANativeWindow (APK Android); con 0
     // se usa la swapchain headless de siempre.
     bool init(std::uint32_t width = 512, std::uint32_t height = 272,
@@ -30,6 +34,7 @@ public:
         return vk_ != nullptr && vk_->has_swapchain();
     }
     [[nodiscard]] const std::string &error() const { return error_; }
+    [[nodiscard]] bool gpu_enabled() const { return gpu_ != nullptr; }
 
     // Convierte `vram` (base del guest) y presenta un frame.
     bool present(const std::uint8_t *vram, std::size_t vram_size);
@@ -41,6 +46,7 @@ public:
 
 private:
     std::unique_ptr<VulkanOffscreen> vk_;
+    std::unique_ptr<GpuRenderer> gpu_;  // se destruye antes que vk_
     std::uint32_t width_ = 0;
     std::uint32_t height_ = 0;
     std::uint32_t address_ = 0;
