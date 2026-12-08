@@ -159,6 +159,7 @@ set(PES6_PLAY_SOURCES
     ${PES6_ROOT}/src/ge/ge_vulkan.cpp
     ${PES6_ROOT}/src/ge/ge_gpu_vk.cpp
     ${PES6_ROOT}/src/ge/ge_present.cpp
+    ${PES6_ROOT}/src/ge/ge_perf.cpp
     ${PES6_OVL_AOT}
     ${PES6_AOT}
     ${PES6_RESUME}
