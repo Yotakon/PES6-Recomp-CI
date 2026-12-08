@@ -366,35 +366,14 @@ bool prepare_texture(const TextureState &state, TextureCache &cache) {
     return cache.ok;
 }
 
-unsigned wrap_coord(int value, std::uint32_t dimension, unsigned mode) {
-    if (dimension == 0u) return 0u;
-    if (mode == 0u) {  // REPEAT
-        if ((dimension & (dimension - 1u)) == 0u)
-            return static_cast<unsigned>(value) & (dimension - 1u);
-        int result = value % static_cast<int>(dimension);
-        if (result < 0) result += static_cast<int>(dimension);
-        return static_cast<unsigned>(result);
-    }
-    if (mode == 2u) {  // MIRROR
-        const int period = static_cast<int>(dimension) * 2;
-        int result = value % period;
-        if (result < 0) result += period;
-        if (result >= static_cast<int>(dimension))
-            result = period - 1 - result;
-        return static_cast<unsigned>(result);
-    }
-    return static_cast<unsigned>(std::clamp(value, 0,
-                                            static_cast<int>(dimension) - 1));
-}
-
 std::uint8_t clamp_channel(float value);
 
 struct Sampler {
     const std::vector<std::uint8_t> *rgba = nullptr;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
-    unsigned wrap_u = 1;
-    unsigned wrap_v = 1;
+    std::uint8_t wrap_u = 1;
+    std::uint8_t wrap_v = 1;
     bool linear = false;  // TFILTER (0xC6): min/mag lineal
 
     bool fetch(int x, int y, float out[4]) const {
@@ -1310,10 +1289,11 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                 sampler.rgba = nullptr;
                 sampler.width = texture.width;
                 sampler.height = texture.height;
-                // TWRAP: bit 0 = clamp en S, bit 8 = clamp en T (0 = repetir).
+                // TWRAP: bits 0-1 = modo U, bits 8-9 = modo V (0 repetir,
+                // 1 clamp, 2 espejo).
                 const std::uint32_t wrap = regs[0xC7];
-                sampler.wrap_u = (wrap & 1u) != 0u ? 1u : 0u;
-                sampler.wrap_v = (wrap & 0x100u) != 0u ? 1u : 0u;
+                sampler.wrap_u = twrap_u(wrap);
+                sampler.wrap_v = twrap_v(wrap);
                 sampler.linear = ((regs[0xC6] & 1u) != 0u) || ((regs[0xC6] & 0x100u) != 0u);
                 bool tex_ready = false;
                 std::uint32_t gpu_tex = 0;
@@ -1440,8 +1420,10 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                     gs.tex_func = static_cast<std::uint8_t>(tfunc <= 4u ? tfunc : 0u);
                     gs.tex_alpha = true;  // como la ruta CPU (alfa de textura siempre)
                     gs.tex_env = regs[0xCA] & 0x00FFFFFFu;
-                    gs.clamp_u = (regs[0xC7] & 1u) != 0u;
-                    gs.clamp_v = (regs[0xC7] & 0x100u) != 0u;
+                    gs.wrap_u = twrap_u(regs[0xC7]);
+                    gs.wrap_v = twrap_v(regs[0xC7]);
+                    gs.clamp_u = gs.wrap_u == 1u;
+                    gs.clamp_v = gs.wrap_v == 1u;
                     gs.linear = (regs[0xC6] & 1u) != 0u;
                     if (!clear_mode) {
                         gs.blend = (regs[0x21] & 1u) != 0u;

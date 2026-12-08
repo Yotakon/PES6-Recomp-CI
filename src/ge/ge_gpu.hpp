@@ -10,6 +10,40 @@
 
 namespace pes6::ge {
 
+// TWRAP (0xC7): modo de coordenada por eje. Los dos bits bajos son U (S) y
+// los bits 8-9 V (T): 0 = repetir, 1 = clamp, 2 = espejo. El valor 3 esta
+// reservado y se trata como clamp (igual que la ruta CPU).
+constexpr std::uint8_t twrap_u(std::uint32_t twrap) {
+    return ((twrap & 3u) == 2u) ? 2u : (((twrap & 1u) != 0u) ? 1u : 0u);
+}
+constexpr std::uint8_t twrap_v(std::uint32_t twrap) {
+    return twrap_u(twrap >> 8u);
+}
+
+// Aplica un modo TWRAP a una coordenada entera y devuelve el indice dentro de
+// [0, dimension). 0 repite, 1 recorta (clamp) y 2 refleja.
+constexpr unsigned wrap_coord(int value, std::uint32_t dimension, std::uint8_t mode) {
+    if (dimension == 0u) return 0u;
+    if (mode == 2u) {  // espejo
+        const int period = static_cast<int>(dimension) * 2;
+        int result = value % period;
+        if (result < 0) result += period;
+        if (result >= static_cast<int>(dimension)) result = period - 1 - result;
+        return static_cast<unsigned>(result);
+    }
+    if (mode == 0u) {  // repetir
+        if ((dimension & (dimension - 1u)) == 0u)
+            return static_cast<unsigned>(value) & (dimension - 1u);
+        int result = value % static_cast<int>(dimension);
+        if (result < 0) result += static_cast<int>(dimension);
+        return static_cast<unsigned>(result);
+    }
+    return static_cast<unsigned>(
+        value < 0 ? 0 : (value >= static_cast<int>(dimension)
+                             ? static_cast<int>(dimension) - 1
+                             : value));
+}
+
 struct GpuVertex {
     float x = 0.0f, y = 0.0f;   // pixeles del framebuffer logico 512x272
     float u = 0.0f, v = 0.0f;   // normalizadas (0..1) respecto a la textura
@@ -30,7 +64,10 @@ struct GpuDrawState {
     bool alpha_test = false;
     std::uint8_t atest_func = 1;    // 0 never,1 always,2 eq,3 ne,4 lt,5 le,6 gt,7 ge
     std::uint8_t atest_ref = 0;
-    bool clamp_u = false, clamp_v = false;
+    bool clamp_u = false, clamp_v = false;  // compatibilidad: wrap_* == 1
+    // TWRAP (0xC7): 0 repetir, 1 clamp, 2 espejo. Si queda a 0 se usan
+    // clamp_u/clamp_v (asi el estado por defecto sigue siendo el de antes).
+    std::uint8_t wrap_u = 0, wrap_v = 0;
     bool linear = false;
     bool scissor = false;
     std::int32_t sc_x0 = 0, sc_y0 = 0, sc_x1 = 511, sc_y1 = 271;  // inclusivo
