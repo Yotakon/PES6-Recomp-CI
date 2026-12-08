@@ -16,7 +16,7 @@
 #
 # Variables:
 #   AFS                     ruta del over.afs (assets/pes6_over.afs)
-#   SPAN                    tamano de unidad de psp_recomp (0x20000)
+#   SPAN                    tamano de unidad de psp_recomp (0x2000)
 #   SEMILLAS=main           TODOS los modulos con semillas reducidas (rapido)
 #   OVL_SEMILLAS_MAIN       modulos grandes con semillas reducidas
 #                           (por defecto vacio = cobertura total; p. ej.
@@ -29,7 +29,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../../.." || exit 1
 
 AFS=${AFS:-assets/pes6_over.afs}
-SPAN=${SPAN:-0x20000}
+SPAN=${SPAN:-0x2000}
 OVL=${1:-}
 OUT=profiles/pes6/overlays/generated
 BIN=${PSP_RECOMP:-build/psprecomp/psp_recomp}

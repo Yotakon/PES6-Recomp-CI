@@ -194,7 +194,7 @@ target_link_libraries(pes6play PRIVATE
 # El corpus AOT es enorme. -O0 compila en minutos; -O1 global NO termina ni en
 # 150 min en el runner (probado), asi que se queda -O0 y -O2 solo en las
 # unidades calientes de la lista. El resto, por perfil.
-set(PES6_AOT_OPT "-O0" CACHE STRING "Optimizacion del corpus AOT del APK")
+set(PES6_AOT_OPT "-O1" CACHE STRING "Optimizacion del corpus AOT del APK")
 if(PES6_ANDROID_HAS_GAME)
     set_source_files_properties(${PES6_AOT} PROPERTIES COMPILE_OPTIONS
         "${PES6_AOT_OPT};-g0")

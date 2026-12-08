@@ -79,7 +79,7 @@ jobs:
           if gh release download "$TAG" --pattern pes6_EBOOT.ELF --dir corpus \
                -R "$PRIV_REPO" --clobber && [ -s corpus/pes6_EBOOT.ELF ]; then
             build/fw/psp_recomp corpus/pes6_EBOOT.ELF --auto profiles/pes6/generated \
-              0x08804000 8192 profiles/pes6/analysis/pes6_semillas_auto.csv
+              0x08804000 2048 profiles/pes6/analysis/pes6_semillas_auto.csv
           else
             echo "ELF ausente: se usa generated.zip"
             gh release download "$TAG" --pattern generated.zip --dir corpus \
