@@ -201,9 +201,9 @@ void apply_gamepad_state() {
         axis_to_psp(SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_LEFTX)),
         axis_to_psp(SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_LEFTY)));
     const bool l2 =
-        SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_TRIGGERLEFT) > 16000;
+        SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16000;
     const bool r2 =
-        SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_TRIGGERRIGHT) > 16000;
+        SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16000;
     g_gamepad_trigger_mask = (l2 ? 0x0100u : 0u) | (r2 ? 0x0200u : 0u);
     pes6_set_gamepad_buttons(g_gamepad_mask | g_gamepad_trigger_mask);
 }
