@@ -31,6 +31,25 @@ Medido con `tools/perfil_recursos.py` sobre `build/evidencia/partido_ref/ref.log
 - El framebuffer 5551 obliga a decidir el render target (RGBA8 + conversión al
   presentar, o `A1R5G5B5_UNORM_PACK16` si el driver lo permite).
 
+## Coste por frame de una lista real (banco sintético)
+
+`tools/ge_bench_list.cpp` coloca la lista real del menú (`0x089D78C0`, volcada
+del oráculo) en RAM, aplica su estado y rasteriza N frames:
+
+| Ruta | raster (setup + píxeles) | present |
+| --- | --- | --- |
+| CPU (16 triángulos, pantalla completa, vértices opacos) | **4,49 ms** | — |
+| GPU (mismo listado) | **0,03 ms** | 8,42 ms (lavapipe, software) |
+
+- La lista llena 139k píxeles (512×272) con **16 triángulos**: el coste CPU es
+  casi todo píxel.
+- Con **7,2 listas/frame** la ruta CPU se va a ~7 × 4,5 = **~32 ms/frame**
+  (≈31 fps), que es exactamente el techo observado. La GPU deja el setup en
+  ~0,2 ms/frame; el present medido aquí es de **Vulkan por software**
+  (lavapipe), no representa a Adreno.
+- El present actual espera submit y present (`fence`); en GPU real conviene
+  1 submit por frame y sin espera completa para bajar latencia.
+
 ## Cómo medir el port
 
 - `PES6_PERF=1` imprime `[perf] fps=… raster=… submit=… present=… tex=…` por
