@@ -16,7 +16,7 @@ constexpr std::uint32_t kScreenWidth = 512;
 constexpr std::uint32_t kScreenHeight = 272;
 constexpr std::size_t kMaxNestedBytes = 0x10000u;   // 64 KB por sublista
 constexpr std::uint32_t kMaxCommands = 1u << 20;    // tope anti-bucle
-constexpr std::uint32_t kMaxJumps = 64;
+constexpr std::uint32_t kMaxJumps = 4096;
 constexpr std::uint32_t kMaxTextureLog2 = 10u;      // 1024x1024 como maximo
 
 GeMemoryReader g_reader = nullptr;
@@ -272,6 +272,11 @@ TextureState texture_state(const std::uint32_t *regs) {
     t.swizzled = (regs[0xC2] & 1u) != 0u;
     t.unsupported = t.format >= 6 || format_bits(t.format) == 0u;
     const bool configured = size != 0u || regs[0xA0] != 0u;
+    if (std::getenv("PES6_GE_TEX_TRACE") != nullptr) {
+        std::fprintf(stderr, "[tex] addr=%08X %ux%u bw=%u fmt=%d sw=%d clut=%08X cmode=%08X\n",
+                     t.address, t.width, t.height, t.buffer_width, t.format,
+                     t.swizzled ? 1 : 0, (regs[0xB0] & 0x00FFFFF0u) | ((regs[0xB1] << 8u) & 0x0F000000u), regs[0xC5]);
+    }
     t.valid = configured && !t.unsupported && width_log <= kMaxTextureLog2 &&
               height_log <= kMaxTextureLog2 && format_bits(t.format) != 0u;
     t.clut_address = (regs[0xB0] & 0x00FFFFF0u) |
@@ -329,6 +334,33 @@ bool prepare_texture(const TextureState &state, TextureCache &cache) {
         view.clut_start = state.clut_start;
     }
     cache.ok = decode_texture_rgba(view, cache.rgba);
+    if (std::getenv("PES6_GE_TEX_TRACE") != nullptr && state.format == 4) {
+        static int n = 0;
+        if (n++ >= 0) {
+            std::size_t nz = 0, opaque = 0, rawnz = 0;
+            for (std::size_t i = 0; i < view.size; ++i) if (view.data[i]) ++rawnz;
+            std::fprintf(stderr, "[tex] raw bytes=%zu nonzero=%zu\n", view.size, rawnz);
+            for (std::size_t i = 0; i + 3 < cache.rgba.size(); i += 4) {
+                if (cache.rgba[i] | cache.rgba[i + 1] | cache.rgba[i + 2]) ++nz;
+                if (cache.rgba[i + 3]) ++opaque;
+            }
+            std::fprintf(stderr, "[tex] decode ok=%d nonzero_rgb=%zu alpha>0=%zu clut0..3=%08X %08X %08X %08X\n",
+                         cache.ok ? 1 : 0, nz, opaque,
+                         view.clut ? *reinterpret_cast<const std::uint32_t *>(view.clut) : 0u,
+                         view.clut ? *reinterpret_cast<const std::uint32_t *>(view.clut + 4) : 0u,
+                         view.clut ? *reinterpret_cast<const std::uint32_t *>(view.clut + 8) : 0u,
+                         view.clut ? *reinterpret_cast<const std::uint32_t *>(view.clut + 12) : 0u);
+            if (FILE *f = std::fopen("/tmp/glyph.ppm", "wb")) {
+                std::fprintf(f, "P6\n128 128\n255\n");
+                for (std::size_t i = 0; i + 3 < cache.rgba.size(); i += 4) {
+                    unsigned char a = cache.rgba[i + 3];
+                    unsigned char px[3] = {a, a, a};
+                    std::fwrite(px, 1, 3, f);
+                }
+                std::fclose(f);
+            }
+        }
+    }
     return cache.ok;
 }
 
@@ -447,7 +479,43 @@ struct DrawContext {
     Sampler sampler;
     bool debug = false;
     std::uint64_t triangle_index = 0;
+    // Vertices sin color: el GE usa el color ambiental del material (0x55/0x58).
+    bool use_ambient = false;
+    Color8 ambient{255, 255, 255, 255};
+    bool tex_replace = false;   // TFUNC = REPLACE (3)
+    bool blend = false;         // ALPHA_BLEND_ENABLE (0x21)
+    int cur_x = -1, cur_y = -1;
 };
+
+// Lee un pixel del framebuffer destino como RGBA8 (para el blending).
+bool read_target_color(const Target &t, int x, int y, Color8 &out) {
+    if (x < 0 || y < 0 || static_cast<std::uint32_t>(x) >= t.width ||
+        static_cast<std::uint32_t>(y) >= t.height) return false;
+    const std::size_t offset = static_cast<std::size_t>(t.base) +
+        static_cast<std::size_t>(y) * t.stride * t.bpp + static_cast<std::size_t>(x) * t.bpp;
+    if (offset + t.bpp > t.size) return false;
+    std::uint32_t v = t.data[offset] | (static_cast<std::uint32_t>(t.data[offset + 1]) << 8);
+    if (t.bpp == 4u)
+        v |= (static_cast<std::uint32_t>(t.data[offset + 2]) << 16) |
+             (static_cast<std::uint32_t>(t.data[offset + 3]) << 24);
+    auto e5 = [](std::uint32_t c) { return static_cast<std::uint8_t>((c << 3) | (c >> 2)); };
+    auto e4 = [](std::uint32_t c) { return static_cast<std::uint8_t>((c << 4) | c); };
+    switch (t.format) {
+        case 0u:
+            out = Color8{e5(v & 31u), static_cast<std::uint8_t>(((v >> 5) & 63u) << 2 | ((v >> 5) & 63u) >> 4), e5((v >> 11) & 31u), 255};
+            break;
+        case 1u:
+            out = Color8{e5(v & 31u), e5((v >> 5) & 31u), e5((v >> 10) & 31u), 255};
+            break;
+        case 2u:
+            out = Color8{e4(v & 15u), e4((v >> 4) & 15u), e4((v >> 8) & 15u), 255};
+            break;
+        default:
+            out = Color8{static_cast<std::uint8_t>(v & 255u), static_cast<std::uint8_t>((v >> 8) & 255u),
+                         static_cast<std::uint8_t>((v >> 16) & 255u), 255};
+    }
+    return true;
+}
 
 std::uint8_t clamp_channel(float value) {
     return static_cast<std::uint8_t>(std::clamp(value, 0.0f, 255.0f));
@@ -486,10 +554,14 @@ bool resolve_fragment(DrawContext &ctx, const RVertex &a, const RVertex &b,
         g_stats.used_debug_color = true;
         return true;
     }
-    const bool have_vertex_color = a.has_color || b.has_color || c.has_color;
+    bool have_vertex_color = a.has_color || b.has_color || c.has_color;
     bool visible = false;
     Color8 color;
-    if (have_vertex_color) {
+    if (!have_vertex_color && ctx.use_ambient) {
+        color = ctx.ambient;
+        have_vertex_color = true;
+        visible = color.a != 0u;
+    } else if (have_vertex_color) {
         color = lerp_color(a.has_color ? a.color : Color8{255, 255, 255, 255},
                            b.has_color ? b.color : Color8{255, 255, 255, 255},
                            c.has_color ? c.color : Color8{255, 255, 255, 255},
@@ -504,8 +576,18 @@ bool resolve_fragment(DrawContext &ctx, const RVertex &a, const RVertex &b,
         if (ctx.sampler.sample(u, v, texel)) {
             g_stats.sampled_texels++;
             if (texel.a == 0u) return false;  // alfa 0 = transparente
-            color = have_vertex_color ? modulate(color, texel) : texel;
+            color = (have_vertex_color && !ctx.tex_replace) ? modulate(color, texel) : texel;
             visible = color.a != 0u;
+        }
+    }
+    if (visible && ctx.blend && color.a < 255u) {
+        Color8 dst;
+        if (read_target_color(*ctx.target, ctx.cur_x, ctx.cur_y, dst)) {
+            const unsigned sa = color.a;
+            color.r = static_cast<std::uint8_t>((color.r * sa + dst.r * (255u - sa) + 127u) / 255u);
+            color.g = static_cast<std::uint8_t>((color.g * sa + dst.g * (255u - sa) + 127u) / 255u);
+            color.b = static_cast<std::uint8_t>((color.b * sa + dst.b * (255u - sa) + 127u) / 255u);
+            color.a = 255u;
         }
     }
 
@@ -562,6 +644,7 @@ void raster_triangle(DrawContext &ctx, const RVertex &a, const RVertex &b,
             const float wsum = w0 + w1 + w2;
             if (!std::isfinite(wsum) || std::fabs(wsum) < 1.0e-6f) continue;
             std::uint32_t pixel = 0;
+            ctx.cur_x = x; ctx.cur_y = y;
             if (!resolve_fragment(ctx, a, b, c, w0 / wsum, w1 / wsum, w2 / wsum,
                                   pixel)) {
                 ++transparent;
@@ -984,8 +1067,20 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                 const std::uint8_t *data = nullptr;
                 std::size_t length = 0;
                 if (!resolve_segment(target_addr, cmds, len, data, length)) {
+                    if (trace) {
+                        std::fprintf(stderr,
+                                     "[raster-trace] JUMP 0x%08X no resuelto\n",
+                                     target_addr);
+                    }
                     g_stats.ended = true;
                     return;
+                }
+                if (trace) {
+                    std::uint32_t first = 0;
+                    std::memcpy(&first, data, 4u);
+                    std::fprintf(stderr,
+                                 "[raster-trace] JUMP -> 0x%08X (base=%06X) len=%zu primera=%08X\n",
+                                 target_addr, g_base_reg, length, first);
                 }
                 current = Segment{data, length, 0u};
                 if (++g_stats.jumps > kMaxJumps) return;
@@ -1120,6 +1215,13 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
 
                 ctx.use_texture = sampler.rgba != nullptr;
                 ctx.sampler = sampler;
+                ctx.use_ambient = true;
+                ctx.ambient = Color8{static_cast<std::uint8_t>(regs[0x55] & 0xFFu),
+                                     static_cast<std::uint8_t>((regs[0x55] >> 8u) & 0xFFu),
+                                     static_cast<std::uint8_t>((regs[0x55] >> 16u) & 0xFFu),
+                                     static_cast<std::uint8_t>(regs[0x58] & 0xFFu)};
+                ctx.tex_replace = (regs[0xC9] & 7u) == 3u;
+                ctx.blend = (regs[0x21] & 1u) != 0u;
                 if (flat_override) {
                     // PES6_GE_RASTER_FLAT fuerza un color de prueba, como antes.
                     for (auto &v : vertices) {

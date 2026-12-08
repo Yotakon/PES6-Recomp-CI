@@ -300,6 +300,19 @@ CapturedList capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
             }
         }
     }
+    if (const char *at = std::getenv("PES6_GE_VRAM_AT")) {
+        // Depuracion: vuelca la VRAM al encolar la lista N-esima de VRAM.
+        static unsigned s_vram_lists = 0;
+        if ((list & 0x1F000000u) == 0x04000000u &&
+            ++s_vram_lists == static_cast<unsigned>(std::strtoul(at, nullptr, 0))) {
+            if (FILE *fv = std::fopen("/tmp/enq_vram.bin", "wb")) {
+                std::fwrite(rt.memory().vram_bytes().data(), 1,
+                            rt.memory().vram_bytes().size(), fv);
+                std::fclose(fv);
+                std::fprintf(stderr, "[ge] VRAM volcada al encolar 0x%08X got=%zu stall=0x%08X\n", list, got, stall);
+            }
+        }
+    }
     const auto stats = pes6::ge::scan(data, got);
     if (g_dump_enabled) {
         std::string path;
