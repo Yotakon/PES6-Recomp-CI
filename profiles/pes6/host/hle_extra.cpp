@@ -714,6 +714,11 @@ std::uint32_t g_mpeg_ring = 0u;
 constexpr std::uint32_t kMpegMagic = 0x50455336u;  // "PES6"
 constexpr std::uint32_t kFrameHeight = 272u;
 constexpr std::uint32_t kMaxFrames = 900u;         // ~30 s a 30 fps
+// PTS del primer AU de video del PMF de PES 6 (90000 = 1,0 s en 90 kHz). El
+// juego compara el PTS de video con el del audio (+-2 frames) para decidir si
+// copia el fotograma a la pantalla; los PTS del PSMF solo constan por paquete
+// (saltos de ~0,5 s por AU), asi que se usa una linea uniforme de 29,97 fps.
+constexpr std::int64_t kVideoStartPts = 90000;
 
 // Escribe un fotograma RGBA8888 en el buffer del guest (stride = frame_width
 // pixeles). Es el formato por defecto de sceMpegAvcDecode (no se importa
@@ -931,9 +936,9 @@ void install_mpeg(Runtime &rt) {
                         }
                         if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 24u)) {
                             rt.memory().zero(c.gpr[6], 24u);
-                            std::int64_t pts = std::int64_t(g_mpeg.frame) * 3003;
+                            const std::uint64_t idx = real ? g_au_index : g_mpeg.frame;
+                            std::int64_t pts = kVideoStartPts + std::int64_t(idx) * 3003;
                             std::int64_t dts = -1;
-                            if (real) g_avc.au_times(g_au_index, pts, dts);
                             rt.memory().store32(c.gpr[6] + 0u, std::uint32_t(std::uint64_t(pts) >> 32));
                             rt.memory().store32(c.gpr[6] + 4u, std::uint32_t(std::uint64_t(pts)));
                             rt.memory().store32(c.gpr[6] + 8u, std::uint32_t(std::uint64_t(dts) >> 32));
@@ -964,6 +969,18 @@ void install_mpeg(Runtime &rt) {
                             rt.memory().store32(c.gpr[6] + 20u, 752u);
                         }
                         if (real) ++g_aud.au_index;
+                        {
+                            static unsigned n = 0;
+                            if (n < 5u || n % 120u == 0u)
+                                std::fprintf(stderr,
+                                             "[mpeg] AtracAu #%u idx=%llu pts=%llu\n", n,
+                                             static_cast<unsigned long long>(
+                                                 real ? g_aud.au_index : g_mpeg.frame),
+                                             static_cast<unsigned long long>(
+                                                 90000ull + std::uint64_t(real ? g_aud.au_index : g_mpeg.frame) *
+                                                               2048ull * 90000ull / 44100ull));
+                            ++n;
+                        }
                         c.gpr[2] = kOk;
                     });
 
@@ -980,8 +997,13 @@ void install_mpeg(Runtime &rt) {
                             static unsigned n = 0;
                             if (n < 10u || n % 100u == 0u)
                                 std::fprintf(stderr,
-                                             "[mpeg] AvcDecode #%u frame=%u width=%u buffer=0x%08X\n",
-                                             n, unsigned(g_mpeg.frame), width, buffer);
+                                             "[mpeg] AvcDecode #%u frame=%u pts=%lld width=%u "
+                                             "buffer=0x%08X t=%llums\n",
+                                             n, unsigned(g_mpeg.frame),
+                                             static_cast<long long>(kVideoStartPts +
+                                                                    std::int64_t(g_mpeg.frame) * 3003),
+                                             width, buffer,
+                                             static_cast<unsigned long long>(pes6_now_us() / 1000u));
                             ++n;
                         }
                         ++g_mpeg.frame;
