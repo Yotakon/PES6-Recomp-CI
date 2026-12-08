@@ -35,6 +35,7 @@ std::uint64_t pes6_now_us();
 namespace {
 
 std::uint32_t g_vblank_handler = 0u, g_vblank_arg = 0u, g_vblank_gp = 0u;
+std::uint64_t g_vblank_last_us = 0u;
 
 constexpr std::uint32_t kMainModuleId = 1u;
 constexpr std::uint32_t kOk = 0u;
@@ -706,6 +707,9 @@ void avc_stop() {
 }
 std::uint32_t g_mpeg_packets = 0u;
 std::uint32_t g_mpeg_used = 0u;
+std::uint32_t g_mpeg_ring = 0u;
+// Acceso a campos del ringbuffer guest (+4 read, +8 writePos, +12 avail).
+
 
 constexpr std::uint32_t kMpegMagic = 0x50455336u;  // "PES6"
 constexpr std::uint32_t kFrameHeight = 272u;
@@ -782,7 +786,7 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0xD8C5F121u,  // sceMpegCreate
                     [](Runtime &rt, AllegrexContext &c) {
                         if (c.gpr[4] != 0u) rt.memory().store32(c.gpr[4], kMpegMagic);
-                        const std::uint32_t width = rt.memory().load32(c.gpr[29] + 16u);
+                        const std::uint32_t width = c.gpr[8];
                         g_mpeg.width = (width >= 128u && width <= 1024u) ? width : 512u;
                         g_mpeg.frame = 0u;
                         g_mpeg.initialized = true;
@@ -804,14 +808,19 @@ void install_mpeg(Runtime &rt) {
                         const std::uint32_t rb = c.gpr[4];
                         const std::uint32_t packets = c.gpr[5];
                         const std::uint32_t data = c.gpr[6];
-                        const std::uint32_t callback = rt.memory().load32(c.gpr[29] + 16u);
-                        const std::uint32_t param = rt.memory().load32(c.gpr[29] + 20u);
+                        const std::uint32_t callback = c.gpr[8];
+                        const std::uint32_t param = c.gpr[9];
                         if (rb != 0u && rt.memory().contains(rb, 52u)) {
+                            // Layout de SceMpegRingBuffer (PPSSPP sceMpeg.h).
                             rt.memory().zero(rb, 52u);
                             rt.memory().store32(rb + 0u, packets);
-                            rt.memory().store32(rb + 16u, data);
-                            rt.memory().store32(rb + 20u, callback);
-                            rt.memory().store32(rb + 24u, param);
+                            rt.memory().store32(rb + 16u, 2048u);
+                            rt.memory().store32(rb + 20u, data);
+                            rt.memory().store32(rb + 24u, callback);
+                            rt.memory().store32(rb + 28u, param);
+                            rt.memory().store32(rb + 32u, data + packets * 2048u);
+                            rt.memory().store32(rb + 44u, c.gpr[28]);
+                            g_mpeg_ring = rb;
                         }
                         g_mpeg_packets = packets;
                         g_mpeg_used = 0u;
@@ -822,18 +831,29 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0xB5F6DC87u,  // RingbufferAvailableSize
                     [](Runtime &rt, AllegrexContext &c) {
                         const std::uint32_t rb = c.gpr[4];
-                        const std::uint32_t packets =
-                            (rb != 0u) ? rt.memory().load32(rb) : g_mpeg_packets;
-                        c.gpr[2] = packets > g_mpeg_used ? packets - g_mpeg_used : 0u;
+                        if (rb == 0u) { c.gpr[2] = 0u; return; }
+                        const std::int32_t packets = std::int32_t(rt.memory().load32(rb));
+                        const std::int32_t avail = std::int32_t(rt.memory().load32(rb + 12u));
+                        c.gpr[2] = std::uint32_t(packets > avail ? packets - avail : 0);
                     });
-    rt.register_hle("sceMpeg", 0xB240A59Eu,  // RingbufferPut
-                    [](Runtime &, AllegrexContext &c) {
-                        const std::uint32_t want = c.gpr[5];
-                        const std::uint32_t free_packets =
-                            g_mpeg_packets > g_mpeg_used ? g_mpeg_packets - g_mpeg_used : 0u;
-                        const std::uint32_t put = std::min(want, free_packets);
-                        g_mpeg_used += put;
-                        c.gpr[2] = put;
+    // RingbufferPut(rb, numPackets, available): como PPSSPP, los paquetes se
+    // contabilizan en la estructura guest (read/writePos/avail). Los datos los
+    // lee el decodificador host directamente del .pmf, por eso no se llama al
+    // callback de lectura del juego.
+    rt.register_hle("sceMpeg", 0xB240A59Eu,
+                    [](Runtime &rt, AllegrexContext &c) {
+                        const std::uint32_t rb = c.gpr[4];
+                        if (rb == 0u) { c.gpr[2] = 0x80610002u; return; }
+                        const std::int32_t packets = std::int32_t(rt.memory().load32(rb));
+                        const std::int32_t avail = std::int32_t(rt.memory().load32(rb + 12u));
+                        const std::int32_t libre = packets > avail ? packets - avail : 0;
+                        const std::int32_t put = std::min<std::int32_t>(std::int32_t(c.gpr[5]), libre);
+                        if (put > 0) {
+                            rt.memory().store32(rb + 4u, rt.memory().load32(rb + 4u) + put);
+                            rt.memory().store32(rb + 8u, rt.memory().load32(rb + 8u) + put);
+                            rt.memory().store32(rb + 12u, std::uint32_t(avail + put));
+                        }
+                        c.gpr[2] = std::uint32_t(put > 0 ? put : 0);
                     });
 
     // Streams y AU
@@ -877,12 +897,28 @@ void install_mpeg(Runtime &rt) {
     rt.register_hle("sceMpeg", 0xFE246728u,  // GetAvcAu
                     [](Runtime &rt, AllegrexContext &c) {
                         const bool real = avc_active();
+                        if (std::getenv("PES6_MPEG_LOG")) {
+                            static unsigned n = 0;
+                            if (n++ % 50u == 0u || n < 8u)
+                                std::fprintf(stderr, "[mpeg] GetAvcAu #%u real=%d au=%zu/%zu used=%u frame=%u\n", n,
+                                             int(real), std::size_t(g_au_index),
+                                             real ? std::size_t(g_avc.au_count()) : std::size_t(0),
+                                             g_mpeg_used, unsigned(g_mpeg.frame));
+                        }
                         if (real ? g_au_index >= g_avc.au_count()
                                  : g_mpeg.frame >= kMaxFrames) {
                             c.gpr[2] = kMpegEndOfStream;
                             return;
                         }
-                        if (g_mpeg_used > 0u) --g_mpeg_used;
+                        if (g_mpeg_ring != 0u) {
+                            // ~2,34 paquetes de 2 KB por AU (6313 paquetes / 2698 AU).
+                            static double fraccion = 0.0;
+                            fraccion += 2.34;
+                            const auto n = std::uint32_t(fraccion);
+                            fraccion -= n;
+                            const std::uint32_t av = rt.memory().load32(g_mpeg_ring + 12u);
+                            rt.memory().store32(g_mpeg_ring + 12u, av > n ? av - n : 0u);
+                        }
                         if (c.gpr[6] != 0u && rt.memory().contains(c.gpr[6], 24u)) {
                             rt.memory().zero(c.gpr[6], 24u);
                             std::int64_t pts = std::int64_t(g_mpeg.frame) * 3003;
@@ -927,7 +963,7 @@ void install_mpeg(Runtime &rt) {
                     [](Runtime &rt, AllegrexContext &c) {
                         const std::uint32_t width = c.gpr[6];
                         const std::uint32_t buffer = rd32(rt, c.gpr[7]);
-                        const std::uint32_t init_ptr = rd32(rt, c.gpr[29] + 16u);
+                        const std::uint32_t init_ptr = c.gpr[8];
                         deliver_frame(rt, buffer, width);
                         if (init_ptr != 0u) rt.memory().store32(init_ptr, 1u);
                         ++g_mpeg.frame;
@@ -1228,11 +1264,29 @@ void pes6_note_overlay_module(const char *name, std::uint32_t load_address,
                  name, uid, load_address, static_cast<std::uint32_t>(end));
 }
 
+// Vblank asincrono (60 Hz) como en la PSP: el hilo del video (psmf) depende de
+// que el handler registrado ponga el event flag aunque ningun hilo llame a
+// sceDisplayWaitVblank. Solo dispara si no hubo un vblank en el ultimo frame.
+std::uint64_t pes6_vblank_next_us() {
+    return g_vblank_handler == 0u ? 0u : g_vblank_last_us + 16667u;
+}
+
+void pes6_vblank_tick(Runtime &rt) {
+    if (g_vblank_handler == 0u) return;
+    const std::uint64_t now = pes6_now_us();
+    if (now - g_vblank_last_us < 16667u) return;
+    AllegrexContext c{};
+    c.gpr[28] = g_vblank_gp;
+    c.gpr[29] = 0x09F00000u;
+    pes6_fire_vblank_handler(rt, c);
+}
+
 void pes6_fire_vblank_handler(Runtime &rt, AllegrexContext &caller) {
     if (g_vblank_handler == 0u) return;
     static bool in_handler = false;
     if (in_handler) return;
     in_handler = true;
+    g_vblank_last_us = pes6_now_us();
     AllegrexContext cb{};
     cb.gpr[4] = 30u;
     cb.gpr[5] = g_vblank_arg;
@@ -1244,7 +1298,21 @@ void pes6_fire_vblank_handler(Runtime &rt, AllegrexContext &caller) {
         std::fprintf(stderr, "[vblank-irq] #%u handler=0x%08X tabla0=0x%08X\n", n,
                      g_vblank_handler, rd32(rt, 0x089EA320u));
     }
-    rt.invoke_isolated_aot(g_vblank_handler, cb);
+    bool ok = rt.invoke_isolated_aot(g_vblank_handler, cb);
+    // Un `j` final (tail call a un import) deja el destino en pc: se sigue la
+    // cadena hasta volver al ra=0 del handler.
+    for (int paso = 0; ok && paso < 8 && cb.pc != 0u && cb.pc != g_vblank_handler; ++paso) {
+        static unsigned traza = 0;
+        if (traza++ < 5)
+            std::fprintf(stderr, "[vblank-irq] salto a 0x%08X\n", cb.pc);
+        const std::uint32_t destino = cb.pc;
+        ok = rt.invoke_isolated_aot(destino, cb);
+    }
+    if (!ok) {
+        static unsigned fallos = 0;
+        if (fallos++ < 3)
+            std::fprintf(stderr, "[vblank-irq] handler 0x%08X sin AOT registrado\n", g_vblank_handler);
+    }
     in_handler = false;
 }
 

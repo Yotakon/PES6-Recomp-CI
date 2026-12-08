@@ -1280,8 +1280,15 @@ std::uint64_t pes6_now_us() { return now_us(); }
 // Con todos los hilos bloqueados: ejecuta alarmas vencidas. Devuelve true si
 // hay alarmas pendientes (aunque aun no venzan); next_due recibe el primer
 // vencimiento.
+std::uint64_t pes6_vblank_next_us();
+void pes6_vblank_tick(Runtime &rt);
 bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due) {
     wake_threads_being_waited();
+    pes6_vblank_tick(rt);
+    if (const std::uint64_t vb = pes6_vblank_next_us(); vb != 0u) {
+        // El vblank asincrono mantiene vivo al scheduler aunque todo duerma.
+        if (g_alarms.empty()) { *next_due = vb; return true; }
+    }
     if (g_alarms.empty()) {
         if (g_thread_end_waiters.empty() || g_espera_desde == 0u) return false;
         *next_due = g_espera_desde + 4000000u;  // vence el respaldo
@@ -1345,6 +1352,12 @@ void install_thread_extras(Runtime &rt) {
     });
     rt.register_hle("ThreadManForUser", 0x1FB15A32u, [wake_events](Runtime &, AllegrexContext &c) {
         auto it = g_events.find(c.gpr[4]);
+        if (std::getenv("PES6_EVT_LOG")) {
+            static unsigned n = 0;
+            if (n++ < 40)
+                std::fprintf(stderr, "[evt] SetEventFlag(%u, %X) %s hilo=%d\n", c.gpr[4], c.gpr[5],
+                             it != g_events.end() ? "ok" : "NO EXISTE", runtime_thread_uid());
+        }
         if (it != g_events.end()) {
             it->second.bits |= c.gpr[5];
             wake_events(it->second);
@@ -1368,7 +1381,7 @@ void install_thread_extras(Runtime &rt) {
             c.gpr[2] = 0u;
             return;
         }
-        const std::uint32_t timeout_ptr = rt.memory().load32(c.gpr[29] + 16u);
+        const std::uint32_t timeout_ptr = c.gpr[8];
         if (timeout_ptr != 0u && rt.memory().load32(timeout_ptr) == 0u) {
             c.gpr[2] = 0x8002012Eu;  // timeout 0 y no listo
             return;
@@ -1547,7 +1560,7 @@ void pes6_install_core_hle(Runtime &rt) {
         const std::uint32_t size = (c.gpr[7] + align - 1u) & ~(align - 1u);
         std::uint32_t addr;
         if (type == 2u) {
-            addr = rt.memory().load32(c.gpr[29] + 16u);
+            addr = c.gpr[8];
             if (addr < kGuestBase || addr + size > kGuestTop ||
                 (addr < kImageEnd && addr + size > kImageStart)) {
                 std::fprintf(stderr, "[hle] alloc type=2 rechazado: 0x%08X+%u fuera de rango\n",

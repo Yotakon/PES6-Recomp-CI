@@ -22,5 +22,6 @@ void pes6_install_extra_hle(Runtime &rt);
 // HLE de sceDisplayWaitVblank*.
 struct AllegrexContext;
 void pes6_fire_vblank_handler(Runtime &rt, AllegrexContext &caller);
+void pes6_vblank_tick(Runtime &rt);
 
 }  // namespace psprecomp
