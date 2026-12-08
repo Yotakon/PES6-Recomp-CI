@@ -385,16 +385,47 @@ unsigned wrap_coord(int value, std::uint32_t dimension, unsigned mode) {
                                             static_cast<int>(dimension) - 1));
 }
 
+std::uint8_t clamp_channel(float value);
+
 struct Sampler {
     const std::vector<std::uint8_t> *rgba = nullptr;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     unsigned wrap_u = 1;
     unsigned wrap_v = 1;
+    bool linear = false;  // TFILTER (0xC6): min/mag lineal
+
+    bool fetch(int x, int y, float out[4]) const {
+        const unsigned cx = wrap_coord(x, width, wrap_u);
+        const unsigned cy = wrap_coord(y, height, wrap_v);
+        const std::size_t offset = (static_cast<std::size_t>(cy) * width + cx) * 4u;
+        if (offset + 4u > rgba->size()) return false;
+        for (int i = 0; i < 4; ++i) out[i] = (*rgba)[offset + i];
+        return true;
+    }
 
     bool sample(float u, float v, Color8 &out) const {
         if (rgba == nullptr || rgba->empty() || width == 0u || height == 0u)
             return false;
+        if (linear) {
+            const float fu = u - 0.5f, fv = v - 0.5f;
+            const int x0 = static_cast<int>(std::floor(fu));
+            const int y0 = static_cast<int>(std::floor(fv));
+            const float tx = fu - static_cast<float>(x0), ty = fv - static_cast<float>(y0);
+            float p[4][4];
+            if (fetch(x0, y0, p[0]) && fetch(x0 + 1, y0, p[1]) &&
+                fetch(x0, y0 + 1, p[2]) && fetch(x0 + 1, y0 + 1, p[3])) {
+                float r[4];
+                for (int i = 0; i < 4; ++i) {
+                    const float top = p[0][i] + (p[1][i] - p[0][i]) * tx;
+                    const float bot = p[2][i] + (p[3][i] - p[2][i]) * tx;
+                    r[i] = top + (bot - top) * ty;
+                }
+                out.r = clamp_channel(r[0]); out.g = clamp_channel(r[1]);
+                out.b = clamp_channel(r[2]); out.a = clamp_channel(r[3] + 0.5f);
+                return true;
+            }
+        }
         const int x = static_cast<int>(std::floor(u));
         const int y = static_cast<int>(std::floor(v));
         const unsigned cx = wrap_coord(x, width, wrap_u);
@@ -1139,6 +1170,7 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                 const std::uint32_t wrap = regs[0xC7];
                 sampler.wrap_u = (wrap & 1u) != 0u ? 1u : 0u;
                 sampler.wrap_v = (wrap & 0x100u) != 0u ? 1u : 0u;
+                sampler.linear = ((regs[0xC6] & 1u) != 0u) || ((regs[0xC6] & 0x100u) != 0u);
                 if (texture.valid) {
                     if (prepare_texture(texture, texture_cache)) {
                         sampler.rgba = &texture_cache.rgba;
