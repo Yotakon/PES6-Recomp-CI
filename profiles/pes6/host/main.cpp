@@ -49,6 +49,7 @@ bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
 const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
 std::uint64_t pes6_now_us();
 bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due);
+void pes6_vblank_tick(Runtime &rt);
 std::uint64_t pes6_time_scale();
 bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
@@ -404,6 +405,7 @@ int main(int argc, char **argv) {
             bool is_delay{false};
             std::uint32_t sema{};
             std::uint64_t wake_us{};
+            std::uint32_t slot{0xFFFFFFFFu};
         };
         std::vector<HostThread> hilos;
         const auto nuevo_hilo = [&](std::uint32_t uid, std::uint32_t pc, std::uint32_t sp,
@@ -447,8 +449,14 @@ int main(int argc, char **argv) {
             const auto vivos = static_cast<std::size_t>(std::count_if(
                 hilos.begin(), hilos.end(), [](const HostThread &h) { return !h.dead; }));
             while (vivos < 8 && psprecomp::pes6_take_pending_thread(&tuid, &te, &tl, &tp)) {
-                const std::uint32_t sp = kThreadSpTop -
-                    kThreadSpStride * static_cast<std::uint32_t>(hilos.size());
+                std::uint32_t slot = 0;
+                for (;; ++slot) {
+                    bool usada = false;
+                    for (const auto &h : hilos)
+                        if (!h.dead && h.slot == slot) { usada = true; break; }
+                    if (!usada) break;
+                }
+                const std::uint32_t sp = kThreadSpTop - kThreadSpStride * slot;
                 if (sp <= kThreadSpFloor) break;
                 std::uint32_t alen = 0;
                 const std::uint8_t *abytes = psprecomp::pes6_last_thread_args(&alen);
@@ -460,8 +468,10 @@ int main(int argc, char **argv) {
                     a1 = sp_ini + 16u;
                 }
                 nuevo_hilo(tuid, te, sp_ini, tl, a1);
+                hilos.back().slot = slot;
             }
 
+            psprecomp::pes6_vblank_tick(runtime);
             std::uint32_t woken = 0;
             while (psprecomp::pes6_take_woken(&woken)) {
                 for (auto &t : hilos) {
