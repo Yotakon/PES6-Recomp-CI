@@ -37,6 +37,10 @@ done
 if [ -f "$OUT/logs/pes6.log" ]; then
   echo "----- pes6.log: hitos -----"
   grep -a "\[pad\]\|Parada\|parada\|\[miss\]\|modulo overlay\|PC sin recompilar\|excepcion\|\[play\]" "$OUT/logs/pes6.log" | cut -c1-220 | head -60
+  echo "----- pes6.log: GPU y video -----"
+  grep -a "\[gpu\]\|\[mpeg\]\|sceMpeg\|pes6.pmf" "$OUT/logs/pes6.log" | cut -c1-200 | head -40
+  echo "----- pes6.log: ultimo estado de hilos -----"
+  grep -a "\[seq\]   hilo\|hilo [0-9]* pc=" "$OUT/logs/pes6.log" | tail -14 | cut -c1-200
   echo "----- pes6.log: eventos (sin ruido) -----"
   grep -av "hle-ini\|hle-traza\|\[kt\] \|\[ge\] enqueue\|hle-cuentas\|\[seq\]   hilo\|audio\] AAudio sin" "$OUT/logs/pes6.log" | cut -c1-220 | tail -40
 fi
@@ -57,6 +61,13 @@ for p in sorted(glob.glob(sys.argv[1] + "/pantalla_*.png")):
     d = list(px.getdata())
     claros = sum(1 for v in d if v > 40) * 100 // len(d)
     print("%s %dx%d pixeles>40: %d%%" % (p.split("/")[-1], w, h, claros))
+def ascii_art(path):
+    im = Image.open(path).convert("L").resize((96, 30))
+    chars = " .:-=+*#%@"
+    for y in range(30):
+        print("".join(chars[im.getpixel((x, y)) * 9 // 255] for x in range(96)))
+for q in (sorted(glob.glob(sys.argv[1] + "/pantalla_*.png"))[1::4])[:4]:
+    print("ASCII", q.split("/")[-1]); ascii_art(q)
 last = sorted(glob.glob(sys.argv[1] + "/pantalla_*.png"))
 for p in (last[3:4] + last[-1:]):
     im = Image.open(p).convert("L")

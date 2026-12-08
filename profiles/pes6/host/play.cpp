@@ -64,6 +64,7 @@ bool pes6_take_pending_thread(std::uint32_t *uid, std::uint32_t *entry,
 const std::uint8_t *pes6_last_thread_args(std::uint32_t *len);
 std::uint64_t pes6_now_us();
 bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due);
+void pes6_vblank_tick(Runtime &rt);
 std::uint64_t pes6_time_scale();
 bool pes6_take_frame_pending();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
@@ -354,6 +355,7 @@ struct HostThread {
     bool is_delay{false};
     std::uint32_t sema{};
     std::uint64_t wake_us{};
+    std::uint32_t slot{0xFFFFFFFFu};  // ranura de pila (hilos de juego)
 };
 
 struct Game {
@@ -528,8 +530,17 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         threads.begin(), threads.end(), [](const HostThread &t) { return !t.dead; }));
     while (alive < 8 &&
            psprecomp::pes6_take_pending_thread(&tuid, &te, &tl, &tp)) {
-        const std::uint32_t sp =
-            kThreadSpTop - kThreadSpStride * static_cast<std::uint32_t>(threads.size());
+        // Ranura de pila libre mas baja entre los hilos vivos (antes se usaba
+        // threads.size(): con hilos muertos acumulados agotaba la pila y se
+        // perdian hilos recien arrancados, p.ej. los psmf del video).
+        std::uint32_t slot = 0;
+        for (;; ++slot) {
+            bool usada = false;
+            for (const auto &t : threads)
+                if (!t.dead && t.slot == slot) { usada = true; break; }
+            if (!usada) break;
+        }
+        const std::uint32_t sp = kThreadSpTop - kThreadSpStride * slot;
         if (sp <= kThreadSpFloor) break;
         std::uint32_t alen = 0;
         const std::uint8_t *abytes = psprecomp::pes6_last_thread_args(&alen);
@@ -542,6 +553,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             a1 = sp_ini + 16u;
         }
         add_thread(game, tuid, te, sp_ini, tl, a1);
+        threads.back().slot = slot;
         ++alive;
     }
     if (alive == 0) {
@@ -631,6 +643,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         }
     }
 
+    psprecomp::pes6_vblank_tick(runtime);
     std::uint32_t woken = 0;
     while (psprecomp::pes6_take_woken(&woken)) {
         for (auto &thread : threads) {
