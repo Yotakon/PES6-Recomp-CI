@@ -306,6 +306,8 @@ int main(int argc, char **argv) {
         psprecomp::register_pes6_hle(runtime);
         psprecomp::register_pes6_resume(runtime);
         psprecomp::pes6_install_core_hle(runtime);
+        // sceCtrl lee el estado atomico de input.cpp (guion PES6_PAD incluido).
+        psprecomp::pes6_install_input(runtime);
         psprecomp::pes6_install_audio_hle(runtime);
         psprecomp::pes6_install_ge(runtime);
         psprecomp::pes6_register_leaf_returns(runtime);

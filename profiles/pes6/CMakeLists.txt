@@ -34,6 +34,7 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
         "${CMAKE_SOURCE_DIR}/src/ge/ge_vulkan.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_gpu_vk.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_present.cpp"
+        "${CMAKE_SOURCE_DIR}/src/ge/ge_perf.cpp"
         "${CMAKE_BINARY_DIR}/ge_shaders.hpp")
     list(APPEND PES6_GE_INCLUDES "${CMAKE_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")
     list(APPEND PES6_GE_LIBS "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
@@ -126,6 +127,7 @@ if(NOT EXISTS "${PES6_GENERATED_DIR}/generated_registry.cpp")
         "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
         "${PES6_PROFILE_DIR}/host/bootstrap_stubs.cpp"
         "${PES6_PROFILE_DIR}/host/hle_core.cpp"
+        "${PES6_PROFILE_DIR}/host/input.cpp"
         "${PES6_PROFILE_DIR}/host/hle_extra.cpp"
         "${PES6_PROFILE_DIR}/host/avc_decoder.cpp"
         "${PES6_PROFILE_DIR}/host/pmf_demux.cpp"
@@ -164,6 +166,7 @@ add_executable(pes6_native
     "${PES6_PROFILE_DIR}/host/hle_stubs.cpp"
     "${PES6_RESUME_SOURCE}"
     "${PES6_PROFILE_DIR}/host/hle_core.cpp"
+    "${PES6_PROFILE_DIR}/host/input.cpp"
     "${PES6_PROFILE_DIR}/host/hle_extra.cpp"
     "${PES6_PROFILE_DIR}/host/avc_decoder.cpp"
     "${PES6_PROFILE_DIR}/host/pmf_demux.cpp"
