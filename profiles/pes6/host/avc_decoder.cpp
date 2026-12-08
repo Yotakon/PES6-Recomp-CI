@@ -147,7 +147,7 @@ struct AvcStreamDecoder::Impl {
 
         if (AImageReader_new(static_cast<std::int32_t>(video.width),
                              static_cast<std::int32_t>(video.height),
-                             AIMAGE_FORMAT_YUV_420_888, 4, &reader) != AMEDIA_OK ||
+                             AIMAGE_FORMAT_YUV_420_888, 8, &reader) != AMEDIA_OK ||
             AImageReader_getWindow(reader, &window) != AMEDIA_OK) {
             std::fprintf(stderr, "[mpeg] AImageReader no disponible\n");
             cleanup();
@@ -220,6 +220,12 @@ struct AvcStreamDecoder::Impl {
                 // configuracion del codec.
                 const bool config = (info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) != 0;
                 const bool render = !config;
+                if (render) {
+                    // Vaciar antes de soltar: si el ImageReader no tiene hueco,
+                    // releaseOutputBuffer(render=true) se queda bloqueado y el
+                    // decoder deja de sacar frames (se paraba a las 2 AUs).
+                    drain_images(reader, 0);
+                }
                 AMediaCodec_releaseOutputBuffer(codec, static_cast<size_t>(out), render);
                 if (render) drain_images(reader, 30);
                 if (last) output_eos = true;

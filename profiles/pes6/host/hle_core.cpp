@@ -2333,6 +2333,19 @@ void pes6_ram_volcar(Runtime &rt, const char *motivo) {
                      static_cast<unsigned long long>(kv.second.veces));
     }
 
+    // Estado del reproductor PMF que consulta el hilo psmf display antes de
+    // llamar a sceDisplaySetFrameBuf (bucle 0x08821450-0x088215D0).
+    {
+        std::uint32_t g38 = 0u, g3c = 0u, g40 = 0u;
+        const auto &mem = rt.memory();
+        if (mem.contains(0x089B0138u, 12u)) {
+            g38 = mem.load32(0x089B0138u);
+            g3c = mem.load32(0x089B013Cu);
+            g40 = mem.load32(0x089B0140u);
+        }
+        std::fprintf(stderr, "[ram] pmf 089B0138=%08X 089B013C=%08X 089B0140=%08X\n",
+                     g38, g3c, g40);
+    }
     std::fprintf(stderr, "[ram] host rss=%lluKB\n",
                  static_cast<unsigned long long>(ram_rss_kb()));
 }
