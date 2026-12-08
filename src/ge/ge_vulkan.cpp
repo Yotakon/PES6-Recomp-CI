@@ -283,16 +283,6 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
         }
         v.swap_extent = caps.currentExtent.width == UINT32_MAX
             ? VkExtent2D{width_, height_} : caps.currentExtent;
-        // Android: con preTransform = currentTransform en una pantalla girada
-        // 90/270, currentExtent viene en la orientacion natural (vertical); la
-        // imagen debe crearse con ancho/alto intercambiados para quedar apaisada.
-        if (caps.currentExtent.width != UINT32_MAX &&
-            (caps.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR |
-                                      VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR |
-                                      VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_90_BIT_KHR |
-                                      VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_270_BIT_KHR)) != 0) {
-            std::swap(v.swap_extent.width, v.swap_extent.height);
-        }
         if (v.swap_extent.width == 0) v.swap_extent.width = width_;
         if (v.swap_extent.height == 0) v.swap_extent.height = height_;
         if (caps.minImageExtent.width != 0 &&
@@ -332,7 +322,11 @@ VulkanOffscreen::VulkanOffscreen(std::uint32_t width, std::uint32_t height,
         sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
                          VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        sci.preTransform = caps.currentTransform;
+        // IDENTITY: el compositor de Android gira la imagen (la dibujamos siempre
+        // apaisada y derecha). Con currentTransform haria falta pre-rotar el
+        // contenido y el juego salia girado 90 grados.
+        sci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) != 0
+            ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
         sci.compositeAlpha = composite;
         sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
         sci.clipped = VK_TRUE;

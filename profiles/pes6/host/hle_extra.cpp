@@ -122,7 +122,7 @@ std::uint32_t poll_status(UtilState &state) {
     case UtilState::Init: state = UtilState::Running; return 2u;
     case UtilState::Running: state = UtilState::Finished; return 3u;
     case UtilState::Finished: return 3u;
-    case UtilState::Shutdown: return 4u;
+    case UtilState::Shutdown: state = UtilState::None; return 4u;
     }
     return 0u;
 }
@@ -532,12 +532,18 @@ void install_utility(Runtime &rt) {
                     [](Runtime &, AllegrexContext &c) {
                         c.gpr[2] = poll_status(g_savedata_state);
                     });
+    // ShutdownStart: el estado pasa a SHUTDOWN (4) un sondeo y despues a NONE (0).
     rt.register_hle("sceUtility", 0xD4B95FFBu,
-                    [](Runtime &, AllegrexContext &c) { c.gpr[2] = kOk; });
+                    [](Runtime &, AllegrexContext &c) {
+                        g_savedata_state = UtilState::Shutdown;
+                        c.gpr[2] = kOk;
+                    });
+    // Update: la operacion ya se hizo en InitStart; solo avanza a FINISHED.
     rt.register_hle("sceUtility", 0x9790B33Cu,
                     [](Runtime &, AllegrexContext &c) {
-                        if (g_savedata_state != UtilState::None) {
-                            g_savedata_state = UtilState::Shutdown;
+                        if (g_savedata_state == UtilState::Init ||
+                            g_savedata_state == UtilState::Running) {
+                            g_savedata_state = UtilState::Finished;
                         }
                         c.gpr[2] = kOk;
                     });
