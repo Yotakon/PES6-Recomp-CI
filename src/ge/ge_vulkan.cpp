@@ -908,20 +908,12 @@ bool VulkanOffscreen::present() {
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
                          1, &to_dst);
     // La pantalla visible de la PSP es de 480x272 dentro de un buffer de 512:
-    // se recorta y se escala con la relacion de aspecto 480:272, centrado.
+    // se recorta a 480 y se estira a toda la pantalla.
     const std::int32_t src_w = static_cast<std::int32_t>(width_ >= 480u ? 480u : width_);
     const std::int32_t sw = static_cast<std::int32_t>(v.swap_extent.width);
     const std::int32_t sh = static_cast<std::int32_t>(v.swap_extent.height);
-    std::int32_t dw = sw;
-    std::int32_t dh = static_cast<std::int32_t>(
-        static_cast<std::int64_t>(sw) * static_cast<std::int32_t>(height_) / src_w);
-    if (dh > sh) {
-        dh = sh;
-        dw = static_cast<std::int32_t>(
-            static_cast<std::int64_t>(sh) * src_w / static_cast<std::int32_t>(height_));
-    }
-    const std::int32_t dx = (sw - dw) / 2;
-    const std::int32_t dy = (sh - dh) / 2;
+    // Rellena toda la pantalla (la imagen de 480x272 es 16:9).
+    const std::int32_t dx = 0, dy = 0, dw = sw, dh = sh;
     VkClearColorValue black{};
     VkImageSubresourceRange clear_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     vkCmdClearColorImage(v.cmd, v.swap_images[index],
