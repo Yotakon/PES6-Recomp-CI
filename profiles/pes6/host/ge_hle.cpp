@@ -147,6 +147,23 @@ void rasterize_captured(psprecomp::Runtime &rt, const CapturedList &captured,
         offset = canon - 0x04000000u;
     }
     if (base == nullptr) return;
+    if (std::getenv("PES6_GE_FBLOG") != nullptr) {
+        static int n = 0;
+        if (n++ < 400) {
+            std::uint32_t prims = 0, trx = 0, clr = 0, vt3d = 0;
+            for (std::size_t i = 0; i + 4u <= captured.length; i += 4u) {
+                const std::uint8_t op = captured.data[i + 3];
+                if (op == 0x04u) ++prims;
+                if (op == 0xECu) ++trx;
+                if (op == 0xD3u && (captured.data[i] & 1u)) ++clr;
+            }
+            const auto &r = g_ge_state.regs;
+            std::fprintf(stderr,
+                "[fblog] list=%d display=0x%08X FBP=%06X FBW=%05X PSM=%u ZBP=%06X vtype=%06X prim=%u trx=%u clearmode=%u\n",
+                n, address, r[0x9C] & 0xFFFFFFu, r[0x9D] & 0xFFFFFFu, r[0xD2] & 3u,
+                r[0x9E] & 0xFFFFFFu, r[0x12] & 0xFFFFFFu, prims, trx, clr);
+        }
+    }
     pes6::ge::ge_raster_list(g_ge_state, captured.data, captured.length, offset,
                              stride, format, base, size);
     const auto &stats = pes6::ge::ge_raster_last_stats();
