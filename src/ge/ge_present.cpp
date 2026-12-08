@@ -1,8 +1,10 @@
 #include "ge/ge_present.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 
 #include "ge/ge_formats.hpp"
+#include "ge/ge_raster.hpp"
 
 namespace pes6::ge {
 namespace {
@@ -42,7 +44,30 @@ bool Presenter::init(std::uint32_t width, std::uint32_t height,
         error_ = vk_->error();
         return false;
     }
+    // GE por GPU (PES6_GE_GPU=0 lo desactiva). Resolucion interna x PES6_GE_SCALE.
+    const char *gpu_env = std::getenv("PES6_GE_GPU");
+    if (vk_->has_swapchain() && !(gpu_env != nullptr && gpu_env[0] == '0')) {
+        std::uint32_t scale = 2u;
+        if (const char *sc = std::getenv("PES6_GE_SCALE")) {
+            const long parsed = std::strtol(sc, nullptr, 10);
+            if (parsed >= 1 && parsed <= 4) scale = static_cast<std::uint32_t>(parsed);
+        }
+        std::string gerr;
+        gpu_ = GpuRenderer::create(*vk_, scale, gerr);
+        if (gpu_ != nullptr) {
+            ge_raster_set_gpu(gpu_.get());
+            std::fprintf(stderr, "[gpu] GE por GPU activo (x%u)\n", scale);
+        } else {
+            std::fprintf(stderr, "[gpu] GE por GPU no disponible (%s): se usa la CPU\n",
+                         gerr.c_str());
+        }
+    }
     return true;
+}
+
+Presenter::~Presenter() {
+    if (gpu_ != nullptr) ge_raster_set_gpu(nullptr);
+    gpu_.reset();
 }
 
 void Presenter::set_framebuffer(std::uint32_t address, std::uint32_t stride,
@@ -55,6 +80,15 @@ void Presenter::set_framebuffer(std::uint32_t address, std::uint32_t stride,
 
 bool Presenter::present(const std::uint8_t *vram, std::size_t vram_size) {
     if (!enabled_ || vram == nullptr) return false;
+    if (gpu_ != nullptr) {
+        if (!gpu_->ok()) {
+            std::fprintf(stderr, "[gpu] error del backend GPU: vuelve la ruta CPU\n");
+            ge_raster_set_gpu(nullptr);
+            gpu_.reset();
+        } else if (gpu_->present(address_)) {
+            return true;
+        }
+    }
     const PixelFormat format = format_ == 0 ? PixelFormat::Psm5650
         : format_ == 1 ? PixelFormat::Psm5551
         : format_ == 2 ? PixelFormat::Psm4444

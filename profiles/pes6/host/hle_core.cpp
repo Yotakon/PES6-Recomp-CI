@@ -436,6 +436,7 @@ std::map<std::uint32_t, std::uint32_t> g_thread_priority;
 std::set<std::uint32_t> g_thread_started;
 std::set<std::uint32_t> g_thread_done;
 std::map<std::uint32_t, std::vector<std::uint32_t>> g_thread_end_waiters;
+std::set<std::uint32_t> g_deleted_threads;
 void thread_finish(std::uint32_t uid) {
     g_thread_started.erase(uid);
     g_thread_done.insert(uid);
@@ -1189,6 +1190,7 @@ bool pes6_overlay_loader_probe(Runtime &rt, std::uint32_t gp) {
 }
 
 void pes6_thread_ended(std::uint32_t uid) { thread_finish(uid); }
+bool pes6_thread_deleted(std::uint32_t uid) { return g_deleted_threads.count(uid) != 0; }
 
 std::uint32_t pes6_thread_prio(std::uint32_t uid) {
     const auto it = g_thread_priority.find(uid);
@@ -1487,6 +1489,7 @@ void install_thread_extras(Runtime &rt) {
         rt.register_hle("ThreadManForUser", nid, [](Runtime &, AllegrexContext &c) {
             g_threads.erase(c.gpr[4]);
             g_thread_priority.erase(c.gpr[4]);
+            g_deleted_threads.insert(c.gpr[4]);
             thread_finish(c.gpr[4]);
             if (c.gpr[4] == static_cast<std::uint32_t>(runtime_thread_uid())) c.pc = 0u;
             c.gpr[2] = 0u;

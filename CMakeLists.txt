@@ -50,7 +50,7 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
     set(GE_SHADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
     file(MAKE_DIRECTORY "${GE_SHADER_DIR}")
     set(GE_SHADERS)
-    foreach(shader quad.vert quad.frag color.vert color.frag)
+    foreach(shader quad.vert quad.frag color.vert color.frag ge.vert ge.frag)
         get_filename_component(shader_name "${shader}" NAME)
         set(spv "${GE_SHADER_DIR}/${shader_name}.spv")
         add_custom_command(OUTPUT "${spv}"
@@ -68,6 +68,8 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
                 kQuadFrag=${GE_SHADER_DIR}/quad.frag.spv
                 kColorVert=${GE_SHADER_DIR}/color.vert.spv
                 kColorFrag=${GE_SHADER_DIR}/color.frag.spv
+                kGeVert=${GE_SHADER_DIR}/ge.vert.spv
+                kGeFrag=${GE_SHADER_DIR}/ge.frag.spv
         DEPENDS ${GE_SHADERS} "${CMAKE_CURRENT_SOURCE_DIR}/tools/spirv_embed.py"
         COMMENT "embebiendo SPIR-V")
     add_executable(ge_vk_smoke tools/ge_vk_smoke.cpp src/ge/ge_vulkan.cpp
@@ -91,7 +93,8 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
     add_test(NAME ge_vk_present COMMAND ge_vk_present --frames 2)
 
     add_executable(ge_present_test tools/ge_present_test.cpp src/ge/ge_present.cpp
-        src/ge/ge_vulkan.cpp src/ge/ge_formats.cpp
+        src/ge/ge_vulkan.cpp src/ge/ge_gpu_vk.cpp src/ge/ge_raster.cpp src/ge/ge_state.cpp
+        src/ge/ge_decode.cpp src/ge/ge_list.cpp src/ge/ge_opcodes.cpp src/ge/ge_formats.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
     target_include_directories(ge_present_test PRIVATE src
         "${CMAKE_CURRENT_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")

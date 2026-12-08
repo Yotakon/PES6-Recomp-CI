@@ -1,0 +1,47 @@
+// Backend GPU (Vulkan) del GE: dibuja los triangulos que entrega el
+// rasterizador en una imagen por framebuffer y la presenta sin pasar por CPU.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "ge/ge_gpu.hpp"
+#include "ge/ge_vulkan.hpp"
+
+namespace pes6::ge {
+
+class GpuRenderer final : public GpuBackend {
+public:
+    // `scale` multiplica la resolucion interna (1 = 512x272, 2 = 1024x544...).
+    static std::unique_ptr<GpuRenderer> create(VulkanOffscreen &vk, std::uint32_t scale,
+                                               std::string &error);
+    ~GpuRenderer() override;
+
+    [[nodiscard]] bool ok() const { return !broken_; }
+    [[nodiscard]] std::uint32_t scale() const { return scale_; }
+
+    // Envia lo pendiente y presenta el framebuffer `address` si el GE dibujo en
+    // el hace poco. Devuelve false si hay que usar la ruta CPU.
+    bool present(std::uint32_t address);
+
+    void begin_target(std::uint32_t address, std::uint32_t stride,
+                      std::uint32_t format) override;
+    std::uint32_t find_texture(std::uint64_t key) override;
+    std::uint32_t create_texture(std::uint64_t key, std::uint32_t w, std::uint32_t h,
+                                 const std::uint8_t *rgba) override;
+    void draw_triangles(const GpuDrawState &state, const GpuVertex *v,
+                        std::size_t count) override;
+
+    struct Impl;  // publico solo para los ayudantes internos del .cpp
+
+private:
+    void flush();
+    GpuRenderer();
+    std::unique_ptr<Impl> impl_;
+    VulkanOffscreen *vk_ = nullptr;
+    std::uint32_t scale_ = 1;
+    bool broken_ = false;
+};
+
+}  // namespace pes6::ge

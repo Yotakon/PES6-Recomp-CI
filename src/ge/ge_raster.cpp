@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "ge/ge_formats.hpp"
+#include "ge/ge_gpu.hpp"
 
 namespace pes6::ge {
 namespace {
@@ -19,6 +20,7 @@ constexpr std::uint32_t kMaxCommands = 1u << 20;    // tope anti-bucle
 constexpr std::uint32_t kMaxJumps = 4096;
 constexpr std::uint32_t kMaxTextureLog2 = 10u;      // 1024x1024 como maximo
 
+GpuBackend *g_gpu = nullptr;
 GeMemoryReader g_reader = nullptr;
 void *g_reader_user = nullptr;
 GeRasterStats g_stats;
@@ -516,6 +518,10 @@ struct DrawContext {
     bool tex_replace = false;   // TFUNC = REPLACE (3)
     bool blend = false;         // ALPHA_BLEND_ENABLE (0x21)
     int cur_x = -1, cur_y = -1;
+    // Backend GPU: los triangulos no se rasterizan en CPU.
+    GpuBackend *gpu = nullptr;
+    GpuDrawState gstate;
+    std::uint32_t gtex_w = 1, gtex_h = 1;
 };
 
 // Lee un pixel del framebuffer destino como RGBA8 (para el blending).
@@ -630,8 +636,130 @@ bool resolve_fragment(DrawContext &ctx, const RVertex &a, const RVertex &b,
     return false;
 }
 
+
+// ---- Ruta GPU ---------------------------------------------------------------
+std::uint32_t pack_rgba(const Color8 &c) {
+    return static_cast<std::uint32_t>(c.r) | (static_cast<std::uint32_t>(c.g) << 8u) |
+           (static_cast<std::uint32_t>(c.b) << 16u) | (static_cast<std::uint32_t>(c.a) << 24u);
+}
+
+std::uint64_t hash_bytes(const std::uint8_t *p, std::size_t n, std::uint64_t h) {
+    std::size_t i = 0;
+    for (; i + 8u <= n; i += 8u) {
+        std::uint64_t w;
+        std::memcpy(&w, p + i, 8u);
+        h = (h ^ w) * 0x9E3779B97F4A7C15ull;
+        h ^= h >> 32u;
+    }
+    for (; i < n; ++i) h = (h ^ p[i]) * 0x100000001B3ull;
+    return h ^ (h >> 29u);
+}
+
+struct GpuTexCache {
+    TextureState state;
+    bool attempted = false;
+    std::uint32_t handle = 0;
+};
+
+// Sube (o reutiliza) la textura del estado actual; la clave es el contenido.
+std::uint32_t gpu_texture_handle(const TextureState &state, GpuTexCache &cache) {
+    if (cache.attempted && same_texture(cache.state, state)) return cache.handle;
+    cache.state = state;
+    cache.attempted = true;
+    cache.handle = 0;
+    if (!state.valid || g_gpu == nullptr) return 0;
+    const unsigned bits = format_bits(state.format);
+    const std::size_t bytes = texture_bytes(state.width, state.height, state.buffer_width,
+                                            bits, state.swizzled);
+    if (bytes == 0u) return 0;
+    const std::uint8_t *pixels = resolve_region(state.address, bytes);
+    if (pixels == nullptr) return 0;
+    std::uint64_t key = hash_bytes(pixels, bytes, 0xCBF29CE484222325ull);
+    key ^= (static_cast<std::uint64_t>(state.width) << 1u) ^
+           (static_cast<std::uint64_t>(state.height) << 12u) ^
+           (static_cast<std::uint64_t>(state.buffer_width) << 24u) ^
+           (static_cast<std::uint64_t>(state.format) << 40u) ^
+           (state.swizzled ? 0x5555000000000000ull : 0ull);
+    if (state.format >= 4) {
+        const unsigned entry_bytes = state.clut_format == 3 ? 4u : 2u;
+        const std::size_t entries = state.clut_format == 3 ? 256u : 512u;
+        const std::uint8_t *clut = resolve_region(state.clut_address, entries * entry_bytes);
+        if (clut == nullptr) return 0;
+        key = hash_bytes(clut, entries * entry_bytes, key);
+        key ^= (static_cast<std::uint64_t>(state.clut_format) << 3u) ^
+               (static_cast<std::uint64_t>(state.clut_shift) << 8u) ^
+               (static_cast<std::uint64_t>(state.clut_mask) << 16u) ^
+               (static_cast<std::uint64_t>(state.clut_start) << 28u);
+    }
+    if (key == 0u) key = 1u;
+    std::uint32_t handle = g_gpu->find_texture(key);
+    if (handle == 0u) {
+        TextureCache tmp;
+        if (!prepare_texture(state, tmp) || tmp.rgba.size() < static_cast<std::size_t>(state.width) * state.height * 4u)
+            return 0;
+        handle = g_gpu->create_texture(key, state.width, state.height, tmp.rgba.data());
+    }
+    cache.handle = handle;
+    return handle;
+}
+
+GpuVertex gpu_vertex(const DrawContext &ctx, const RVertex &v, std::uint32_t color) {
+    GpuVertex out;
+    out.x = v.x;
+    out.y = v.y;
+    out.rgba = color;
+    if (v.has_uv && ctx.gtex_w != 0u && ctx.gtex_h != 0u) {
+        out.u = v.u / static_cast<float>(ctx.gtex_w);
+        out.v = v.v / static_cast<float>(ctx.gtex_h);
+    }
+    return out;
+}
+
+void gpu_triangle(DrawContext &ctx, const RVertex &a, const RVertex &b, const RVertex &c) {
+    const bool have_color = a.has_color || b.has_color || c.has_color;
+    std::uint32_t ca = 0xFFFFFFFFu, cb = 0xFFFFFFFFu, cc = 0xFFFFFFFFu;
+    if (have_color) {
+        if (a.has_color) ca = pack_rgba(a.color);
+        if (b.has_color) cb = pack_rgba(b.color);
+        if (c.has_color) cc = pack_rgba(c.color);
+    } else if (ctx.use_ambient) {
+        ca = cb = cc = pack_rgba(ctx.ambient);
+    }
+    GpuDrawState st = ctx.gstate;
+    if (!(a.has_uv || b.has_uv || c.has_uv)) st.texture = 0;
+    const GpuVertex tri[3] = {gpu_vertex(ctx, a, ca), gpu_vertex(ctx, b, cb),
+                              gpu_vertex(ctx, c, cc)};
+    ctx.gpu->draw_triangles(st, tri, 3u);
+    ++g_stats.triangles;
+}
+
+void gpu_line(DrawContext &ctx, const RVertex &a, const RVertex &b) {
+    // Linea de 1 pixel como un quad fino.
+    float dx = b.x - a.x, dy = b.y - a.y;
+    const float len = std::sqrt(dx * dx + dy * dy);
+    if (len < 1.0e-6f) dx = 1.0f, dy = 0.0f;
+    else dx /= len, dy /= len;
+    const float nx = -dy * 0.5f, ny = dx * 0.5f;
+    RVertex p0 = a, p1 = a, p2 = b, p3 = b;
+    p0.x += nx; p0.y += ny; p1.x -= nx; p1.y -= ny;
+    p2.x += nx; p2.y += ny; p3.x -= nx; p3.y -= ny;
+    gpu_triangle(ctx, p0, p1, p2);
+    gpu_triangle(ctx, p1, p3, p2);
+}
+
+void gpu_point(DrawContext &ctx, const RVertex &v) {
+    RVertex p0 = v, p1 = v, p2 = v, p3 = v;
+    p1.x += 1.0f; p2.y += 1.0f; p3.x += 1.0f; p3.y += 1.0f;
+    gpu_triangle(ctx, p0, p1, p2);
+    gpu_triangle(ctx, p1, p3, p2);
+}
+
 void raster_triangle(DrawContext &ctx, const RVertex &a, const RVertex &b,
                      const RVertex &c) {
+    if (ctx.gpu != nullptr) {
+        gpu_triangle(ctx, a, b, c);
+        return;
+    }
     Target &target = *ctx.target;
     const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
     if (!std::isfinite(area) || std::fabs(area) < 1.0e-6f) {
@@ -691,6 +819,10 @@ void raster_triangle(DrawContext &ctx, const RVertex &a, const RVertex &b,
 }
 
 void raster_line(DrawContext &ctx, const RVertex &a, const RVertex &b) {
+    if (ctx.gpu != nullptr) {
+        gpu_line(ctx, a, b);
+        return;
+    }
     const float dx = b.x - a.x;
     const float dy = b.y - a.y;
     const int steps = static_cast<int>(std::ceil(std::max(std::fabs(dx),
@@ -723,6 +855,10 @@ void raster_line(DrawContext &ctx, const RVertex &a, const RVertex &b) {
 }
 
 void raster_point(DrawContext &ctx, const RVertex &v) {
+    if (ctx.gpu != nullptr) {
+        gpu_point(ctx, v);
+        return;
+    }
     std::uint32_t pixel = 0;
     if (resolve_fragment(ctx, v, v, v, 1.0f, 0.0f, 0.0f, pixel))
         write_pixel(*ctx.target, static_cast<int>(std::floor(v.x)),
@@ -1017,6 +1153,9 @@ void ge_raster_set_memory_reader(GeMemoryReader reader, void *user) {
 
 const GeRasterStats &ge_raster_last_stats() { return g_stats; }
 
+void ge_raster_set_gpu(GpuBackend *gpu) { g_gpu = gpu; }
+GpuBackend *ge_raster_gpu() { return g_gpu; }
+
 void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                     std::uint32_t fb_addr, std::uint32_t fb_stride,
                     std::uint32_t fb_format, std::uint8_t *vram,
@@ -1052,6 +1191,9 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
     ctx.cfg = &cfg;
     ctx.target = &target;
     ctx.debug = cfg.debug_colors;
+    if (g_gpu != nullptr && !cfg.debug_colors) {
+        ctx.gpu = g_gpu;
+    }
     bool flat_override = cfg.have_flat;
     Color8 flat = cfg.flat;
     g_stats.used_debug_color = false;
@@ -1064,6 +1206,8 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
     std::uint32_t vaddr = guest_address_for(regs[0x01] & 0x00FFFFFFu);
     std::uint32_t iaddr = 0u;
     TextureCache texture_cache;
+    GpuTexCache gpu_cache;
+    std::uint32_t gpu_key = 0xFFFFFFFFu;
     std::vector<RVertex> vertices;
     std::vector<std::uint32_t> colors_seen;
     const bool trace = std::getenv("PES6_GE_RASTER_TRACE") != nullptr;
@@ -1171,9 +1315,17 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                 sampler.wrap_u = (wrap & 1u) != 0u ? 1u : 0u;
                 sampler.wrap_v = (wrap & 0x100u) != 0u ? 1u : 0u;
                 sampler.linear = ((regs[0xC6] & 1u) != 0u) || ((regs[0xC6] & 0x100u) != 0u);
+                bool tex_ready = false;
+                std::uint32_t gpu_tex = 0;
                 if (texture.valid) {
-                    if (prepare_texture(texture, texture_cache)) {
+                    if (ctx.gpu != nullptr) {
+                        gpu_tex = gpu_texture_handle(texture, gpu_cache);
+                        tex_ready = gpu_tex != 0u;
+                    } else if (prepare_texture(texture, texture_cache)) {
                         sampler.rgba = &texture_cache.rgba;
+                        tex_ready = true;
+                    }
+                    if (tex_ready) {
                         g_stats.textured_primitives++;
                         g_stats.used_texture_color = true;
                         if (g_stats.texture_width == 0u) {
@@ -1241,11 +1393,11 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                 if (colored != 0u) {
                     g_stats.colored_primitives++;
                     g_stats.used_vertex_color = true;
-                } else if (sampler.rgba == nullptr) {
+                } else if (!tex_ready) {
                     g_stats.uncolored_primitives++;
                 }
 
-                ctx.use_texture = sampler.rgba != nullptr;
+                ctx.use_texture = tex_ready;
                 ctx.sampler = sampler;
                 ctx.use_ambient = true;
                 ctx.ambient = Color8{static_cast<std::uint8_t>(regs[0x55] & 0xFFu),
@@ -1259,6 +1411,56 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                     for (auto &v : vertices) {
                         v.color = flat;
                         v.has_color = true;
+                    }
+                }
+                if (ctx.gpu != nullptr) {
+                    // Destino: el buffer de dibujo del propio GE (FBP/FBW/PSM). Si
+                    // la lista no lo fijo, se usa el framebuffer de pantalla.
+                    std::uint32_t key = fb_addr, stride_px = fb_stride, fmt = fb_format;
+                    if ((regs[0x9D] & 0xFFFFu) != 0u) {
+                        const std::uint32_t full = (regs[0x9C] & 0x00FFFFFFu) |
+                                                   ((regs[0x9D] & 0x00FF0000u) << 8u);
+                        const std::uint32_t canon = full & 0x1FFFFFFFu;
+                        if (canon >= 0x04000000u && canon < 0x04800000u) key = canon - 0x04000000u;
+                        else if (canon >= 0x08000000u && canon < 0x0A000000u) key = canon - 0x08000000u;
+                        stride_px = regs[0x9D] & 0xFFFFu;
+                        fmt = regs[0xD2] & 3u;
+                    }
+                    if (key != gpu_key) {
+                        g_gpu->begin_target(key, stride_px, fmt);
+                        gpu_key = key;
+                    }
+                    GpuDrawState &gs = ctx.gstate;
+                    gs = GpuDrawState{};
+                    const bool clear_mode = (regs[0xD3] & 1u) != 0u;
+                    gs.texture = (tex_ready && !clear_mode) ? gpu_tex : 0u;
+                    ctx.gtex_w = texture.width;
+                    ctx.gtex_h = texture.height;
+                    const std::uint32_t tfunc = regs[0xC9] & 7u;
+                    gs.tex_func = static_cast<std::uint8_t>(tfunc <= 4u ? tfunc : 0u);
+                    gs.tex_alpha = true;  // como la ruta CPU (alfa de textura siempre)
+                    gs.tex_env = regs[0xCA] & 0x00FFFFFFu;
+                    gs.clamp_u = (regs[0xC7] & 1u) != 0u;
+                    gs.clamp_v = (regs[0xC7] & 0x100u) != 0u;
+                    gs.linear = (regs[0xC6] & 1u) != 0u;
+                    if (!clear_mode) {
+                        gs.blend = (regs[0x21] & 1u) != 0u;
+                        gs.blend_src = static_cast<std::uint8_t>(regs[0xDF] & 0xFu);
+                        gs.blend_dst = static_cast<std::uint8_t>((regs[0xDF] >> 4u) & 0xFu);
+                        gs.blend_eq = static_cast<std::uint8_t>((regs[0xDF] >> 8u) & 7u);
+                        gs.blend_fix_a = regs[0xE0] & 0x00FFFFFFu;
+                        gs.blend_fix_b = regs[0xE1] & 0x00FFFFFFu;
+                        gs.alpha_test = (regs[0x22] & 1u) != 0u;
+                        gs.atest_func = static_cast<std::uint8_t>(regs[0xDB] & 7u);
+                        gs.atest_ref = static_cast<std::uint8_t>((regs[0xDB] >> 8u) & 0xFFu);
+                    }
+                    const std::int32_t sx0 = static_cast<std::int32_t>(regs[0xD4] & 0x3FFu);
+                    const std::int32_t sy0 = static_cast<std::int32_t>((regs[0xD4] >> 10u) & 0x3FFu);
+                    const std::int32_t sx1 = static_cast<std::int32_t>(regs[0xD5] & 0x3FFu);
+                    const std::int32_t sy1 = static_cast<std::int32_t>((regs[0xD5] >> 10u) & 0x3FFu);
+                    if (sx1 > sx0 && sy1 > sy0 && !(sx0 == 0 && sy0 == 0 && sx1 >= 479 && sy1 >= 271)) {
+                        gs.scissor = true;
+                        gs.sc_x0 = sx0; gs.sc_y0 = sy0; gs.sc_x1 = sx1; gs.sc_y1 = sy1;
                     }
                 }
                 draw_primitive(ctx, type, vertices);
