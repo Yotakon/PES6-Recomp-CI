@@ -48,7 +48,9 @@ bool Presenter::init(std::uint32_t width, std::uint32_t height,
     // GE por GPU (PES6_GE_GPU=0 lo desactiva). Resolucion interna x PES6_GE_SCALE.
     const char *gpu_env = std::getenv("PES6_GE_GPU");
     if (vk_->has_swapchain() && !(gpu_env != nullptr && gpu_env[0] == '0')) {
-        std::uint32_t scale = 2u;
+        // Por defecto 1x (512x272): 2x cuadruplica pixeles y en movil es caro
+        // para los 60 FPS. PES6_GE_SCALE=2..4 sube la resolucion interna.
+        std::uint32_t scale = 1u;
         if (const char *sc = std::getenv("PES6_GE_SCALE")) {
             const long parsed = std::strtol(sc, nullptr, 10);
             if (parsed >= 1 && parsed <= 4) scale = static_cast<std::uint32_t>(parsed);

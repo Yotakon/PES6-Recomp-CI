@@ -691,8 +691,8 @@ Objetivo: acercar el raster al color real del juego. Codigo:
   heuristica que los decodificaba como RGBA4444 era incorrecta y se elimino.
 - Orden real de canales (PSP): 565 `BBBBBGGGGGGRRRRR`, 5551
   `ABBBBBGGGGGRRRRR`, 4444 `AAAABBBBGGGGRRRR`, 8888 bytes RGBA. El
-  `Presenter` usa ahora `decode_ge16/decode_ge32`; `decode16` se conserva por
-  compatibilidad con sus pruebas sinteticas.
+  `Presenter` usa ahora `decode_ge16/decode_ge32`; `decode16` (orden de canales
+  antiguo) se elimino al corregir `convert_texture`.
 - CMODE sigue a `sceGuClutMode`: formato en bits 0-1, shift en 2-6, mascara en
   8-15 y `csa` (inicio) en 16-20. El indice es
   `((raw >> shift) & mask) | (csa << 4)`, con tope 0x1FF (16 bits) o 0xFF
@@ -933,6 +933,29 @@ Reglas nuevas:
   decodificador y no el GE.
 - `PES6_PRESENT_TRACE=1` registra la decision por frame.
 
+## GE: TWRAP y orden de canales (2026-12-08)
+
+- `0xC7` TWRAP se lee ahora completo: bits 0-1 modo U y bits 8-9 modo V
+  (0 repetir, 1 clamp, 2 espejo; 3 reservado se trata como clamp). Antes solo
+  se miraba el bit 0 de cada eje, asi que el espejo se degradaba a repetir.
+  Helpers puros en `src/ge/ge_gpu.hpp` (`twrap_u`, `twrap_v`, `wrap_coord`) que
+  comparten la ruta CPU (`ge_raster.cpp`) y la GPU (`ge_gpu_vk.cpp`).
+- `GpuDrawState` gana `wrap_u`/`wrap_v` y conserva `clamp_u`/`clamp_v`: si
+  `wrap_*` queda a 0 se usa el clamp de siempre, de modo que el estado sin
+  TWRAP no cambia. El backend Vulkan crea 8 samplers base (repetir/clamp x
+  filtro, indices 0-7 intactos) y 10 mas con espejo en algun eje
+  (`VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT`). La clave del descriptor pasa a
+  5 bits de sampler.
+- `ge_formats.cpp`: `convert_texture()` usaba `decode16()` (R en los bits
+  altos, orden equivocado) para los texeles de 16 bits y para la CLUT; ahora
+  usa `decode_ge16()` (orden PSP: R en los bits bajos). `decode16()` se
+  elimina para no dejar una API que devuelva colores con los canales
+  cambiados.
+- `ge_formats_test`: patrones 565/5551/4444 con bits conocidos (R en el canal
+  R, azul en B), `convert_texture` rojo/azul y CLUT4 en orden GE, y pruebas de
+  `twrap_u`/`twrap_v`/`wrap_coord` (repetir, clamp y espejo). `ctest` 7/7 en
+  `build/gecheck`.
+
 ## GE: texto fantasma / desdibujado al cerrar ventanas (2026-12-08)
 
 El shader del GE descartaba todo pixel con alfa 0 (`if (c.a <= 0.0) discard`).
@@ -945,3 +968,9 @@ texto fantasma y aspecto de desdibujado en las transiciones.
   alpha test cuando el juego lo habilita.
 - Efecto lateral esperado: los sprites con texeles transparentes y blend
   deshabilitado se dibujan como el hardware (caja), igual que la ruta CPU.
+
+## GE: escala interna 1x por defecto (2026-12-08)
+
+`PES6_GE_SCALE` estaba a 2 por defecto (1024x544 internos, 4x pixeles). En el
+movil eso pesa demasiado para 60 FPS, asi que el defecto pasa a **1**
+(512x272); `PES6_GE_SCALE=2..4` sigue disponible para calidad.
