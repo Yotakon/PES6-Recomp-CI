@@ -29,7 +29,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../../.." || exit 1
 
 AFS=${AFS:-assets/pes6_over.afs}
-SPAN=${SPAN:-0x2000}
+SPAN=${SPAN:-0x20000}
 OVL=${1:-}
 OUT=profiles/pes6/overlays/generated
 BIN=${PSP_RECOMP:-build/psprecomp/psp_recomp}
