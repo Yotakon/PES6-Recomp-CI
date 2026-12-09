@@ -1,0 +1,16 @@
+PES6-Recomp - port nativo de Pro Evolution Soccer 6 (PSP, ULES00476)
+
+Copyright (c) 2026 Yotakon
+
+Este proyecto se distribuye bajo GNU GPL-3.0 (ver LICENSE).
+
+Componentes y referencias de terceros:
+- psprecomp (https://github.com/sp00nznet/psprecomp), licencia MIT.
+  Se usa como emisor/recompilador y runtime base; su aviso MIT se conserva en
+  third_party/PSPRecomp/LICENSE.
+- PES6ANDROIDPORT (https://github.com/haveniiii/PES6ANDROIDPORT), GPL-3.0.
+  Referencia de comportamiento y estructura; el codigo derivado de el queda
+  cubierto por GPL-3.0.
+- pspdecrypt (https://github.com/John-K/pspdecrypt), GPL-3.0.
+- Los datos del juego (ISO, texturas, audio) no se distribuyen: cada usuario
+  aporta su propia copia. Pro Evolution Soccer es marca de Konami.

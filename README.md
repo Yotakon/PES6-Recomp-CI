@@ -151,3 +151,7 @@ GPL-3.0 (ver [LICENSE](LICENSE)), heredada de PES6ANDROIDPORT. Las adiciones pro
 de este fork se publican bajo la misma licencia. `tools/descifrar_eboot.sh` compila
 [pspdecrypt](https://github.com/John-K/pspdecrypt) como herramienta externa; no
 se distribuye su código ni binario en este repositorio.
+
+## Licencia
+
+GPL-3.0 (ver `LICENSE` y `NOTICE`).
