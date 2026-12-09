@@ -205,7 +205,7 @@ if(PES6_ANDROID_HAS_GAME)
         # Overlays a -O0: a -O1 las unidades de 128 KB no compilan en el runner.
         # Volveran a -O1 cuando cada unidad sea una funcion.
         set_source_files_properties(${PES6_OVL_AOT} PROPERTIES COMPILE_OPTIONS
-            "-O0;-g0")
+            "${PES6_AOT_OPT};-g0")
     endif()
     set_source_files_properties(
         "${PES6_PROFILE_DIR}/host/resume_stubs.cpp" PROPERTIES COMPILE_OPTIONS
