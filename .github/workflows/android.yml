@@ -216,22 +216,27 @@ jobs:
           find src profiles/pes6/host \( -name '*.h' -o -name '*.hpp' \) -exec touch -d "$old" {} +
           touch -d "$old" android/app/src/main/cpp/CMakeLists.txt android/app/build.gradle.kts
 
+      - name: Diagnostico de cache y maquina
+        run: |
+          echo "::notice title=cache-aot::cache-hit='${{ steps.cache-aot.outputs.cache-hit }}' clave=${{ steps.aot-key.outputs.key }}"
+          echo "::notice title=maquina::nproc=$(nproc) mem=$(free -g | awk '/Mem:/{print $2}')GB .cxx=$(du -sh android/app/.cxx 2>/dev/null | cut -f1)"
+
       - name: Compilar APK
         timeout-minutes: 150
         env:
           KEYSTORE_FILE: ${{ github.workspace }}/android/keystore/pes6recomp.jks
           # versionCode = numero de run; versionName = 1.0.<run>
           PES6_BUILD_NUMBER: ${{ env.BN }}
-          # El corpus AOT (233 unidades) puede agotar 7 GB con demasiados
-          # procesos; -j2 igual que build-corpus.
-          CMAKE_BUILD_PARALLEL_LEVEL: 2
+          # Repo publico: runner de 4 nucleos y 16 GB, asi que -j4 (antes -j2
+          # por los 7 GB de los runners privados). Si hubiera OOM, volver a 2.
+          CMAKE_BUILD_PARALLEL_LEVEL: 4
         run: |
           if [ -f android/keystore/pes6recomp.jks ]; then
             gradle -p android assembleRelease --no-daemon --console=plain \
-              --max-workers=2
+              --max-workers=4
           else
             gradle -p android assembleDebug --no-daemon --console=plain \
-              --max-workers=2
+              --max-workers=4
           fi
 
       - name: Verificar APK jugable
