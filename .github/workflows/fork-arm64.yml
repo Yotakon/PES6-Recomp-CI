@@ -23,9 +23,6 @@ jobs:
       PRIV_REPO: Yotakon/PES6-Recomp
       GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
     steps:
-      - name: Swap
-        run: sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
-
       - name: Liberar disco
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
 
