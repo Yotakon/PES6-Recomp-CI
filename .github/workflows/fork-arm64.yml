@@ -37,6 +37,18 @@ jobs:
           path: fork
           submodules: false
 
+      # Version 1.0.N: N sube en cada compilacion (siguiente al mayor tag fork-v1.0.N del repo privado).
+      - name: Version
+        id: ver
+        run: |
+          set -euo pipefail
+          last=$(gh release list -R "$PRIV_REPO" --limit 200 --json tagName --jq '.[].tagName' \
+                 | sed -n 's/^fork-v1\.0\.\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          n=$(( ${last:-0} + 1 ))
+          echo "1.0.$n" > fork/VERSION
+          echo "v=1.0.$n" >> "$GITHUB_OUTPUT"
+          echo "Version: 1.0.$n"
+
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
 
@@ -143,9 +155,17 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           path: out/*.apk
 
-      - name: Publicar en release privado
+      # Un release por version (no se borran los anteriores), siempre en el repo privado.
+      - name: Publicar release versionado (privado)
+        env:
+          REF: ${{ inputs.ref }}
+          V: ${{ steps.ver.outputs.v }}
         run: |
           set -euo pipefail
-          gh release view apk-arm64 -R "$PRIV_REPO" >/dev/null 2>&1 || gh release create apk-arm64 -R "$PRIV_REPO" -t "APK ARM64" -n "APK arm64-v8a del fork (privado: contiene codigo derivado del juego)"
-          gh release delete-asset apk-arm64 PES6-arm64.apk -R "$PRIV_REPO" -y 2>/dev/null || true
-          gh release upload apk-arm64 out/*.apk -R "$PRIV_REPO" --clobber
+          sha=$(git -C fork rev-parse --short HEAD)
+          tag="fork-v${V}"
+          gh release delete "$tag" -R "$PRIV_REPO" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" "out/PES6-Recomp-${V}.apk" -R "$PRIV_REPO" \
+            --title "PES6 Recomp ${V}" \
+            --notes "APK Android ARM64 ${V} del fork Yotakon/PES6-RECOMP-PSP, rama ${REF}, commit ${sha}. Vulkan=${{ inputs.vulkan }}. Generado por fork-arm64 (PES6-Recomp-CI)." \
+            --target main
