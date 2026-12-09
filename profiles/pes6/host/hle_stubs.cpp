@@ -68,7 +68,8 @@ void register_pes6_hle(Runtime &rt) {
     });
     rt.register_hle("sceDisplay", 0xDBA6C4C4u, [](Runtime &, AllegrexContext &ctx) {
         log_hle("sceDisplay", 0xDBA6C4C4u, "sceDisplayGetFramePerSec");
-        ctx.gpr[2] = 0u;
+        ctx.fpr[0] = 59.94005994f;
+        ctx.gpr[2] = 60u;
     });
     rt.register_hle("sceDisplay", 0xEEDA2E54u, [](Runtime &, AllegrexContext &ctx) {
         log_hle("sceDisplay", 0xEEDA2E54u, "sceDisplayGetFrameBuf");

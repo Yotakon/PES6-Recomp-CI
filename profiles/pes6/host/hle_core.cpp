@@ -426,13 +426,22 @@ std::uint32_t g_framebuf_width = 0;
 std::uint32_t g_framebuf_format = 0;
 std::uint32_t g_display_mode = 0;
 
+// El vblank es una rejilla fija (epoca + n*T), como en la consola: todos los
+// hilos que esperan en el mismo frame despiertan en el MISMO borde, y GetVcount
+// devuelve el numero de ese borde. El juego decide con el (GetVcount tras el
+// WaitVblank: si solo paso un vblank desde el frame anterior espera otro) si va a
+// 60 o a 30 FPS, asi que ambos deben salir de la misma rejilla.
+std::uint64_t g_vblank_epoch_us = 0;
+std::uint64_t vblank_epoca(std::uint64_t now) {
+    if (g_vblank_epoch_us == 0) g_vblank_epoch_us = now;
+    return g_vblank_epoch_us;
+}
+std::uint64_t vblank_actual(std::uint64_t now) {
+    return (now - vblank_epoca(now)) / kFrameUs;
+}
 std::uint64_t siguiente_vblank() {
     const std::uint64_t now = now_us();
-    if (g_frame_next_us <= now) {
-        g_frame_next_us = now + kFrameUs;
-    } else {
-        g_frame_next_us += kFrameUs;
-    }
+    g_frame_next_us = vblank_epoca(now) + (vblank_actual(now) + 1u) * kFrameUs;
     return g_frame_next_us;
 }
 struct ThreadInfo {
@@ -2053,7 +2062,7 @@ void pes6_install_core_hle(Runtime &rt) {
     // 0x9C6EAAD7 GetVcount: contador de vblank sin bloquear. El juego lo sondea
     // esperando que cambie; devolver 0 fijo (y dormir) lo dejaba en bucle.
     rt.register_hle("sceDisplay", 0x9C6EAAD7u, [](Runtime &, AllegrexContext &c) {
-        ret0(c, static_cast<std::uint32_t>(now_us() / kFrameUs));
+        ret0(c, static_cast<std::uint32_t>(vblank_actual(now_us())));
     });
     rt.register_hle("sceDisplay", 0x773DD3A3u, [](Runtime &, AllegrexContext &c) { ret0(c, 0u); });  // GetCurrentHcount
     // GetFrameBuf(topaddr*, bufferwidth*, pixelformat*, reserved*)
@@ -2066,7 +2075,12 @@ void pes6_install_core_hle(Runtime &rt) {
         }
         ret0(c);
     });
-    rt.register_hle("sceDisplay", 0xDBA6C4C4u, [](Runtime &, AllegrexContext &c) { ret0(c, 60u); });  // GetFramePerSec
+    // La PSP devuelve un float en $f0 (59.94); el juego calcula con el su
+    // temporizacion de video (90000 / fps), asi que v0 solo no basta.
+    rt.register_hle("sceDisplay", 0xDBA6C4C4u, [](Runtime &, AllegrexContext &c) {
+        c.fpr[0] = 59.94005994f;
+        ret0(c, 60u);
+    });  // GetFramePerSec
 
     // ---- ficheros ----------------------------------------------------------
     rt.register_hle("IoFileMgrForUser", 0x109F50BCu, [](Runtime &rt, AllegrexContext &c) {
