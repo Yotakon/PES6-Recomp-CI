@@ -351,6 +351,7 @@ struct HostThread {
     std::uint32_t entry{};
     psprecomp::AllegrexContext ctx{};
     bool ready{false};
+    std::uint64_t corridas{0};  // veces que el scheduler le dio turno
     bool dead{false};
     bool blocked{false};
     bool is_delay{false};
@@ -720,9 +721,11 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             }
             for (const auto &t : threads) {
                 if (t.dead) continue;
-                std::fprintf(stderr, "[seq]   hilo uid=%u pc=%08X %s%s\n", t.uid,
-                             t.ctx.pc, t.blocked ? "bloqueado" : "listo",
-                             t.blocked && t.is_delay ? "(delay)" : "");
+                std::fprintf(stderr, "[seq]   hilo uid=%u pc=%08X %s%s clave=%u listo=%d corridas=%llu\n",
+                             t.uid, t.ctx.pc, t.blocked ? "bloqueado" : "listo",
+                             t.blocked && t.is_delay ? "(delay)" : "",
+                             psprecomp::pes6_thread_prio(t.uid), t.ready ? 1 : 0,
+                             static_cast<unsigned long long>(t.corridas));
             }
         }
     }
@@ -780,6 +783,7 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
     }
     game.next = static_cast<std::size_t>(chosen) + 1;
     auto &thread = threads[static_cast<std::size_t>(chosen)];
+    ++thread.corridas;
 
     static const std::uint64_t slice = [] {
         const char *env = std::getenv("PES6_SLICE_DISPATCH");

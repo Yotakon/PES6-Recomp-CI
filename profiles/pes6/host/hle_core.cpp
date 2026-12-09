@@ -1626,6 +1626,8 @@ void install_thread_extras(Runtime &rt) {
                 c.gpr[2] = 0x8002012Eu;  // timeout 0 y el hilo sigue vivo
                 return;
             }
+            std::fprintf(stderr, "[hle] WaitThreadEnd hilo=%d espera uid=%u (ra=0x%08X)\n",
+                         runtime_thread_uid(), uid, c.gpr[31]);
             g_thread_end_waiters[uid].push_back(
                 static_cast<std::uint32_t>(runtime_thread_uid()));
             g_block = {true, false, 0u, 0u,
