@@ -25,7 +25,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      PRIV_REPO: Yotakon/PES6-Recomp
+      PRIV_REPO: Yotakon/PES6-Recomp           # solo datos del build (ELF/ISO); no se publica nada aqui
+      PUB_REPO: Yotakon/PES6-RECOMP-PSP        # los APK se publican aqui (el repo del fork)
       GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
     steps:
       - name: Liberar disco
@@ -42,14 +43,14 @@ jobs:
           path: fork
           submodules: false
 
-      # Version 1.0.N: N sube en cada compilacion (siguiente al mayor tag fork-v1.0.N del repo privado).
+      # Version 1.0.N desde 1.0.0: N = siguiente al mayor tag v1.0.N del repo del fork (si no hay ninguno, 1.0.0).
       - name: Version
         id: ver
         run: |
           set -euo pipefail
-          last=$(gh release list -R "$PRIV_REPO" --limit 200 --json tagName --jq '.[].tagName' \
-                 | sed -n 's/^fork-v1\.0\.\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
-          n=$(( ${last:-0} + 1 ))
+          last=$(gh release list -R "$PUB_REPO" --limit 200 --json tagName --jq '.[].tagName' \
+                 | sed -n 's/^v1\.0\.\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          if [ -z "$last" ]; then n=0; else n=$(( last + 1 )); fi
           echo "1.0.$n" > fork/VERSION
           echo "v=1.0.$n" >> "$GITHUB_OUTPUT"
           echo "Version: 1.0.$n"
@@ -160,14 +161,14 @@ jobs:
           sed -i -E 's/(cmake --build [^|;&]*) -j$/\1 -j3/' tools/android_build.sh
           grep -n "cmake --build" tools/android_build.sh
 
-      # La misma clave de firma que el repo publico (secreto unico ANDROID_KEY): asi cada
-      # version se instala sobre la anterior. Sin el secreto se firma con la clave debug.
+      # Clave de firma de la serie 1.0.x (secreto ANDROID_KEY_V1): cada version se instala sobre la
+      # anterior. Es obligatoria: sin el secreto la corrida falla (nunca se firma con la clave debug).
       - name: Clave de firma (ANDROID_KEY)
         env:
-          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY_V1 }}
         run: |
           set -euo pipefail
-          if [ -z "$ANDROID_KEY" ]; then echo "::error::falta el secret ANDROID_KEY: el APK debe firmarse con la clave del proyecto"; exit 1; fi
+          if [ -z "$ANDROID_KEY" ]; then echo "::error::falta el secret ANDROID_KEY_V1: el APK debe firmarse con la clave de la 1.0.0"; exit 1; fi
           printf '%s' "$ANDROID_KEY" | base64 -d > /tmp/android_key.json
           python3 - <<'PY'
           import base64, json, os
@@ -264,8 +265,9 @@ jobs:
           echo "::error::El fork cambio durante la corrida (compilando ${built:0:7}, ahora ${last:0:7}). Corrida descartada: vuelve a lanzarla para compilar lo ultimo."
           exit 1
 
-      # Un release por version (no se borran los anteriores), siempre en el repo privado.
-      - name: Publicar release versionado (privado)
+      # Un release por version (no se borran los anteriores), en el repo del fork. El APK no lleva datos del
+      # juego (android_build.sh lo comprueba), asi que puede ser publico.
+      - name: Publicar release versionado (repo del fork)
         env:
           REF: ${{ inputs.ref }}
           V: ${{ steps.ver.outputs.v }}
@@ -274,14 +276,14 @@ jobs:
           sha=$(git -C fork rev-parse --short HEAD)
           # Si otra corrida publico esa version mientras esta compilaba, no se pisa: sube a la siguiente libre.
           n=${V##*.}
-          while gh release view "fork-v1.0.$n" -R "$PRIV_REPO" >/dev/null 2>&1; do n=$((n+1)); done
+          while gh release view "v1.0.$n" -R "$PUB_REPO" >/dev/null 2>&1; do n=$((n+1)); done
           if [ "1.0.$n" != "$V" ]; then
-            echo "::warning::fork-v${V} ya existia: se publica como 1.0.$n"
+            echo "::warning::v${V} ya existia: se publica como 1.0.$n"
             mv "out/PES6-Recomp-${V}.apk" "out/PES6-Recomp-1.0.$n.apk"
             V="1.0.$n"
           fi
-          tag="fork-v${V}"
-          gh release create "$tag" "out/PES6-Recomp-${V}.apk" -R "$PRIV_REPO" \
+          tag="v${V}"
+          gh release create "$tag" "out/PES6-Recomp-${V}.apk" -R "$PUB_REPO" \
             --title "PES6 Recomp ${V}" \
-            --notes "APK Android ARM64 ${V} del fork Yotakon/PES6-RECOMP-PSP, rama ${REF}, commit ${sha}. Vulkan=${{ inputs.vulkan }}. Generado por fork-arm64 (PES6-Recomp-CI)." \
-            --target main
+            --notes "APK Android ARM64 ${V}, rama ${REF}, commit ${sha}. Vulkan=${{ inputs.vulkan }}. Sin datos del juego: cada uno pone su ISO. Generado por fork-arm64 (PES6-Recomp-CI)." \
+            --target "$REF"
