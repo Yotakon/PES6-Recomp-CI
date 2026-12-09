@@ -177,12 +177,6 @@ jobs:
           echo "name=PES6-Recomp-$V" >> "$GITHUB_OUTPUT"
           ls -l out
 
-      - name: Subir APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.apk.outputs.name }}
-          path: out/*.apk
-
       # Un release por version (no se borran los anteriores), siempre en el repo privado.
       - name: Publicar release versionado (privado)
         env:
