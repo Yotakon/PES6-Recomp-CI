@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# Una corrida a la vez: las demas esperan en cola (asi dos corridas no se pisan el numero de version).
+concurrency:
+  group: fork-arm64
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-24.04
@@ -107,6 +112,30 @@ jobs:
           python3 tools/ovl_recomp.py --jobs 3 2>&1 | tail -40
           ls build/gen_ovl 2>/dev/null | wc -l
 
+      # Si alguien hace commit en el fork mientras corre esto, la corrida se PAUSA: espera a que el
+      # fork este quieto (3 min sin cambios, maximo 20) y se descarta, porque lo compilado ya no es
+      # lo ultimo. Se vuelve a lanzar y toma el commit nuevo.
+      - name: "Vigilar commits del fork (antes de FFmpeg)"
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] && exit 0
+          built=$(git -C fork rev-parse HEAD)
+          head_of() { git ls-remote https://github.com/Yotakon/PES6-RECOMP-PSP "refs/heads/$REF" | cut -f1; }
+          now=$(head_of)
+          [ -z "$now" ] || [ "$now" = "$built" ] && exit 0
+          echo "::warning::Commit nuevo en el fork (${built:0:7} -> ${now:0:7}): corrida en pausa"
+          quiet=0; last=$now
+          for i in $(seq 1 40); do
+            sleep 30
+            cur=$(head_of)
+            if [ "$cur" = "$last" ]; then quiet=$((quiet+30)); else quiet=0; last=$cur; fi
+            [ "$quiet" -ge 180 ] && break
+          done
+          echo "::error::El fork cambio durante la corrida (compilando ${built:0:7}, ahora ${last:0:7}). Corrida descartada: vuelve a lanzarla para compilar lo ultimo."
+          exit 1
+
       - name: FFmpeg (arm64-v8a; video y musica)
         id: ffcache
         uses: actions/cache@v4
@@ -150,6 +179,30 @@ jobs:
           PY
           rm -f /tmp/android_key.json
 
+      # Si alguien hace commit en el fork mientras corre esto, la corrida se PAUSA: espera a que el
+      # fork este quieto (3 min sin cambios, maximo 20) y se descarta, porque lo compilado ya no es
+      # lo ultimo. Se vuelve a lanzar y toma el commit nuevo.
+      - name: "Vigilar commits del fork (antes del APK)"
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] && exit 0
+          built=$(git -C fork rev-parse HEAD)
+          head_of() { git ls-remote https://github.com/Yotakon/PES6-RECOMP-PSP "refs/heads/$REF" | cut -f1; }
+          now=$(head_of)
+          [ -z "$now" ] || [ "$now" = "$built" ] && exit 0
+          echo "::warning::Commit nuevo en el fork (${built:0:7} -> ${now:0:7}): corrida en pausa"
+          quiet=0; last=$now
+          for i in $(seq 1 40); do
+            sleep 30
+            cur=$(head_of)
+            if [ "$cur" = "$last" ]; then quiet=$((quiet+30)); else quiet=0; last=$cur; fi
+            [ "$quiet" -ge 180 ] && break
+          done
+          echo "::error::El fork cambio durante la corrida (compilando ${built:0:7}, ahora ${last:0:7}). Corrida descartada: vuelve a lanzarla para compilar lo ultimo."
+          exit 1
+
       - name: APK arm64-v8a
         timeout-minutes: 60
         working-directory: fork
@@ -176,6 +229,30 @@ jobs:
           cp "$(ls fork/build/android/*.apk | head -1)" "out/PES6-Recomp-$V.apk"
           echo "name=PES6-Recomp-$V" >> "$GITHUB_OUTPUT"
           ls -l out
+
+      # Si alguien hace commit en el fork mientras corre esto, la corrida se PAUSA: espera a que el
+      # fork este quieto (3 min sin cambios, maximo 20) y se descarta, porque lo compilado ya no es
+      # lo ultimo. Se vuelve a lanzar y toma el commit nuevo.
+      - name: "Vigilar commits del fork (antes de publicar)"
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] && exit 0
+          built=$(git -C fork rev-parse HEAD)
+          head_of() { git ls-remote https://github.com/Yotakon/PES6-RECOMP-PSP "refs/heads/$REF" | cut -f1; }
+          now=$(head_of)
+          [ -z "$now" ] || [ "$now" = "$built" ] && exit 0
+          echo "::warning::Commit nuevo en el fork (${built:0:7} -> ${now:0:7}): corrida en pausa"
+          quiet=0; last=$now
+          for i in $(seq 1 40); do
+            sleep 30
+            cur=$(head_of)
+            if [ "$cur" = "$last" ]; then quiet=$((quiet+30)); else quiet=0; last=$cur; fi
+            [ "$quiet" -ge 180 ] && break
+          done
+          echo "::error::El fork cambio durante la corrida (compilando ${built:0:7}, ahora ${last:0:7}). Corrida descartada: vuelve a lanzarla para compilar lo ultimo."
+          exit 1
 
       # Un release por version (no se borran los anteriores), siempre en el repo privado.
       - name: Publicar release versionado (privado)
