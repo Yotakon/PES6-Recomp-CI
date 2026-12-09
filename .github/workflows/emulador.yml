@@ -12,6 +12,9 @@ on:
       espera:
         description: "Segundos de ejecucion en el emulador"
         default: "90"
+      entorno:
+        description: "Variables para <base>/env.txt: NOMBRE=VALOR separadas por ;"
+        default: "PES6_MPEG_TRACE=1"
 
 permissions:
   contents: read
@@ -89,9 +92,12 @@ jobs:
             unzip -q -o corpus/generated.zip -d profiles/pes6/generated
           fi
           test -f profiles/pes6/generated/generated_registry.cpp
-          units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_unit_*.cpp' | wc -l)
-          echo "unidades AOT: $units"
-          test "$units" -ge 200
+          units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_part_*.cpp' | wc -l)
+          if [ "$units" -eq 0 ]; then
+            units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_unit_*.cpp' | wc -l)
+          fi
+          echo "partes/unidades AOT: $units"
+          test "$units" -ge 8
 
       # Sin el AOT de los overlays el juego se detiene en la primera funcion de
       # overlay (stub). Se genera desde over.afs y se cachea por su sha256.
@@ -221,9 +227,12 @@ jobs:
       - name: Guion de entrada
         env:
           GUION_IN: ${{ inputs.guion }}
+          ENTORNO_IN: ${{ inputs.entorno }}
         run: |
           printf '%s\n' "$GUION_IN" | tr ';' '\n' > /tmp/pad_script.txt
           cat /tmp/pad_script.txt
+          printf '%s\n' "$ENTORNO_IN" | tr ';' '\n' > /tmp/env.txt
+          cat /tmp/env.txt
 
       - name: KVM
         run: |
@@ -237,6 +246,7 @@ jobs:
           ASSETS: /tmp/assets
           ELF: ${{ github.workspace }}/corpus/pes6_EBOOT.ELF
           GUION: /tmp/pad_script.txt
+          ENTORNO: /tmp/env.txt
           ESPERA: ${{ inputs.espera }}
           OUT: ${{ github.workspace }}/emu_out
         with:

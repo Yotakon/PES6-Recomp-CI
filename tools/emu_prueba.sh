@@ -16,7 +16,12 @@ adb shell mkdir -p /sdcard/PES6Recomp/assets
 for f in "$ASSETS"/*; do adb push "$f" /sdcard/PES6Recomp/assets/ >/dev/null; done
 adb push "$ELF" /sdcard/PES6Recomp/assets/pes6_EBOOT.ELF >/dev/null
 [ -n "${GUION:-}" ] && adb push "$GUION" /sdcard/PES6Recomp/pad_script.txt
+[ -n "${ENTORNO:-}" ] && [ -s "$ENTORNO" ] && adb push "$ENTORNO" /sdcard/PES6Recomp/env.txt
 adb shell ls -l /sdcard/PES6Recomp/assets | tee "$OUT/assets.txt"
+# Quita el dialogo del sistema "Viewing full screen" para que las capturas
+# muestren el juego y no el aviso de Android.
+adb shell settings put secure immersive_mode_confirmations confirmed 2>/dev/null || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
 adb logcat -c
 adb shell am start -n $PKG/.GameActivity
 adb logcat -v time > "$OUT/logcat.txt" 2>&1 &
@@ -39,6 +44,11 @@ if [ -f "$OUT/logs/pes6.log" ]; then
   grep -a "\[pad\]\|Parada\|parada\|\[miss\]\|modulo overlay\|PC sin recompilar\|excepcion\|\[play\]" "$OUT/logs/pes6.log" | cut -c1-220 | head -60
   echo "----- pes6.log: GPU y video -----"
   grep -a "\[gpu\]\|\[mpeg\]\|sceMpeg\|pes6.pmf" "$OUT/logs/pes6.log" | cut -c1-200 | head -40
+  echo "----- pes6.log: cadena de video (mpeg-trace, DmacMemcpy, SetFrameBuf fmt 3) -----"
+  grep -a "\[mpeg-trace\]\|\[video\]\|\[env\]\|sin decoder real\|AvcStart\|psmf" "$OUT/logs/pes6.log" | cut -c1-220 | head -60
+  echo "(origen de frames AvcDecode)"; grep -ao "src=[a-z]*" "$OUT/logs/pes6.log" | sort | uniq -c
+  echo "----- pes6.log: ritmo -----"
+  grep -a "\[fps\]" "$OUT/logs/pes6.log" | tail -20
   echo "----- pes6.log: ultimo estado de hilos -----"
   grep -a "\[seq\]   hilo\|hilo [0-9]* pc=" "$OUT/logs/pes6.log" | tail -14 | cut -c1-200
   echo "----- pes6.log: eventos (sin ruido) -----"

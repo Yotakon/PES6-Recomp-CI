@@ -4,5 +4,6 @@ layout(binding = 0) uniform sampler2D tex;
 layout(location = 0) out vec4 color;
 
 void main() {
-    color = texture(tex, uv);
+    // Presentacion opaca: el alfa del framebuffer no se muestra en la PSP.
+    color = vec4(texture(tex, uv).rgb, 1.0);
 }

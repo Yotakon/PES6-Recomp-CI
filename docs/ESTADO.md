@@ -9,17 +9,18 @@ Auditoria de la cadena completa sobre el ELF local (`ULES00476`, SHA-256
 | --- | --- | --- |
 | 0. Herramientas | Hecha | Descifrado, ELF, overlays e imports |
 | 1. Cargador | Hecha | Imagen de 21 MB en direcciones reales |
-| 2. AOT del ELF principal | En curso | 4.421 funciones (234 unidades); 233 candidatos verificados; faltan 870 solo-prólogo; AOT de los 23 overlays generado y compilado en el APK por CI |
+| 2. AOT del ELF principal | En curso | 4.421 funciones, una unidad AOT por función agrupadas en 17 partes `generated_part_NNNN.cpp` (ver «Corpus AOT por función»); 233 candidatos verificados; faltan 870 solo-prólogo; AOT de los 23 overlays generado y compilado en el APK por CI |
 | 3. Runtime/HLE | En curso | 229 stubs + 31 core + ModuleMgr, sceUtility y sceMpeg reales |
-| 4. GE | En curso | Decodificador, raster CPU de depuración y `Presenter` Vulkan con swapchain Android (presenta la VRAM del guest); falta el renderizado real (matrices, blending, depth, texturas T16/T32/DXT) |
+| 4. GE | En curso | Backend por GPU (`ge_raster` entrega triángulos, `ge_gpu_vk` dibuja en Vulkan con caché de pipelines y texturas, `Presenter` presenta sin pasar por CPU): frame 1:1 con el oráculo, presentación 16:9, texturas 565/5551/4444/8888/CLUT, TWRAP y alpha test; la ruta CPU (`PES6_GE_GPU=0`) queda de depuración. Falta ritmo correcto (menús 60, partido 30 FPS) y transiciones de ventana |
 | 5. Audio | En curso | sceAudio + sceSasCore con PCM real y salida AAudio; ATRAC3+ silencioso |
 | 6. Video | En curso | sceMpeg decodifica H.264 de `assets/pes6.pmf` con AMediaCodec + AImageReader (RGBA8888 al buffer del guest); demuxer PSMF probado contra ffmpeg (2.698 AU = 2.698 frames). Audio ATRAC3+ del PMF (stream 0xBD, AU de 8+744 B) decodificado a PCM con el decoder de PPSSPP, verificado contra ffmpeg (diferencia media 0,5 sobre RMS 2.677); `sceMpegAtracDecode` entrega 2048 muestras por AU. Sin probar en dispositivo; fallback a frames/silencio |
 | 7. Host Android | En curso | App 1.0.0 (SDL3, Vulkan, touch, ISO/carpeta) en un release por build (`app-v1.0.<run>`); corpus solo en CI; arranca en moto g100 sin caerse, aún no jugable |
 
 El proyecto ya es un port que arranca (2026-12-07): HLE de plataforma casi
 cerrado, corpus y overlays compilados en el APK y host Android funcional. Lo que
-separa del juego jugable es el GE (solo raster CPU de depuración), verificar los
-overlays en dispositivo, el mando fisico y llegar al menu.
+separa del juego jugable es el ritmo de frames (menús a 60 FPS y partido a 30,
+medido con `[fps]`/`[perf]`), las transiciones de ventana, verificar los
+overlays en dispositivo y el mando fisico. El GE ya dibuja por GPU (2026-12-09).
 
 ## Resumen de pendientes (2026-12-07)
 

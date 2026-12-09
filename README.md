@@ -33,7 +33,7 @@ un rasterizador por CPU de depuración y falta verificar el montaje de overlays
 en dispositivo.
 
 - **Corpus AOT**: ELF principal con 4.420 funciones base (4.654 con los 233
-  candidatos verificados, 62 % de `.text`) en 234 unidades, y AOT de los 23
+  candidatos verificados, 62 % de `.text`) en una unidad por función (17 partes `generated_part_*.cpp`), y AOT de los 23
   overlays con código (34.980 funciones). Todo se genera y compila en CI; el
   APK ya enlaza el corpus principal y el de overlays.
 - **HLE**: 229 imports con nombre (175 resueltos con la tabla de NID de PPSSPP) y

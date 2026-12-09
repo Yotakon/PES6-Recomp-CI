@@ -29,7 +29,8 @@ std::uint16_t pack5551(std::uint32_t r, std::uint32_t g, std::uint32_t b,
 }  // namespace
 
 int main() {
-    constexpr std::uint32_t kWidth = 512, kHeight = 272, kStride = 512;
+    // Visible 480x272 dentro de un buffer de stride 512 (como la PSP).
+    constexpr std::uint32_t kWidth = 480, kHeight = 272, kStride = 512;
     std::vector<std::uint8_t> vram(2u * 1024u * 1024u, 0);
     const std::uint16_t red = pack5551(31, 0, 0, true);
     const std::uint16_t green = pack5551(0, 31, 0, true);

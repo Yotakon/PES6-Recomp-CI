@@ -140,7 +140,10 @@ bool Presenter::present(const std::uint8_t *vram, std::size_t vram_size) {
             rgba_[dst + 0] = px[0];
             rgba_[dst + 1] = px[1];
             rgba_[dst + 2] = px[2];
-            rgba_[dst + 3] = px[3];
+            // La pantalla de la PSP ignora el alfa del framebuffer. El video
+            // llega con A=0 (como en hardware) y copiarlo dejaba la imagen del
+            // swapchain transparente: pantalla negra con el audio sonando.
+            rgba_[dst + 3] = 0xFF;
         }
     }
     bool ok = false;

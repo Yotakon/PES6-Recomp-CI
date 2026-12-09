@@ -93,7 +93,9 @@ pes6_audio_set_sink(my_sink, nullptr);
 ```
 
 Sin sink, `PES6_AUDIO_DUMP=<ruta>` vuelca PCM crudo s16le 44.100 Hz estereo
-(limite por defecto 60 s, configurable con `PES6_AUDIO_DUMP_SECONDS`). Se puede
+(limite por defecto 60 s, configurable con `PES6_AUDIO_DUMP_SECONDS`). Al
+cerrar (o con `atexit`) imprime `frames`, duracion, `pico` y `rms`, asi que un
+volcado de silencio (`pico=0`) se detecta sin analizar el fichero. Se puede
 escuchar en el PC con:
 
 ```sh
@@ -115,6 +117,15 @@ salida antes de ejecutar el juego:
   adicional.
 - `PES6_AUDIO_DEVICE=0` desactiva el dispositivo. Si `PES6_AUDIO_DUMP` esta
   definido, el volcado tiene prioridad sobre el dispositivo.
+- `PES6_AUDIO_BUFFER=<frames>` cambia la capacidad del stream (256-16384; por
+  defecto 4096). Un valor mayor absorbe mejor las pausas del emulador
+  cooperativo; uno menor reduce latencia.
+- `PES6_AUDIO_LOW_LATENCY=1` pide `AAUDIO_PERFORMANCE_MODE_LOW_LATENCY`. Solo
+  para probar latencia: en el moto g el modo estandar es mas estable.
+- `PES6_AUDIO_STATS=1` imprime cada 5 s `frames`, `pico`, `rms` y
+  `descartes` del sink real. Separa "el juego no emite audio" (frames=0 o
+  pico=0) de "AAudio descarta bloques" (descartes>0). Al cerrar el stream
+  siempre sale un resumen (`[audio] resumen del dispositivo: ...`).
 - Si AAudio no abre el stream, el HLE sigue funcionando sin salida (o con el
   volcado) en vez de abortar.
 
@@ -219,3 +230,179 @@ reemplazar porque su fuente esta en el repositorio.
 - La decodificacion es secuencial en el hilo que llama al HLE (el hilo At3).
   Coste medido pendiente en el dispositivo; el decoder trae tablas VLC
   estaticas (~0,6 MB de BSS) que se inicializan una sola vez.
+
+## Como lo hace PPSSPP (revision 2026-12-08)
+
+Revisado el codigo actual de PPSSPP (`Core/HLE/sceAudio.cpp`,
+`Core/HLE/__sceAudio.cpp`, `Core/HLE/sceSas.cpp`). Resumen del modelo:
+
+### Mezclador y ritmo
+
+- **Modelo DMA, no de copia**: `sceAudioOutput*` solo guarda el puntero del
+  guest (`sampleAddress`) y devuelve. El mezclador es un evento de
+  `CoreTiming` cada `hwBlockSize = 64` muestras (`audioIntervalCycles`, ~1,45
+  ms) que **lee 64 muestras directamente de la RAM del guest** y las suma en
+  un buffer `s32` (`mixBuffer`). No hay copia al entregar el buffer.
+- **Empuja siempre**: `System_AudioPushSamples(mixBuffer, 64, ...)` en cada
+  tick, aunque todo este en silencio. El backend (AAudio/OpenSL/SDL) tiene su
+  propio resampler asincrono y descarta si va sobrado; nunca bloquea al
+  emulador.
+- **Volumen**: `(s64)sample * vol >> 15` (0x8000 = unidad); se acumula a 32
+  bits y se recorta **una vez** al final. Mono se expande a L/R aplicando el
+  volumen de cada lado.
+- **Un buffer por canal**: si ya hay uno sonando, `sceAudioOutput` devuelve
+  `SCE_ERROR_AUDIO_CHANNEL_BUSY (0x80260004)`; `*Blocking` aparca el hilo
+  (`WAITTYPE_AUDIOCHANNEL`) y reintenta cuando el anterior termina. Un segundo
+  hilo bloqueado recibe BUSY (el driver solo tiene un "waiting flag").
+- `sceAudioGetChannelRestLen/Length` devuelven muestras restantes (+ el buffer
+  en espera si hay hilo bloqueado).
+- `sceAudioChRelease` solo quita la reserva: el buffer en vuelo termina. Un
+  canal solo cuenta como libre para `ChReserve(-1)` cuando no esta reservado
+  **y** ha terminado (busqueda de 7 hacia abajo).
+- `ChangeChannelConfig`/`SetChannelDataLen` devuelven BUSY con audio sonando.
+- Canal 8 (`sceAudioOutput2`/`sceAudioSRC`) es aparte: dos buffers, remuestreo
+  con interpolacion de 15 bits y "completions". Tambien existen
+  `sceAudioOneshotOutput` y `sceAudioRouting*`.
+- `sceAudioSetFrequency` acepta 44.100 y 48.000.
+
+### SAS
+
+- `sceSasCore` es un HLE fino sobre `HW/SasAudio.cpp` (`SasInstance`), con
+  hilo propio opcional (`bSeparateSASThread`) y retardo de Media Engine
+  (`MEScheduleJob`) para simular el coste de mezclar.
+- `sceSasInit`: grain 0x40-0x800 multiplo de 0x20, 32 voces, outputMode 0/1,
+  solo 44.100 Hz. Soporta VAG, PCM, ruido, ATRAC3 en voces, ADSR y reverb.
+
+### Que usa PES 6 de todo eso
+
+Importa **solo 9 NID de sceAudio** (`ChReserve`, `ChRelease`, `OutputBlocking`,
+`OutputPanned`, `OutputPannedBlocking`, `SetChannelDataLen`,
+`ChangeChannelConfig`, `ChangeChannelVolume`, `GetChannelRestLength`), los 10
+de `sceAtrac3plus` y los de `sceMpeg*`. **No importa `sceSasCore`**: la musica
+y los efectos salen de ATRAC decodificado a RAM y entregado por `sceAudio`,
+asi que el HLE de SAS no interviene en este juego.
+
+### Ajustes aplicados en el port (2026-12-08)
+
+- `AudioChannel::end_us`: un solo buffer por canal; el canal esta ocupado
+  mientras dura (`frames / 44100`). `sceAudioOutput` devuelve
+  `0x80260004` si esta ocupado y las `*Blocking` esperan con
+  `pes6_delay_us` (yield cooperativo) en vez de dormir siempre el buffer
+  completo. En regimen estable el ritmo es el mismo, pero el primer buffer
+  tras un silencio arranca al instante, como en hardware.
+- `GetChannelRestLength/RestLen` devuelven los frames restantes (antes 0).
+- `sceAudioChReserve(-1)` busca de 7 hacia abajo y exige canal terminado.
+- `sceAudioChRelease` no cancela el buffer en vuelo.
+- `SetChannelDataLen` y `ChangeChannelConfig` devuelven BUSY con audio sonando.
+- Volumen de canal con `(s64)sample * vol >> 15` (antes `/ 0x8000`, que trunca
+  hacia cero y difiere 1 LSB en muestras negativas).
+- Nuevos NID: `sceAudioOutput` (0x8C1009B2) y `sceAudioGetChannelRestLen`
+  (0xE9D97901) por paridad con PPSSPP (PES 6 no los importa).
+
+### Diferencias que quedan (a proposito)
+
+- Seguimos copiando el buffer al entregarlo y empujando un bloque del tamano
+  que pide el juego, no 64 muestras por tick. Un juego que reescriba el buffer
+  justo despues del `*Blocking` (patron de Prince of Persia) no se reproduce
+  fielmente; PES 6 no lo hace.
+- Sin `sceAudioOutput2`/`sceAudioSRC`, `OneshotOutput`, `Routing` ni
+  `SetFrequency`: no los importa PES 6.
+- Si el guest deja de llamar a `sceAudioOutput*` no se empuja silencio
+  (PPSSPP si). Solo afecta a underruns del dispositivo, no al contenido.
+
+## Diagnostico del silencio en el port (2026-12-08)
+
+Con el arranque actual (hasta el paron de `user_main`) el juego **no produce
+audio que reproducir**. Traza real (`PES6_AUDIO_LOG=60`, 20 M despachos):
+
+| Hecho | Dato |
+| --- | --- |
+| `sceAudioChReserve` | canales 7 (448), 6 (256), 5 (256), 4 (256) |
+| `sceSasInit` | `0x08AA4B80`, grain 256, 32 voces, 44100 Hz |
+| `__sceSasCore` / `SetVoice` / `SetKeyOn` | 0 llamadas |
+| `sceAtracSetDataAndGetID` / `DecodeData` | 0 llamadas |
+| `0_sound.afs` | abierto (fd=4), sin peticiones de stream |
+| `sceAudioOutput*Blocking` | 300+ bloques de 256 frames, **todos pico=0** |
+
+El hilo de sonido (uid 4096) se queda en un bucle `wait/signal` del semaforo
+12289 esperando trabajo, y el principal sigue parado en `0x0880CDE4`. El HLE de
+audio entrega correctamente el silencio que le manda el juego; el sink y AAudio
+no son la causa. El primer sintoma de que el arranque llega al sonido sera una
+llamada a `AtracSetDataAndGetID` y `[audio] out ... pico>0`.
+
+Para validar el camino de musica sin depender del arranque esta
+`tools/atrac_test.cpp` (tambien en `ctest`): decodifica el stream 0 de
+`assets/0_sound.afs` con el mismo decoder del HLE y publica frames, pico y RMS.
+
+### Camino de musica validado (mismo dia)
+
+`tools/atrac_test.cpp` decodifica un stream real del contenedor del juego con
+el mismo wrapper del HLE (`profiles/pes6/host/atrac_decoder.cpp`). Resultado con
+`assets/0_sound.afs`, stream 0:
+
+```
+... contenedor propio, stream RIFF 0 en 32768 (3492500 B)
+ATRAC3+ 44100 Hz 2 ch, bloque 744 B, 4694 bloques, 9609216 muestras
+decodificado: 6215 frames (0.14 s), pico=27179, rms=5897.8
+atrac_test OK
+```
+
+Es decir: **la decodificacion ATRAC3+ y el camino hasta PCM funcionan**. El
+contenedor de `0_sound.afs` de PES 6 no es un AFS estandar (la cabecera de
+0x8000 son descriptores y los streams son RIFF concatenados), por eso la
+herramienta localiza los RIFF recorriendo el fichero. La prueba esta en
+`ctest` (`atrac_test`, 0,03 s).
+
+Conclusion del silencio: el juego no llega a pedir ningun stream; el audio del
+port dependera de desbloquear el arranque, no del HLE ni del decodificador.
+
+## Codec ATRAC3+: revision y validacion (2026-12-08)
+
+### Referencia independiente
+
+Se extrajo el stream 0 de `assets/0_sound.afs` (RIFF en el offset 32768,
+3.492.500 B, ATRAC3+ estereo 44.100 Hz, 744 B/bloque) y se decodifico con
+`ffmpeg` (decoder `atrac3p`) y con nuestro wrapper
+(`tools/atrac_test --out`). Comparacion de 20.000 muestras:
+
+| Metrica | Valor |
+| --- | --- |
+| Alineacion | `ours[i] = ffmpeg[i + 4025]` |
+| 4025 | `0x170 + fact[1] (3657)` = primer sample valido |
+| Correlacion | **1,000000** |
+| Diferencia media | 0,69 (redondeo float->s16) |
+| Diferencia maxima | 2 |
+
+Es decir: el decodificador y el manejo del retardo/cebado son correctos; la
+unica diferencia es el redondeo `32767` vs `32768` de la conversion a s16 (el
+mismo criterio que PPSSPP).
+
+### Audio del PMF (pelicula)
+
+`tools/pmf_audio_test assets/pes6.pmf` (en `ctest`) extrae los bloques del
+PSMF y los decodifica con el mismo camino del HLE:
+
+```
+bloques ATRAC3+: 1941 de 744 B, 2698 AU de video
+PCM: 3974800 frames (90.13 s), video 90.02 s, pico=32767, rms=8338.2, estereo 99.8 %
+```
+
+- Duracion de audio y video cuadra (0,11 s de diferencia, el audio cierra un
+  poco despues).
+- 99,8 % de las muestras tienen L != R: es estereo real, no mono duplicado.
+- `pico=32767` es el recorte de la conversion float->s16 (el stream llega a
+  fondo de escala); ffmpeg da el mismo pico sobre los mismos bloques.
+
+### Fallo corregido
+
+`atrac::Stream::operator=(Stream &&)` no copiaba `decoder3_`: mover un stream
+**ATRAC3** (no ATRAC3+) dejaba el decodificador a nulo y el stream inservible.
+PES 6 solo usa ATRAC3+ (0_sound y PMF), pero se corrige igualmente. El
+constructor de movimiento ya lo hacia bien.
+
+### Sincronia A/V
+
+El HLE entrega PTS sinteticos: video `90000 + frame*3003` (29,97 fps) y audio
+`90000 + AU*2048*90000/44100`. Ambos avanzan en tiempo real (33,4 y 46,4 ms
+por AU), que es lo que compara el juego. El primer sample valido del ATRAC3+
+se descarta (`0x170 + fact[1]`), asi que el audio no arranca adelantado.

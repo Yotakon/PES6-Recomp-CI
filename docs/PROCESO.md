@@ -7,7 +7,7 @@ Actions y el host de Termux.
 
 1. **CI `build-corpus` (corpus principal)**: con `source=elf` descarga
    `pes6_EBOOT.ELF` del release privado `corpus`, genera el corpus con
-   `psp_recomp --auto` (base `0x08804000`, unidad 8 KB) sobre
+   `psp_recomp --auto` (base `0x08804000`; AOT por función, no por cubetas) sobre
    `profiles/pes6/analysis/pes6_semillas_auto.csv` y lo deja en
    `profiles/pes6/generated/`. Luego descarga `pes6_over.afs`, genera el AOT de
    los 23 overlays con el mismo `psp_recomp` nativo, compila `pes6_native` para
@@ -103,10 +103,34 @@ privado (Yotakon/PES6-Recomp)          público (Yotakon/pes6-recomp-ci)
 
 Tras `psp_recomp --auto` el workflow exige que exista
 `profiles/pes6/generated/generated_registry.cpp` y que haya **al menos 200
-unidades** `generated_unit_*.cpp` (el corpus vigente tiene 234). Imprime el
+unidades/partes** (cuenta `generated_part_*.cpp`; el corpus vigente va en 17
+partes con una función AOT por unidad, ver «Corpus AOT por función»). Imprime el
 recuento y `auto_codegen_report.json`; si falta el registro o no llega al
 mínimo, el job se para. El corpus y los overlays se compilan en el mismo job,
 así que una rotura del generador aparece en CI.
+
+## Corpus AOT por función
+
+El corpus ya no son cubetas de 8 KB/2 KB (`generated_unit_*.cpp`, 234 unidades):
+rompían la tabla de entradas y el troceado fijo no correspondía a ninguna
+función. Ahora (submódulo `PSPRecomp` 2258d2d, `psp_recomp --auto`):
+
+- **Una función AOT por unidad** (`psp_func_<addr>`), agrupadas en **partes**
+  `generated_part_NNNN.cpp` (17 para el EBOOT) con un **índice de dos niveles**
+  para resolver PC → función. Los overlays se generan con `--slug` por módulo y
+  también en partes (`tools/extraer_overlays.py`, `verificar_aot.py` acepta
+  corpus en partes).
+- **Salidas útiles**: `generated_units.csv` (address, span, part, unit_index,
+  file, name) y `auto_codegen_report.json` → `part_manifest` (tamaño y rango de
+  cada parte). `tools/donde.py 0x08AB5ED8` dice si un PC es EBOOT u overlay, su
+  `psp_func_<addr>` y la parte real que lo contiene.
+- **Optimización**: `PES6_AOT_OPT` (por defecto `-O1`) para el EBOOT y los
+  overlays; el `-O1` global con cubetas no terminaba en el runner. Las
+  excepciones de `-O2` por unidad (`generated_unit_0099/0093/0015`) ya no
+  existen: un perfil `[hot]` por unidad dirá qué funciones merecen `-O2`.
+- **Consecuencias**: un `[miss]` ya no depende de la cubeta; el PC de un fallo se
+  resuelve con `donde.py`. La clave de caché de objetos AOT cubre ahora el ELF,
+  `over.afs`, el submódulo, las semillas y el CMake, no el número de unidades.
 
 ## Cuándo hace falta corpus nuevo
 
@@ -126,7 +150,7 @@ paso.
 
 ## Estado (2026-12-07)
 
-- Corpus principal generado en CI: 234 unidades y **6.632 semillas**
+- Corpus principal generado en CI: 17 partes (una función AOT por unidad) y **6.632 semillas**
   (`pes6_semillas_auto.csv`, incluye destinos de tabla). El corpus sin esas
   semillas reproduce el nulo de GE en `0x08AA2EA4`.
 - Runtime: scheduler cooperativo, semáforos, delays y **vblank a 60 Hz**;

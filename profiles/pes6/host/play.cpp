@@ -941,6 +941,23 @@ Java_com_yotakon_pes6recomp_GameActivity_nativeStartGame(JNIEnv *env, jobject,
             }
         }
     }
+    // Variables de diagnostico sin recompilar: <base>/env.txt con lineas
+    // NOMBRE=VALOR (# comenta). En el APK no hay otra forma de poner
+    // PES6_MPEG_TRACE, PES6_GE_LOG, etc.
+    if (FILE *f = std::fopen((g_base_dir + "/env.txt").c_str(), "r")) {
+        char line[256];
+        while (std::fgets(line, sizeof line, f) != nullptr) {
+            std::string s(line);
+            while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' '))
+                s.pop_back();
+            const auto eq = s.find('=');
+            if (s.empty() || s[0] == '#' || eq == std::string::npos || eq == 0) continue;
+            const std::string k = s.substr(0, eq), v = s.substr(eq + 1);
+            setenv(k.c_str(), v.c_str(), 1);
+            std::fprintf(stderr, "[env] %s=%s\n", k.c_str(), v.c_str());
+        }
+        std::fclose(f);
+    }
     g_game_requested.store(true);
 }
 

@@ -933,6 +933,23 @@ Reglas nuevas:
   decodificador y no el GE.
 - `PES6_PRESENT_TRACE=1` registra la decision por frame.
 
+## Aspecto de la imagen: 16:9 (2026-12-08)
+
+La pantalla de la PSP es **480x272 (30:17, ~16:9)** dentro de un buffer de
+512 px de stride: se recorta a 480 y se presenta con la relacion de aspecto
+original (`src/ge/ge_aspect.hpp`, `fit_aspect()`; antes vivia en
+`ge_vulkan.cpp`). Modos con `PES6_PRESENT_MODE`:
+
+| Modo | Efecto | Uso |
+| --- | --- | --- |
+| `fit` (por defecto) | imagen completa y centrada; bandas negras en pantallas mas alargadas (p. ej. 20:9) | fidelidad en pruebas |
+| `fill` | llena la pantalla sin bandas, recortando arriba/abajo | jugar a pantalla completa |
+| `stretch` | ocupa todo deformando la imagen | solo referencia |
+
+`fit` es el modo correcto para comparar con el emulador/oraculo: no cambia la
+geometria. El blit previo (estirado a todo el swapchain) deformaba la imagen y
+era el origen del "ladeado/estirado".
+
 ## MPEG: por que no se ve el video (2026-12-08)
 
 ### Cadena real del video (medida en el oraculo y en el EBOOT)
@@ -969,18 +986,15 @@ propio juego copia a VRAM con `sceDmacMemcpy`. El port ya implementa esa copia
 - **(b) Copia a VRAM**: no se pierde. La hace el hilo del juego con
   `sceDmacMemcpy`; el HLE copia de verdad (`std::memmove` sobre
   `GuestMemory::raw_pointer`, que resuelve tambien la ventana `0x04......`).
-- **(c) Presentacion**: aqui esta el fallo. El hilo del juego deja
+- **(c) Presentacion**: era el fallo. El hilo del juego deja
   `sceDisplaySetFrameBuf(0x040CC000, 512, 3, 1)` y los pixeles en VRAM, pero
   `GpuRenderer::has_target()` no tiene target para `0xCC000` (el GE nunca
-  dibujo ahi) y `GpuRenderer::present()` devuelve `false`
-  (`src/ge/ge_gpu_vk.cpp`, "sin GPU: lo escribe la CPU (video)"). En
-  `Presenter::present()` la rama GPU, tras ese `false`, **no llega a la
-  conversion CPU**: registra el aviso y hace `return true`
-  (`src/ge/ge_present.cpp`, bloque "Sin imagen GPU: seguir a la conversion
-  CPU" seguido de `return true`). Resultado: el fotograma de video existe en
-  VRAM pero no se sube ni se presenta. El arreglo es de la ruta de
-  presentacion (agente principal): caer a la conversion CPU cuando
-  `!gpu_->has_target(address_)`.
+  dibujo ahi). **Corregido el 2026-12-08** (`src/ge/ge_present.cpp`):
+  - los frames con `format == 3` (8888, buffers de video `0x040CC000`/
+    `0x04154000`) van **directo a la conversion CPU**, sin pasar por el
+    backend GPU; un target GPU viejo ya no puede tapar el video;
+  - en la rama GPU, si no hay imagen y `!gpu_->has_target(address_)`, se
+    continua a la conversion CPU en vez de `return true`.
 
 ### Traza nueva: `PES6_MPEG_TRACE=1`
 
@@ -1087,3 +1101,87 @@ superficie `BufferInfo.size` suele ser 0 aunque el frame se haya producido: el
 vídeo nunca se renderizaba (solo audio). Ahora se renderiza todo salvo
 `CODEC_CONFIG`, y `drain_images()` recoge cada frame. Junto con el present por
 CPU para direcciones sin target GE, el vídeo debe verse.
+
+## Validación en emulador (2026-12-08)
+
+Run `emulador` en PES6-Recomp-CI con la rama `app-android` (48126505004,
+12,5 min): APK x86_64 compila e instala. El log confirma arranque (`entry
+0x089943DC`, 105.945 funciones, 229 imports, AAudio). **No hay frames**: tras
+`start thread user_main` aparece `[miss] pc=0 (fin de hilo)` y el juego no avanza
+(es el estancamiento de arranque de hilos KT/UMD, no GE). Tampoco hay líneas
+`[perf]` porque solo se emiten al presentar.
+
+Banco de pruebas: `tools/emu_prueba.sh` desactiva ahora la confirmación de
+pantalla completa e intenta cerrar diálogos del sistema para que las capturas
+muestren el juego.
+
+## Replay offline de un frame real (2026-12-08)
+
+Sin depender del arranque del port, se reproduce el menu del oraculo con nuestro
+raster:
+
+- `tools/captura_replay.py`: PPSSPPHeadless con `--log`, **pausa la CPU**, vuelca
+  RAM completa (0x08800000-0x0A000000), VRAM (2 MB), el historial de
+  `sceGeListEnQueue` y una captura del mismo instante.
+- `tools/ge_replay_frame`: aplica las listas en orden con estado persistente y
+  escribe el framebuffer a PPM.
+- Lecciones: las texturas del menu viven en **RAM alta** (`0x099EC4C0` CLUT8 del
+  atlas de iconos y `0x09C12DC0` CLUT4 de la fuente, esta ultima por encima de
+  0x09C00000); con 2 MB o 20 MB de RAM el texto salia como barras. El swizzle y
+  la paleta decodificados coinciden **100%** con `gpu.buffer.texture` de PPSSPP.
+- Resultado: menu identico (texto incluido); diff medio 3,8/255 con maximo
+  localizado de 98 (cuantizacion/blend entre raster CPU y PPSSPP).
+- `PES6_GE_UV_TRACE=1` imprime tipo de UV, through, textura y escala/offset.
+
+## Codec AVC: revision y validacion (2026-12-08)
+
+### Que hay en `assets/pes6.pmf`
+
+`ffprobe` sobre el PMF real: **H.264 480x272, 29,97 fps, 89,86 s, 2698 AU,
+`yuvj420p` (rango completo)**, 1,15 Mbit/s. El PSMF declara 480x272
+(30x16, 17x16) y el juego pide `frameWidth=512` a `sceMpegAvcDecode`, asi que
+el buffer del guest es 480 px de imagen + 32 px de padding por fila.
+
+### Salida del decoder: ByteBuffer (nuevo camino por defecto)
+
+`AvcStreamDecoder` usaba `AImageReader` sobre un `ANativeWindow`, que depende
+de gralloc y no funciona fuera de una app (en Termux: "gralloc-mapper is
+missing"). Ahora decodifica a **ByteBuffer** (`configure(fmt, nullptr, ...)`),
+sin ventana ni ImageReader; `PES6_AVC_SURFACE=1` recupera la ruta antigua.
+La salida del codec en el dispositivo es `color-format=21` (semiplanar NV12),
+`stride=480`, `slice-height=272`, crop completo; se soportan ademas el layout
+planar (19) y el crop/stride que declare el codec.
+
+### Validacion contra una referencia independiente
+
+`tools/pmf_decode_test <pmf> [frames] [--out DIR]` decodifica con el mismo
+decoder del HLE y deja PPM. Comparados 60 fotogramas con `ffmpeg -i
+assets/pes6.pmf` (misma fuente, `-pix_fmt rgb24`):
+
+| frame | media | max | >8 |
+| --- | --- | --- | --- |
+| 0 | 0,00 | 0 | 0,0 % |
+| 1 | 0,00 | 0 | 0,0 % |
+| 2 | 0,00 | 1 | 0,0 % |
+| 10 | 0,01 | 1 | 0,0 % |
+| 30 | 0,01 | 1 | 0,0 % |
+| 59 | 0,02 | 1 | 0,0 % |
+
+Es decir: el troceado en AU (Annex-B, SPS/PPS, first_mb_in_slice), el orden de
+presentacion y la conversion YUV->RGB son correctos (diferencia de redondeo de
+1 nivel). La prueba esta en `ctest` (`pmf_decode_test`, 77 = SKIP si la
+plataforma no tiene MediaCodec).
+
+### Correcciones
+
+- **Alfa**: el buffer de `sceMpegAvcDecode` sale con **A=0** en hardware
+  (PPSSPP enmascara `0x00FFFFFF` en `writeVideoLineRGBA`). Ahora tambien
+  (antes 255), incluido el fotograma negro de reserva.
+- **Rango de color**: el stream es de rango completo (hay Y=0 e Y=255), asi que
+  se usa BT.601 full-range. PPSSPP fuerza `srcRange=0` (limitado) en
+  `sws_setColorspaceDetails`, lo que recorta negros/blancos; no se imita.
+- **Presentacion 480 vs 512**: la PSP muestra 480x272 aunque el buffer tenga
+  stride 512. El presenter CPU se inicializaba en 512x272 y leia las 512
+  columnas (imagen comprimida un 6,7 % y 32 px de padding a la derecha). Ahora
+  se inicializa en 480x272 y lee con `stride_` (la ruta GPU ya recortaba a
+  480xscale). `ge_present_test` usa 480x272 con stride 512.
