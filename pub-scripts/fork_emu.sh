@@ -10,6 +10,7 @@ adb shell mkdir -p $D
 adb push "$WS/fork/build/EBOOT.elf" $D/EBOOT.elf >/dev/null
 adb push "$WS/fork/data/pes6.iso" $D/pes6.iso >/dev/null
 adb push /tmp/env.txt $D/env.txt
+[ -s /tmp/settings.txt ] && adb push /tmp/settings.txt $D/settings.txt
 adb shell ls -l $D
 adb logcat -c
 adb logcat -v time > /tmp/logcat.txt 2>&1 &
@@ -38,3 +39,14 @@ for p in sorted(glob.glob('/tmp/shots/*.png')):
     m=sum(px)/len(px); v=sum((x-m)**2 for x in px)/len(px)
     print(p.split('/')[-1], 'media=%.0f var=%.0f'%(m,v))
 PY
+
+echo "=== capturas (base64 jpeg) ==="
+python3 - <<'PY2'
+import glob, io, base64
+from PIL import Image
+ps = sorted(glob.glob('/tmp/shots/*.png'))
+for p in ps[3::2][:10]:
+    im = Image.open(p).convert('RGB'); im.thumbnail((800, 800))
+    b = io.BytesIO(); im.save(b, 'JPEG', quality=72)
+    print('SHOT_BEGIN', p.split('/')[-1]); print(base64.b64encode(b.getvalue()).decode()); print('SHOT_END')
+PY2

@@ -14,6 +14,9 @@ on:
       envtxt:
         description: "Lineas de env.txt separadas por ;"
         default: "PES6_MENU=0;PES6_GFX=vk;PES6_GL_TIMING=1;PES6_FPS_LOG=1"
+      settings:
+        description: "Lineas de settings.txt separadas por ; (p.ej. quality=2;res=2)"
+        default: ""
       ref:
         description: "Rama/commit del fork"
         default: "main"
@@ -137,6 +140,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           printf '%s\n' "${{ inputs.envtxt }}" | tr ';' '\n' > /tmp/env.txt
+          printf '%s\n' "${{ inputs.settings }}" | tr ';' '\n' | sed '/^$/d' > /tmp/settings.txt
 
       - name: Emulador
         uses: reactivecircus/android-emulator-runner@v2
