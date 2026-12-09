@@ -21,6 +21,11 @@ while [ $t -lt "$ESPERA" ]; do
 done
 echo "=== logcat (juego/vulkan/crash) ==="
 grep -a "ge_vk\|ge:\|pes6\|PES6\|Vulkan\|vulkan\|F DEBUG\|SIGSEGV\|SIGABRT\|FATAL\|\[fps\]\|\[gl\]" /tmp/logcat.txt | cut -c1-260 | head -150
+echo "=== crash completo ==="
+grep -a "F DEBUG\|F libc\|Abort message" /tmp/logcat.txt | cut -c1-300 | head -60
+echo "=== simbolos ==="
+SYM=$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-symbolizer | head -1)
+grep -a "libpes6.so" /tmp/logcat.txt | grep -a " pc " | sed 's/.* pc \([0-9a-f]*\) .*/\1/' | head -40 | while read a; do "$SYM" --obj="$WS/fork/runtime/android/build/libpes6.so" --functions=short --inlines "0x$a" | head -3 | tr '\n' ' '; echo; done
 echo "=== tail ==="; tail -30 /tmp/logcat.txt | cut -c1-240
 python3 - <<'PY'
 import glob
