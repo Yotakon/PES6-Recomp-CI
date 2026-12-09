@@ -34,6 +34,10 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
+          path: ci
+
+      - uses: actions/checkout@v4
+        with:
           repository: Yotakon/PES6-RECOMP-PSP
           ref: ${{ inputs.ref }}
           path: fork
@@ -127,4 +131,4 @@ jobs:
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: bash pub-scripts/fork_emu.sh
+          script: bash ci/pub-scripts/fork_emu.sh
