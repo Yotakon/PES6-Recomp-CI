@@ -1185,20 +1185,3 @@ plataforma no tiene MediaCodec).
   columnas (imagen comprimida un 6,7 % y 32 px de padding a la derecha). Ahora
   se inicializa en 480x272 y lee con `stride_` (la ruta GPU ya recortaba a
   480xscale). `ge_present_test` usa 480x272 con stride 512.
-
-## Video a 1-2 FPS: `sceCtrlReadBufferPositive` no bloqueaba (2026-12-09)
-
-Log del movil con el anti-inanicion activo: la escena 3 (video) sale con
-`fr=2/0` y `[fps] 2/s`/`1/s` durante 14-21 s; los psmf solo corren cuando salta
-el guard (uno cada 200 slices). Traza HLE durante el video (5,4 M de llamadas en
-el mismo milisegundo): `ReadBufferPositive` (1F803938) -> `PowerTick`
-(090CCB3F) -> `ReferEventFlagStatus` (A66B0120) -> `WaitEventFlag(bits=2,
-WAITOR)` ya cumplido (402FCF22) -> `CheckCallback` (349D6D6C), sin ninguna
-espera real. En la PSP `sceCtrlReadBufferPositive` espera la siguiente muestra
-(una por vblank, como PPSSPP); es el unico punto que cede en ese bucle.
-Arreglo: `pes6_ctrl_wait_sample` (hle_core.cpp): una segunda lectura del mismo
-hilo en el mismo vblank duerme hasta el siguiente borde. `PeekBufferPositive`
-sigue sin bloquear. El guard de anti-inanicion queda como red de seguridad.
-Menus: 60 FPS reales en el log (`fr` avanza 60/s); los tirones (9/s a los 55 s,
-13/s al volver del segundo plano) coinciden con volcados de diagnostico y
-con la pausa de la app, no con el render.

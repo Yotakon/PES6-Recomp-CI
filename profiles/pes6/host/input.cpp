@@ -12,10 +12,6 @@
 
 #include "psprecomp/runtime.hpp"
 
-namespace psprecomp {
-void pes6_ctrl_wait_sample(Runtime &rt);  // hle_core.cpp
-}
-
 namespace {
 
 std::atomic<std::uint32_t> g_touch{0};
@@ -44,12 +40,6 @@ void ctrl_read(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx) {
     ctx.gpr[2] = 1u;
 }
 
-// ReadBuffer* espera la muestra del siguiente vblank; Peek* no bloquea.
-void ctrl_read_blocking(psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx) {
-    ctrl_read(rt, ctx);
-    psprecomp::pes6_ctrl_wait_sample(rt);
-}
-
 }  // namespace
 
 extern "C" void pes6_set_buttons(std::uint32_t mask) {
@@ -73,8 +63,8 @@ extern "C" void pes6_set_gamepad_axes(std::uint8_t lx, std::uint8_t ly) {
 namespace psprecomp {
 
 void pes6_install_input(Runtime &runtime) {
-    runtime.register_hle("sceCtrl", 0x1F803938u, ctrl_read_blocking);  // ReadBufferPositive
-    runtime.register_hle("sceCtrl", 0x6A2774F3u, ctrl_read);          // PeekBufferPositive
+    runtime.register_hle("sceCtrl", 0x1F803938u, ctrl_read);
+    runtime.register_hle("sceCtrl", 0x6A2774F3u, ctrl_read);
 }
 
 }  // namespace psprecomp
