@@ -78,15 +78,17 @@ def main():
     for m in gen.get("overlays", []):
         carpeta = os.path.join(a.dir, m["slug"])
         units = glob.glob(os.path.join(carpeta, "generated_unit_*.cpp"))
-        if not units:
-            errores.append("%s sin generated_unit_*.cpp" % m["slug"])
+        parts = glob.glob(os.path.join(carpeta, "generated_part_*.cpp"))
+        if not units and not parts:
+            errores.append("%s sin generated_unit_*.cpp ni generated_part_*.cpp"
+                           % m["slug"])
         if not os.path.exists(os.path.join(carpeta,
                                            "generated_registry.cpp")):
             errores.append("%s sin generated_registry.cpp" % m["slug"])
-        if m.get("unidades") != len(units):
+        if units and m.get("unidades") != len(units):
             errores.append("%s declara %s unidades y tiene %d"
                            % (m["slug"], m.get("unidades"), len(units)))
-        unidades += len(units)
+        unidades += m.get("unidades", 0) if parts else len(units)
 
     cpp = os.path.join(a.dir, "registro_overlays.cpp")
     if not os.path.exists(cpp):
