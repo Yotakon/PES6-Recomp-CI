@@ -122,6 +122,25 @@ jobs:
           ABI: arm64-v8a
         run: bash tools/android_ffmpeg.sh 2>&1 | tail -5
 
+      # La misma clave de firma que el repo publico (secreto unico ANDROID_KEY): asi cada
+      # version se instala sobre la anterior. Sin el secreto se firma con la clave debug.
+      - name: Clave de firma (ANDROID_KEY)
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEY" ]; then echo "::warning::sin ANDROID_KEY: se firma con la clave debug"; exit 0; fi
+          printf '%s' "$ANDROID_KEY" | base64 -d > /tmp/android_key.json
+          python3 - <<'PY'
+          import base64, json, os
+          k = json.load(open('/tmp/android_key.json'))
+          open('/tmp/pes6-release.jks', 'wb').write(base64.b64decode(k['keystore']))
+          print('::add-mask::' + k['password'])
+          with open(os.environ['GITHUB_ENV'], 'a') as e:
+              e.write('SIGN_KS=/tmp/pes6-release.jks\nSIGN_ALIAS=%s\nSIGN_PASS=%s\n' % (k['alias'], k['password']))
+          PY
+          rm -f /tmp/android_key.json
+
       - name: APK arm64-v8a
         timeout-minutes: 60
         working-directory: fork
