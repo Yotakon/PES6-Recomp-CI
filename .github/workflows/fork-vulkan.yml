@@ -1,0 +1,122 @@
+name: fork-vulkan
+
+# Compila el fork Yotakon/PES6-RECOMP-PSP (backend Vulkan, x86_64) con el ELF y la
+# ISO privados y lo ejecuta en el emulador. Resumen en el log del job.
+on:
+  workflow_dispatch:
+    inputs:
+      vulkan:
+        description: "1 = Vulkan, vacio = OpenGL ES"
+        default: "1"
+      espera:
+        description: "Segundos de ejecucion"
+        default: "120"
+      envtxt:
+        description: "Lineas de env.txt separadas por ;"
+        default: "PES6_MENU=0;PES6_GL_TIMING=1;PES6_FPS_LOG=1"
+      ref:
+        description: "Rama/commit del fork"
+        default: "main"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PRIV_REPO: Yotakon/PES6-Recomp
+      GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+    steps:
+      - name: Liberar disco
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Yotakon/PES6-RECOMP-PSP
+          ref: ${{ inputs.ref }}
+          path: fork
+          submodules: false
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with: { ndk-version: r27c, add-to-path: false }
+
+      - name: Dependencias
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build g++ python3 python3-pip zip unzip binutils
+          python3 -m pip install --quiet --break-system-packages pillow
+
+      - name: Datos (ELF + ISO)
+        run: |
+          set -euo pipefail
+          mkdir -p fork/build fork/data /tmp/iso
+          gh release download corpus --pattern pes6_EBOOT.ELF --dir /tmp/iso -R "$PRIV_REPO" --clobber
+          cp /tmp/iso/pes6_EBOOT.ELF fork/build/EBOOT.elf
+          gh release download material-C --pattern ULES00476.iso --dir /tmp/iso \
+            -R Yotakon/PES-PSP --clobber || \
+          gh release download datos-iso --pattern '*.iso' --dir /tmp/iso -R "$PRIV_REPO" --clobber
+          mv /tmp/iso/*.iso fork/data/pes6.iso
+          ls -l fork/build/EBOOT.elf fork/data/pes6.iso
+
+      - name: Emitir C (allegrexrecomp)
+        working-directory: fork
+        run: |
+          set -euo pipefail
+          cmake -S third_party/psprecomp -B third_party/psprecomp/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          ninja -C third_party/psprecomp/build allegrexrecomp
+          AR=third_party/psprecomp/build/tools/allegrexrecomp/allegrexrecomp
+          [ -f build/seeds_ghidra_ppsspp.txt ] && export ALLEGREX_SEEDS=build/seeds_ghidra_ppsspp.txt || echo "SIN semillas Ghidra"
+          $AR emit build/EBOOT.elf build/gen pes6 2>&1 | tail -15
+          ls build/gen | wc -l
+
+      - name: Overlays
+        working-directory: fork
+        run: |
+          set -euo pipefail
+          python3 tools/afs_overlays.py 2>&1 | tail -5 || true
+          python3 tools/ovl_recomp.py 2>&1 | tail -10 || true
+          ls build/gen_ovl 2>/dev/null | wc -l
+
+      - name: APK x86_64
+        timeout-minutes: 60
+        working-directory: fork
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ABI: x86_64
+          VULKAN: ${{ inputs.vulkan }}
+        run: |
+          set -euo pipefail
+          SDK=$ANDROID_HOME
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-34" "build-tools;34.0.0" >/dev/null || true
+          mkdir -p build/android
+          bash tools/android_build.sh 2>&1 | tail -40
+          ls -l build/android/*.apk
+
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          printf '%s\n' "${{ inputs.envtxt }}" | tr ';' '\n' > /tmp/env.txt
+
+      - name: Emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          WS: ${{ github.workspace }}
+          ESPERA: ${{ inputs.espera }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash pub-scripts/fork_emu.sh

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -uo pipefail
+PKG=com.pes6port
+D=/sdcard/Android/data/$PKG/files
+adb wait-for-device
+adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
+adb shell getprop ro.hardware.vulkan; adb shell getprop ro.hardware.egl
+adb install -r -g "$WS/fork/build/android/pes6port.apk" || exit 1
+adb shell mkdir -p $D
+adb push "$WS/fork/build/EBOOT.elf" $D/EBOOT.elf >/dev/null
+adb push "$WS/fork/data/pes6.iso" $D/pes6.iso >/dev/null
+adb push /tmp/env.txt $D/env.txt
+adb shell ls -l $D
+adb logcat -c
+adb logcat -v time > /tmp/logcat.txt 2>&1 &
+adb shell am start -n $PKG/android.app.NativeActivity
+mkdir -p /tmp/shots; t=0
+while [ $t -lt "$ESPERA" ]; do
+  sleep 10; t=$((t+10))
+  adb exec-out screencap -p > /tmp/shots/s_$(printf %03d $t).png 2>/dev/null || true
+done
+echo "=== logcat (juego/vulkan/crash) ==="
+grep -a "ge_vk\|ge:\|pes6\|PES6\|Vulkan\|vulkan\|F DEBUG\|SIGSEGV\|SIGABRT\|FATAL\|\[fps\]\|\[gl\]" /tmp/logcat.txt | cut -c1-260 | head -150
+echo "=== tail ==="; tail -30 /tmp/logcat.txt | cut -c1-240
+python3 - <<'PY'
+import glob
+from PIL import Image
+for p in sorted(glob.glob('/tmp/shots/*.png')):
+    im = Image.open(p).convert('L').resize((96,40)); px=list(im.getdata())
+    m=sum(px)/len(px); v=sum((x-m)**2 for x in px)/len(px)
+    print(p.split('/')[-1], 'media=%.0f var=%.0f'%(m,v))
+PY
