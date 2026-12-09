@@ -80,8 +80,9 @@ jobs:
         working-directory: fork
         run: |
           set -euo pipefail
-          python3 tools/afs_overlays.py 2>&1 | tail -5 || true
-          python3 tools/ovl_recomp.py 2>&1 | tail -10 || true
+          mkdir -p build/overlays
+          python3 tools/afs_overlays.py data/pes6.iso build/overlays 2>&1 | tail -5
+          python3 tools/ovl_recomp.py --jobs 4 2>&1 | tail -10
           ls build/gen_ovl 2>/dev/null | wc -l
 
       - name: APK x86_64
