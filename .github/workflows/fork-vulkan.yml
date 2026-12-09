@@ -73,7 +73,13 @@ jobs:
           AR=third_party/psprecomp/build/tools/allegrexrecomp/allegrexrecomp
           [ -f build/seeds_ghidra_ppsspp.txt ] && export ALLEGREX_SEEDS=build/seeds_ghidra_ppsspp.txt || echo "SIN semillas Ghidra"
           mkdir -p build/gen build/gen_ovl
-          ALLEGREX_NAMES=tools/names/pes6_eboot.txt $AR emit build/EBOOT.elf build/gen pes6 2>&1 | tail -15
+          python3 tools/names/tunables.py
+          python3 tools/names/data_ranges.py || echo "sin data_ranges"
+          export ALLEGREX_NAMES=tools/names/pes6_eboot.txt
+          [ -f build/names/tunables_eboot.txt ] && export ALLEGREX_TUNABLES=build/names/tunables_eboot.txt
+          [ -f build/names/hooks_eboot.txt ] && export ALLEGREX_HOOKS=build/names/hooks_eboot.txt
+          [ -f build/names/data_ranges.txt ] && export ALLEGREX_DATA_NAMES=build/names/data_ranges.txt
+          $AR emit build/EBOOT.elf build/gen pes6 2>&1 | tail -15
           ls build/gen | wc -l
 
       - name: Overlays
@@ -82,7 +88,7 @@ jobs:
           set -euo pipefail
           mkdir -p build/overlays
           python3 tools/afs_overlays.py data/pes6.iso build/overlays 2>&1 | tail -5
-          python3 tools/ovl_recomp.py --jobs 4 2>&1 | tail -10
+          python3 tools/ovl_recomp.py --jobs 4 2>&1 | tail -40
           ls build/gen_ovl 2>/dev/null | wc -l
 
       - name: APK x86_64
