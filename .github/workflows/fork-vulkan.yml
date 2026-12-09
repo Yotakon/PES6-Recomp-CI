@@ -75,8 +75,14 @@ jobs:
           cmake -S third_party/psprecomp -B third_party/psprecomp/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           ninja -C third_party/psprecomp/build allegrexrecomp
           AR=third_party/psprecomp/build/tools/allegrexrecomp/allegrexrecomp
-          [ -f build/seeds_ghidra_ppsspp.txt ] && export ALLEGREX_SEEDS=build/seeds_ghidra_ppsspp.txt || echo "SIN semillas Ghidra"
           mkdir -p build/gen build/gen_ovl
+          # semillas: funciones y destinos de tablas del analisis del repo CI
+          cat ../ci/profiles/pes6/analysis/pes6_semillas_auto.csv > build/seeds_ghidra_ppsspp.txt
+          tail -n +2 ../ci/profiles/pes6/analysis/pes6_functions_full.csv | cut -d, -f2 >> build/seeds_ghidra_ppsspp.txt
+          cut -d, -f4 ../ci/profiles/pes6/analysis/pes6_tablas_destinos.csv | grep -i '^0x0' >> build/seeds_ghidra_ppsspp.txt || true
+          sed -i 's/^0x//' build/seeds_ghidra_ppsspp.txt; sort -u -o build/seeds_ghidra_ppsspp.txt build/seeds_ghidra_ppsspp.txt
+          wc -l build/seeds_ghidra_ppsspp.txt
+          export ALLEGREX_SEEDS=build/seeds_ghidra_ppsspp.txt
           python3 tools/names/tunables.py
           python3 tools/names/data_ranges.py || echo "sin data_ranges"
           export ALLEGREX_NAMES=tools/names/pes6_eboot.txt

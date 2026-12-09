@@ -21,6 +21,9 @@ while [ $t -lt "$ESPERA" ]; do
 done
 echo "=== logcat (juego/vulkan/crash) ==="
 grep -a "ge_vk\|ge:\|pes6\|PES6\|Vulkan\|vulkan\|F DEBUG\|SIGSEGV\|SIGABRT\|FATAL\|\[fps\]\|\[gl\]" /tmp/logcat.txt | cut -c1-260 | head -150
+echo "=== ficheros del juego ==="
+adb shell "ls -la $D $D/logs 2>/dev/null" | head -30
+for f in $(adb shell "ls $D/*.log $D/logs/*.log 2>/dev/null" | tr -d '\r'); do echo "--- $f"; adb shell "tail -n 40 $f" | cut -c1-220; done
 echo "=== crash completo ==="
 grep -a "F DEBUG\|F libc\|Abort message" /tmp/logcat.txt | cut -c1-300 | head -60
 echo "=== simbolos ==="
