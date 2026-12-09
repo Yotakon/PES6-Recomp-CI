@@ -87,9 +87,12 @@ jobs:
             unzip -q -o corpus/generated.zip -d profiles/pes6/generated
           fi
           test -f profiles/pes6/generated/generated_registry.cpp
-          units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_unit_*.cpp' | wc -l)
-          echo "unidades AOT: $units"
-          test "$units" -ge 200
+          units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_part_*.cpp' | wc -l)
+          if [ "$units" -eq 0 ]; then
+            units=$(find profiles/pes6/generated -maxdepth 1 -name 'generated_unit_*.cpp' | wc -l)
+          fi
+          echo "partes/unidades AOT: $units"
+          test "$units" -ge 8
 
       # Sin el AOT de los overlays el juego se detiene en la primera funcion de
       # overlay (stub). Se genera desde over.afs y se cachea por su sha256.
