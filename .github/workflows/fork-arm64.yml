@@ -117,3 +117,11 @@ jobs:
         with:
           name: pes6-arm64-apk
           path: fork/build/android/*.apk
+
+      - name: Publicar en release privado
+        run: |
+          set -euo pipefail
+          APK=$(ls fork/build/android/*.apk | head -1)
+          cp "$APK" /tmp/PES6-arm64.apk
+          gh release view apk-arm64 -R "$PRIV_REPO" >/dev/null 2>&1 || gh release create apk-arm64 -R "$PRIV_REPO" -t "APK ARM64" -n "APK arm64-v8a del fork (privado: contiene codigo derivado del juego)"
+          gh release upload apk-arm64 /tmp/PES6-arm64.apk -R "$PRIV_REPO" --clobber
