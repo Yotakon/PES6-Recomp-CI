@@ -352,7 +352,6 @@ struct HostThread {
     psprecomp::AllegrexContext ctx{};
     bool ready{false};
     std::uint64_t corridas{0};  // veces que el scheduler le dio turno
-    std::uint64_t ultimo{0};    // numero de slice global de su ultimo turno
     bool dead{false};
     bool blocked{false};
     bool is_delay{false};
@@ -369,10 +368,6 @@ struct Game {
     std::size_t next = 0;
     std::uint32_t gp = 0;
     bool done = false;
-    // Anti-inanicion: slices seguidos del mismo hilo y contador global.
-    std::uint64_t slice_n{0};
-    std::uint32_t racha_uid{0};
-    std::uint32_t racha{0};
 };
 
 std::unique_ptr<Game> g_game;
@@ -831,45 +826,6 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             }
         }
     }
-    // Anti-inanicion. El orden es por prioridad real, como en la PSP, pero el
-    // HLE no bloquea todavia en todos los sitios donde el hardware si lo hace:
-    // en el video, `user_main` (prio 32) sondea sceMpegRingbufferAvailableSize
-    // sin ceder, y los tres hilos `psmf` (prio 61-64), que son quienes llenan el
-    // anillo y copian los frames, no llegaban a correr nunca (corridas=0 en el
-    // emulador): pantalla negra con el audio parado. Si un hilo monopoliza mas
-    // de kRachaMax slices seguidos, se da un slice al listo que lleva mas
-    // tiempo sin correr.
-    ++game.slice_n;
-    if (chosen >= 0) {
-        constexpr std::uint32_t kRachaMax = 200;
-        const std::uint32_t cuid = threads[static_cast<std::size_t>(chosen)].uid;
-        if (cuid == game.racha_uid) {
-            ++game.racha;
-        } else {
-            game.racha_uid = cuid;
-            game.racha = 1;
-        }
-        if (game.racha > kRachaMax) {
-            int hambre = -1;
-            for (std::size_t i = 0; i < threads.size(); ++i) {
-                const auto &t = threads[i];
-                if (!t.ready || t.dead || t.blocked || t.uid == cuid) continue;
-                if (game.slice_n - t.ultimo <= kRachaMax) continue;
-                if (hambre < 0 || t.ultimo < threads[static_cast<std::size_t>(hambre)].ultimo)
-                    hambre = static_cast<int>(i);
-            }
-            if (hambre >= 0) {
-                static unsigned n = 0;
-                if (n++ < 20u)
-                    std::fprintf(stderr,
-                                 "[sched] anti-inanicion: turno a uid=%u (uid=%u lleva %u slices seguidos)\n",
-                                 threads[static_cast<std::size_t>(hambre)].uid, cuid, game.racha);
-                chosen = hambre;
-                game.racha = 0;
-                game.racha_uid = 0;
-            }
-        }
-    }
     if (chosen < 0) {
         std::uint64_t next_wake = UINT64_MAX;
         for (const auto &thread : threads) {
@@ -904,7 +860,6 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
     game.next = static_cast<std::size_t>(chosen) + 1;
     auto &thread = threads[static_cast<std::size_t>(chosen)];
     ++thread.corridas;
-    thread.ultimo = game.slice_n;
 
     static const std::uint64_t slice = [] {
         const char *env = std::getenv("PES6_SLICE_DISPATCH");
