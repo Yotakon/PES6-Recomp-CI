@@ -1480,6 +1480,29 @@ bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due) {
 }
 std::uint64_t pes6_time_scale() { return time_scale(); }
 
+// sceCtrlReadBufferPositive bloquea hasta la siguiente muestra del mando, que
+// se genera una vez por vblank (PPSSPP/hardware). La primera lectura de cada
+// hilo en un vblank vuelve ya; una segunda lectura en el mismo vblank duerme al
+// hilo hasta el siguiente borde. El bucle del reproductor de video de
+// `user_main` (ReadBuffer -> PowerTick -> ReferEventFlagStatus -> WaitEventFlag
+// ya cumplido -> CheckCallback) no tiene otra espera: sin esto giraba 5 M de
+// llamadas por segundo y los hilos psmf (prio 61-64) no corrian, asi que el
+// video salia a 1-2 FPS con el guard de anti-inanicion como unico respiro.
+void pes6_ctrl_wait_sample(Runtime &rt) {
+    static std::map<std::int32_t, std::uint64_t> ultima;  // hilo -> vblank leido
+    const std::int32_t uid = runtime_thread_uid();
+    const std::uint64_t now = now_us();
+    const std::uint64_t v = vblank_actual(now);
+    auto it = ultima.find(uid);
+    if (it != ultima.end() && it->second == v) {
+        g_block = {true, true, 0u, siguiente_vblank(), static_cast<std::uint32_t>(uid)};
+        rt.request_yield();
+        it->second = v + 1u;  // al despertar ya estara en el vblank siguiente
+        return;
+    }
+    ultima[uid] = v;
+}
+
 bool pes6_take_frame_pending() {
     const bool pending = g_frame_pending;
     g_frame_pending = false;
@@ -1568,9 +1591,7 @@ void install_thread_extras(Runtime &rt) {
     });
     rt.register_hle("ThreadManForUser", 0x812346E4u, [](Runtime &, AllegrexContext &c) {
         auto it = g_events.find(c.gpr[4]);
-        // sceKernelClearEventFlag(id, bits): en la PSP el argumento es la
-        // MASCARA que se conserva (flag &= bits), no los bits a borrar.
-        if (it != g_events.end()) it->second.bits &= c.gpr[5];
+        if (it != g_events.end()) it->second.bits &= ~c.gpr[5];
         c.gpr[2] = 0u;
     });
     rt.register_hle("ThreadManForUser", 0x402FCF22u, [](Runtime &rt, AllegrexContext &c) {
