@@ -16,7 +16,7 @@
 #
 # Variables:
 #   AFS                     ruta del over.afs (assets/pes6_over.afs)
-#   SPAN                    tamano de unidad de psp_recomp (0x2000)
+#   SPAN                    tamano de unidad de psp_recomp (0x20000)
 #   SEMILLAS=main           TODOS los modulos con semillas reducidas (rapido)
 #   OVL_SEMILLAS_MAIN       modulos grandes con semillas reducidas
 #                           (por defecto vacio = cobertura total; p. ej.

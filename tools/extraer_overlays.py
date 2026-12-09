@@ -504,17 +504,25 @@ def _reparar_entry(texto):
 
 
 def _renombrar_unidad(directorio, slug):
-    """Renombra simbolos de una unidad --auto para que no choquen entre overlays.
+    """Renombra simbolos de una parte --auto para que no choquen entre overlays.
 
-    El prefijo `recomp_unit_` se conserva porque Runtime::register_function lo
-    usa para marcar la entrada como encadenable.
+    psp_recomp ya recibe --slug, asi que los simbolos psp_func_/psp_body_ salen
+    con el prefijo del modulo. Las expresiones sin slug se cubren igualmente
+    para corpus antiguos o invocaciones manuales. El prefijo `psp_func_` se
+    conserva porque Runtime::register_function lo usa para marcar la entrada
+    como encadenable.
     """
     import glob
     import re
     patrones = [
-        (re.compile(r"recomp_unit_(\d+)"), r"recomp_unit_ovl_%s_\1" % slug),
+        (re.compile(r"psp_func_([0-9A-F]{8})\b"), r"psp_func_ovl_%s_\1" % slug),
+        (re.compile(r"psp_body_([0-9A-F]{8})\b"), r"psp_body_ovl_%s_\1" % slug),
+        (re.compile(r"register_generated_part_(\d+)"),
+         r"register_generated_part_ovl_%s_\1" % slug),
         (re.compile(r"register_generated_unit_(\d+)"), r"ovl_%s_reg_\1" % slug),
         (re.compile(r"register_generated_functions"), r"ovl_%s_register" % slug),
+        # corpus anterior (una unidad = recomp_unit_NNNN)
+        (re.compile(r"recomp_unit_(\d+)"), r"recomp_unit_ovl_%s_\1" % slug),
     ]
     for ruta in glob.glob(os.path.join(directorio, "*.cpp")) + \
             glob.glob(os.path.join(directorio, "*.hpp")):
@@ -652,6 +660,7 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
                str(span)]
         if direcciones:
             cmd.append(semillas)
+        cmd.extend(["--slug", slug])
         if verbose:
             print("AOT %s (%d semillas%s)"
                   % (ov.name, len(direcciones),
@@ -666,20 +675,33 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
             fallos[ov.name] = "psp_recomp rc=%d" % res.returncode
             shutil.rmtree(salida, ignore_errors=True)
             continue
-        _renombrar_unidad(salida, slug)
-        unidades = len(glob.glob(os.path.join(salida, "generated_unit_*.cpp")))
+        partes = len(glob.glob(os.path.join(salida, "generated_part_*.cpp")))
+        unidades = 0
+        informe = os.path.join(salida, "auto_codegen_report.json")
+        if os.path.exists(informe):
+            try:
+                with open(informe) as fh:
+                    unidades = int(json.load(fh).get("translation_units", 0))
+            except (OSError, ValueError):
+                unidades = 0
         if unidades == 0:
-            fallos[ov.name] = "0 unidades generadas"
+            # Fallback independiente del informe.
+            for parte in glob.glob(os.path.join(salida, "generated_part_*.cpp")):
+                unidades += open(parte, encoding="utf-8").read().count(
+                    "runtime.register_generated_unit(")
+        if partes == 0 or unidades == 0:
+            fallos[ov.name] = "0 unidades/partes generadas"
             shutil.rmtree(salida, ignore_errors=True)
             continue
+        _renombrar_unidad(salida, slug)
         with open(os.path.join(salida, "overlay.json"), "w") as fh:
             json.dump({"overlay": ov.name, "slug": slug, "load": ov.load,
-                       "text_base": ov.text_base,
+                       "text_base": ov.text_base, "partes": partes,
                        "unidades": unidades, "semillas": len(direcciones),
                        "semillas_reducidas": reducido, "segundos": segundos},
                       fh, indent=1)
-        print("[ovl] %-24s %3d unidades %5d s%s"
-              % (ov.name, unidades, segundos,
+        print("[ovl] %-24s %2d partes %5d unidades %5d s%s"
+              % (ov.name, partes, unidades, segundos,
                  " (semillas main)" if reducido else ""))
 
     # El registro se construye con TODOS los modulos ya generados, para que
@@ -689,8 +711,8 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
         with open(ruta) as fh:
             g = json.load(fh)
         carpeta = os.path.dirname(ruta)
-        if not glob.glob(os.path.join(carpeta, "generated_unit_*.cpp")):
-            fallos.setdefault(g["overlay"], "sin unidades tras el registro")
+        if not glob.glob(os.path.join(carpeta, "generated_part_*.cpp")):
+            fallos.setdefault(g["overlay"], "sin partes tras el registro")
             continue
         if not os.path.exists(os.path.join(carpeta, "generated_registry.cpp")):
             fallos.setdefault(g["overlay"], "sin generated_registry.cpp")
@@ -732,6 +754,7 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
         "total_modulos": len(overlays),
         "modulos_codigo": len(esperados),
         "generados": len(generados),
+        "partes": sum(g.get("partes", 0) for g in generados),
         "unidades": sum(g["unidades"] for g in generados),
         "semillas_main_global": bool(semillas_main),
         "semillas_main_overlays": sorted(reducidos),
@@ -741,9 +764,9 @@ def generar_aot(overlays, destino, psp_recomp, span, verbose=False,
     }
     with open(os.path.join(destino, "registro_overlays.json"), "w") as fh:
         json.dump(manifiesto, fh, indent=1)
-    print("[ovl] %d modulos AOT (%d/%d con codigo), %d unidades -> %s"
+    print("[ovl] %d modulos AOT (%d/%d con codigo), %d partes, %d unidades -> %s"
           % (len(generados), len(generados), len(esperados),
-             manifiesto["unidades"], destino))
+             manifiesto["partes"], manifiesto["unidades"], destino))
     print("[ovl] manifiesto: %s"
           % os.path.join(destino, "registro_overlays.json"))
     if faltantes:
