@@ -555,7 +555,21 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
     auto &runtime = *game.runtime;
     auto &threads = game.threads;
 
-    if (psprecomp::pes6_take_frame_pending()) present_frame(runtime);
+    // Contador de frames independiente del perfilado: mide el ritmo real de
+    // presentacion (escena/menu/partido) aunque ge_perf no emita.
+    if (psprecomp::pes6_take_frame_pending()) {
+        present_frame(runtime);
+        static std::uint64_t fps_marca = 0, fps_cuenta = 0;
+        ++fps_cuenta;
+        const std::uint64_t ahora = psprecomp::pes6_now_us();
+        if (fps_marca == 0) fps_marca = ahora;
+        if (ahora - fps_marca >= 1000000u) {
+            std::fprintf(stderr, "[fps] %llu/s\n",
+                         static_cast<unsigned long long>(fps_cuenta));
+            fps_cuenta = 0;
+            fps_marca = ahora;
+        }
+    }
 
     // Reap de hilos muertos (mismo criterio que main.cpp). La pila se suelta
     // en cuanto el hilo muere, no al reapear: si no, 4 hilos muertos dejaban
