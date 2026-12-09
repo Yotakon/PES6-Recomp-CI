@@ -1,4 +1,19 @@
-# PES6-Recomp
+# PES6-RECOMP-PSP
+
+Este proyecto es una bifurcación (fork) de [PES6ANDROIDPORT](https://github.com/haveniiii/PES6ANDROIDPORT), una recompilación estática de PES 6 PSP para Android.
+
+## Propósito del fork
+
+Esta versión no pretende ser una copia uno a uno. El objetivo principal es expandir la funcionalidad mediante la adición de nuevas características.
+
+## Consideraciones de licencia y derechos de autor
+
+El código base se distribuye bajo la licencia **GPL-3.0**, que se mantiene por herencia. Sin embargo, es importante aclarar:
+
+- **Creaciones independientes:** las nuevas adiciones son desarrollos propios y no forman parte de la obra original.
+- **Titularidad de Konami:** todos los derechos del juego base pertenecen a Konami. Este fork no busca, bajo ninguna circunstancia, infringir la propiedad intelectual, distribuir material protegido sin autorización ni presentarse como un producto oficial.
+
+---
 
 > **Recompilación estática de PES 6 (PSP) para Android ARM64 (`arm64-v8a`).**
 > Este proyecto es un *recomp* para Android: traduce el código MIPS Allegrex del
@@ -123,8 +138,8 @@ los hitos de aceptación en [docs/HITOS.md](docs/HITOS.md).
 ## Créditos y referencias
 
 - [sp00nznet/psprecomp](https://github.com/sp00nznet/psprecomp): recompilador y runtime base (MIT).
-- [haveniiii/PES6ANDROIDPORT](https://github.com/haveniiii/PES6ANDROIDPORT) (GPL-3.0): otro port de
-  PES 6 PSP a Android por recompilación estática. Sus documentos técnicos (`docs/`) son una referencia
+- [haveniiii/PES6ANDROIDPORT](https://github.com/haveniiii/PES6ANDROIDPORT) (GPL-3.0): proyecto original de este fork,
+  port de PES 6 PSP a Android por recompilación estática. Sus documentos técnicos (`docs/`) son una referencia
   de diseño y de comportamiento observado del juego. No se ha copiado su código; ver
   [docs/REFERENCIAS.md](docs/REFERENCIAS.md).
 - [PPSSPP](https://github.com/hrydgard/ppsspp): referencia de comportamiento.
@@ -132,6 +147,7 @@ los hitos de aceptación en [docs/HITOS.md](docs/HITOS.md).
 
 ## Licencia
 
-MIT para el código propio. `tools/descifrar_eboot.sh` compila
+GPL-3.0 (ver [LICENSE](LICENSE)), heredada de PES6ANDROIDPORT. Las adiciones propias
+de este fork se publican bajo la misma licencia. `tools/descifrar_eboot.sh` compila
 [pspdecrypt](https://github.com/John-K/pspdecrypt) como herramienta externa; no
 se distribuye su código ni binario en este repositorio.
