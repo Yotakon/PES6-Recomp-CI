@@ -101,6 +101,21 @@ jobs:
           python3 tools/ovl_recomp.py --jobs 4 2>&1 | tail -40
           ls build/gen_ovl 2>/dev/null | wc -l
 
+      - name: FFmpeg (x86_64; video y musica)
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: fork/vendor/ffmpeg-android
+          key: ffmpeg-7.1.1-x86_64-v1
+
+      - name: Compilar FFmpeg
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        working-directory: fork
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          ABI: x86_64
+        run: bash tools/android_ffmpeg.sh 2>&1 | tail -5
+
       - name: APK x86_64
         timeout-minutes: 60
         working-directory: fork
