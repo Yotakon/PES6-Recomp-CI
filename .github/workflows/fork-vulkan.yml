@@ -13,7 +13,7 @@ on:
         default: "120"
       envtxt:
         description: "Lineas de env.txt separadas por ;"
-        default: "PES6_MENU=0;PES6_GL_TIMING=1;PES6_FPS_LOG=1"
+        default: "PES6_MENU=0;PES6_GFX=vk;PES6_GL_TIMING=1;PES6_FPS_LOG=1"
       ref:
         description: "Rama/commit del fork"
         default: "main"
