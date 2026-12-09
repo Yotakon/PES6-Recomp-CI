@@ -262,8 +262,15 @@ jobs:
         run: |
           set -euo pipefail
           sha=$(git -C fork rev-parse --short HEAD)
+          # Si otra corrida publico esa version mientras esta compilaba, no se pisa: sube a la siguiente libre.
+          n=${V##*.}
+          while gh release view "fork-v1.0.$n" -R "$PRIV_REPO" >/dev/null 2>&1; do n=$((n+1)); done
+          if [ "1.0.$n" != "$V" ]; then
+            echo "::warning::fork-v${V} ya existia: se publica como 1.0.$n"
+            mv "out/PES6-Recomp-${V}.apk" "out/PES6-Recomp-1.0.$n.apk"
+            V="1.0.$n"
+          fi
           tag="fork-v${V}"
-          gh release delete "$tag" -R "$PRIV_REPO" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" "out/PES6-Recomp-${V}.apk" -R "$PRIV_REPO" \
             --title "PES6 Recomp ${V}" \
             --notes "APK Android ARM64 ${V} del fork Yotakon/PES6-RECOMP-PSP, rama ${REF}, commit ${sha}. Vulkan=${{ inputs.vulkan }}. Generado por fork-arm64 (PES6-Recomp-CI)." \
