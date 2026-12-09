@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S third_party/psprecomp -B third_party/psprecomp/build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          ninja -C third_party/psprecomp/build allegrexrecomp
+          ninja -j3 -C third_party/psprecomp/build allegrexrecomp
           AR=third_party/psprecomp/build/tools/allegrexrecomp/allegrexrecomp
           mkdir -p build/gen build/gen_ovl
           # semillas: funciones y destinos de tablas del analisis del repo CI
@@ -104,7 +104,7 @@ jobs:
           set -euo pipefail
           mkdir -p build/overlays
           python3 tools/afs_overlays.py data/pes6.iso build/overlays 2>&1 | tail -5
-          python3 tools/ovl_recomp.py --jobs 4 2>&1 | tail -40
+          python3 tools/ovl_recomp.py --jobs 3 2>&1 | tail -40
           ls build/gen_ovl 2>/dev/null | wc -l
 
       - name: FFmpeg (arm64-v8a; video y musica)
