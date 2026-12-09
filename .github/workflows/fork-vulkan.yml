@@ -73,7 +73,7 @@ jobs:
           AR=third_party/psprecomp/build/tools/allegrexrecomp/allegrexrecomp
           [ -f build/seeds_ghidra_ppsspp.txt ] && export ALLEGREX_SEEDS=build/seeds_ghidra_ppsspp.txt || echo "SIN semillas Ghidra"
           mkdir -p build/gen build/gen_ovl
-          $AR emit build/EBOOT.elf build/gen pes6 2>&1 | tail -15
+          ALLEGREX_NAMES=tools/names/pes6_eboot.txt $AR emit build/EBOOT.elf build/gen pes6 2>&1 | tail -15
           ls build/gen | wc -l
 
       - name: Overlays
