@@ -1,0 +1,86 @@
+name: ppsspp-ref
+
+# Referencia: PPSSPP (apt) con la ISO, resolucion interna x3, pulsando cruz cada pocos segundos;
+# vuelca capturas en base64 al log para compararlas con las del emulador Android de fork-vulkan.
+on:
+  workflow_dispatch:
+    inputs:
+      espera:
+        description: "Segundos de ejecucion"
+        default: "150"
+      backend:
+        description: "0 = OpenGL, 3 = Vulkan"
+        default: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PRIV_REPO: Yotakon/PES6-Recomp
+      GH_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+    steps:
+      - name: ISO
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/iso
+          gh release download material-C --pattern ULES00476.iso --dir /tmp/iso -R Yotakon/PES-PSP --clobber || \
+          gh release download datos-iso --pattern '*.iso' --dir /tmp/iso -R "$PRIV_REPO" --clobber
+          mv /tmp/iso/*.iso /tmp/pes6.iso; ls -l /tmp/pes6.iso
+
+      - name: Instalar PPSSPP
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ppsspp xvfb xdotool imagemagick mesa-utils libgl1-mesa-dri mesa-vulkan-drivers 2>&1 | tail -3
+          which ppsspp PPSSPPSDL ppsspp-sdl 2>/dev/null || dpkg -L ppsspp | grep -i bin | head
+
+      - name: Configurar x3
+        run: |
+          mkdir -p ~/.config/ppsspp/PSP/SYSTEM
+          cat > ~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini <<INI
+          [General]
+          FirstRun = False
+          CheckForNewVersion = False
+          [Graphics]
+          InternalResolution = 3
+          GraphicsBackend = ${{ inputs.backend }}
+          FrameSkip = 0
+          VSync = False
+          ShowFPSCounter = 0
+          [SystemParam]
+          PSPModel = 1
+          INI
+          sed -i 's/^ *//' ~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini
+          cat ~/.config/ppsspp/PSP/SYSTEM/ppsspp.ini
+
+      - name: Ejecutar y capturar
+        run: |
+          set -uo pipefail
+          BIN=$(which PPSSPPSDL ppsspp ppsspp-sdl 2>/dev/null | head -1)
+          export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+          xvfb-run -a -s "-screen 0 1500x900x24" bash -c '
+            "'"$BIN"'" /tmp/pes6.iso > /tmp/ppsspp.log 2>&1 &
+            sleep 25; mkdir -p /tmp/shots; t=25
+            while [ $t -lt '"${{ inputs.espera }}"' ]; do
+              xdotool key z; sleep 1.5; xdotool key z
+              sleep 6; t=$((t+9))
+              import -window root /tmp/shots/s_$(printf %03d $t).png 2>/dev/null || true
+            done
+            pkill -f ppsspp || true
+          '
+          tail -20 /tmp/ppsspp.log
+          python3 - <<'PY'
+          import glob, io, base64
+          from PIL import Image
+          for p in sorted(glob.glob('/tmp/shots/*.png')):
+              im = Image.open(p).convert('RGB')
+              px = im.resize((48, 30)).getdata(); m = sum(sum(c) for c in px) / (3 * 1440)
+              print(p.split('/')[-1], 'brillo=%.0f' % m)
+          for p in sorted(glob.glob('/tmp/shots/*.png'))[2::2][:8]:
+              im = Image.open(p).convert('RGB'); im.thumbnail((1280, 1280))
+              b = io.BytesIO(); im.save(b, 'JPEG', quality=78)
+              print('SHOT_BEGIN', p.split('/')[-1]); print(base64.b64encode(b.getvalue()).decode()); print('SHOT_END')
+          PY
