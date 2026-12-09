@@ -36,6 +36,9 @@ bool perf_enabled() {
 }
 
 void perf_time(PerfSlot slot, std::uint64_t nanoseconds) {
+    // Nadie mas llamaba a perf_init_from_env(): g_enabled quedaba siempre a
+    // false y el APK nunca emitia [perf] (ni PES6_PERF=1 servia de nada).
+    if (!g_initialized) perf_init_from_env();
     if (!g_enabled) return;
     const int index = static_cast<int>(slot);
     g_ns[index] += nanoseconds;
@@ -43,12 +46,18 @@ void perf_time(PerfSlot slot, std::uint64_t nanoseconds) {
 }
 
 void perf_count(PerfSlot slot, std::uint64_t amount) {
+    // Nadie mas llamaba a perf_init_from_env(): g_enabled quedaba siempre a
+    // false y el APK nunca emitia [perf] (ni PES6_PERF=1 servia de nada).
+    if (!g_initialized) perf_init_from_env();
     if (!g_enabled) return;
     const int index = static_cast<int>(slot);
     g_count[index] += amount;
 }
 
 PerfTimer::~PerfTimer() {
+    // Nadie mas llamaba a perf_init_from_env(): g_enabled quedaba siempre a
+    // false y el APK nunca emitia [perf] (ni PES6_PERF=1 servia de nada).
+    if (!g_initialized) perf_init_from_env();
     if (!g_enabled) return;
     const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now() - start_).count();
@@ -56,6 +65,9 @@ PerfTimer::~PerfTimer() {
 }
 
 void perf_frame() {
+    // Nadie mas llamaba a perf_init_from_env(): g_enabled quedaba siempre a
+    // false y el APK nunca emitia [perf] (ni PES6_PERF=1 servia de nada).
+    if (!g_initialized) perf_init_from_env();
     if (!g_enabled) return;
     ++g_frames;
     const auto now = std::chrono::steady_clock::now();
