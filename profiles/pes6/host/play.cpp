@@ -552,6 +552,63 @@ void stop_game() {
     g_game.reset();
 }
 
+// ---- Avisos de rendimiento (ADPF) y espera activa -------------------------
+// En Android, sin toques en pantalla el gobernador baja la frecuencia de la
+// CPU y el juego pierde fps (34-56/s inestables en los logs). Se abre una
+// sesion APerformanceHint (Android 13+, via dlsym: la APK soporta Android 8)
+// con el hilo del juego y se informa el tiempo de reloj de cada cuadro contra
+// un presupuesto de 1/60 s. Respaldo: si no hay sesion, la espera entre
+// cuadros es activa (el gobernador ve el nucleo ocupado). PES6_HINT=0 apaga
+// los avisos; PES6_SPIN=0/1 prohibe/fuerza la espera activa.
+struct HintApi {
+    void *(*get_manager)() = nullptr;
+    void *(*create)(void *, const int32_t *, size_t, int64_t) = nullptr;
+    int (*report)(void *, int64_t) = nullptr;
+    void *session = nullptr;
+    bool tried = false;
+};
+HintApi g_hint;
+
+void hint_open() {
+    if (g_hint.tried) return;
+    g_hint.tried = true;
+    const char *e = std::getenv("PES6_HINT");
+    if (e != nullptr && e[0] == '0') {
+        std::fprintf(stderr, "[hint] desactivado (PES6_HINT=0)\n");
+        return;
+    }
+    void *lib = dlopen("libandroid.so", RTLD_NOW);
+    if (lib == nullptr) return;
+    g_hint.get_manager = reinterpret_cast<void *(*)()>(dlsym(lib, "APerformanceHint_getManager"));
+    g_hint.create = reinterpret_cast<void *(*)(void *, const int32_t *, size_t, int64_t)>(
+        dlsym(lib, "APerformanceHint_createSession"));
+    g_hint.report = reinterpret_cast<int (*)(void *, int64_t)>(
+        dlsym(lib, "APerformanceHint_reportActualWorkDuration"));
+    if (g_hint.get_manager == nullptr || g_hint.create == nullptr || g_hint.report == nullptr) {
+        std::fprintf(stderr, "[hint] sin APerformanceHint (Android < 13)\n");
+        return;
+    }
+    void *manager = g_hint.get_manager();
+    const int32_t tid = static_cast<int32_t>(gettid());
+    if (manager != nullptr) g_hint.session = g_hint.create(manager, &tid, 1, 16666667);
+    std::fprintf(stderr, "[hint] sesion de rendimiento %s (tid=%d)\n",
+                 g_hint.session != nullptr ? "activa" : "no disponible", tid);
+}
+
+void hint_frame(std::uint64_t frame_us) {
+    if (g_hint.session != nullptr)
+        g_hint.report(g_hint.session, static_cast<int64_t>(frame_us) * 1000);
+}
+
+bool spin_wait_enabled() {
+    static const int forced = [] {
+        const char *e = std::getenv("PES6_SPIN");
+        return e != nullptr ? (e[0] == '0' ? 0 : 1) : -1;
+    }();
+    if (forced >= 0) return forced == 1;
+    return g_hint.session == nullptr;
+}
+
 void run_slice(Game &game, std::uint64_t max_dispatches) {
     auto &runtime = *game.runtime;
     auto &threads = game.threads;
@@ -563,6 +620,10 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         static std::uint64_t fps_marca = 0, fps_cuenta = 0;
         ++fps_cuenta;
         const std::uint64_t ahora = psprecomp::pes6_now_us();
+        hint_open();
+        static std::uint64_t ultimo_cuadro_us = 0;
+        if (ultimo_cuadro_us != 0) hint_frame(ahora - ultimo_cuadro_us);
+        ultimo_cuadro_us = ahora;
         if (fps_marca == 0) fps_marca = ahora;
         if (ahora - fps_marca >= 1000000u) {
             std::fprintf(stderr, "[fps] %llu/s\n",
@@ -641,7 +702,11 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
         static std::uint64_t last_diag_us = 0;
         static std::uint32_t last_state = 0xFFFFFFFFu;
         const std::uint64_t t_us = psprecomp::pes6_now_us();
-        const std::uint32_t state = runtime.memory().load8(0x08A0C9A0u);
+        // Pila de escenas real del juego: pares (estado, contador de frames) en
+        // 0x089ECF88 (0 boot, 1 bootcheck, 2 intro, 3 titulo, 4 menu, 5 carga,
+        // 8 partido, 14 entrenamiento). El byte 0x08A0C9A0 que se leia antes
+        // no es esa pila y salia siempre 0.
+        const std::uint32_t state = runtime.memory().load32(0x089ECF88u);
         // Detector de bloqueos: si el estado de escena no cambia en 10 s se vuelca
         // el anillo de llamadas HLE (otra vez cada 30 s mientras siga igual).
         static std::uint64_t estado_desde_us = 0, ultimo_volcado_us = 0;
@@ -680,9 +745,12 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             last_state = state;
             last_diag_us = t_us;
             std::fprintf(stderr,
-                         "[seq] t=%llums estado=%u listas=%08X,%08X,%08X "
+                         "[seq] t=%llums escena=%u sub=%u fr=%u/%u listas=%08X,%08X,%08X "
                          "sceneflags=%02X/%08X\n",
                          static_cast<unsigned long long>(t_us / 1000u), state,
+                         runtime.memory().load32(0x089ECF90u),
+                         runtime.memory().load32(0x089ECF8Cu),
+                         runtime.memory().load32(0x089ECF94u),
                          runtime.memory().load32(0x089F5E08u),
                          runtime.memory().load32(0x089F5E10u),
                          runtime.memory().load32(0x089F5E18u),
@@ -772,8 +840,16 @@ void run_slice(Game &game, std::uint64_t max_dispatches) {
             if (next_wake > current) {
                 const auto wait_us = (next_wake - current) /
                                      psprecomp::pes6_time_scale();
-                std::this_thread::sleep_for(std::chrono::microseconds(
-                    std::min<std::uint64_t>(wait_us, 16000u)));
+                const auto limit = std::min<std::uint64_t>(wait_us, 16000u);
+                if (spin_wait_enabled()) {
+                    const auto t0 = std::chrono::steady_clock::now();
+                    while (std::chrono::duration_cast<std::chrono::microseconds>(
+                               std::chrono::steady_clock::now() - t0).count() <
+                           static_cast<long long>(limit)) {
+                    }
+                } else {
+                    std::this_thread::sleep_for(std::chrono::microseconds(limit));
+                }
             }
         } else {
             set_status("Scheduler: sin hilos listos");
