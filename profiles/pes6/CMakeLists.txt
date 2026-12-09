@@ -26,7 +26,9 @@ set(PES6_GE_SOURCES
     "${CMAKE_SOURCE_DIR}/src/ge/ge_state.cpp"
     "${CMAKE_SOURCE_DIR}/src/ge/ge_raster.cpp"
     "${CMAKE_SOURCE_DIR}/src/ge/ge_opcodes.cpp"
-    "${CMAKE_SOURCE_DIR}/src/ge/ge_formats.cpp")
+    "${CMAKE_SOURCE_DIR}/src/ge/ge_formats.cpp"
+    # ge_hle.cpp usa PerfTimer tambien sin Vulkan (CI host sin GPU).
+    "${CMAKE_SOURCE_DIR}/src/ge/ge_perf.cpp")
 set(PES6_GE_INCLUDES "${CMAKE_SOURCE_DIR}/src")
 set(PES6_GE_LIBS "")
 if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
@@ -34,7 +36,6 @@ if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
         "${CMAKE_SOURCE_DIR}/src/ge/ge_vulkan.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_gpu_vk.cpp"
         "${CMAKE_SOURCE_DIR}/src/ge/ge_present.cpp"
-        "${CMAKE_SOURCE_DIR}/src/ge/ge_perf.cpp"
         "${CMAKE_BINARY_DIR}/ge_shaders.hpp")
     list(APPEND PES6_GE_INCLUDES "${CMAKE_BINARY_DIR}" "${GE_VULKAN_INCLUDE}")
     list(APPEND PES6_GE_LIBS "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})

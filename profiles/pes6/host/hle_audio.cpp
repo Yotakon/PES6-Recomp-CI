@@ -348,6 +348,7 @@ std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned
     // variante no bloqueante devuelve CHANNEL_BUSY (el juego lo sondea con
     // GetChannelRestLength) y la bloqueante espera a que termine.
     std::uint64_t now = pes6_now_us();
+    std::uint64_t start = now;
     if (channel_busy(*ch, now)) {
         static unsigned busy_log = 0;
         if (busy_log++ < 20u) {
@@ -356,10 +357,15 @@ std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned
                          blocking ? " (espera)" : " (devuelve 0x80260004)");
         }
         if (!blocking) { set_ret(ctx, kAudioErrBusy); return 0; }
-        while (channel_busy(*ch, now)) {
-            pes6_delay_us(rt, ch->end_us - now);
-            now = pes6_now_us();
-        }
+        // Cola de un buffer, como el hardware/PPSSPP: el bloque se acepta ya,
+        // empieza a sonar cuando acaba el anterior y el hilo duerme hasta
+        // entonces. Antes habia aqui un `while (busy) pes6_delay_us(...)`:
+        // pes6_delay_us solo marca el bloqueo y pide el yield, no espera, asi
+        // que el bucle giraba en el hilo del host hasta que pasaba el tiempo
+        // real. Con At3 (prioridad 0x10) primero, eso congelaba al resto de
+        // hilos (psmf del video incluidos): pantalla negra.
+        start = ch->end_us;
+        pes6_delay_us(rt, ch->end_us - now);
     }
     if (left >= 0) ch->left_volume = left;
     if (right >= 0) ch->right_volume = right;
@@ -385,7 +391,7 @@ std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned
     emit_guest_audio(rt, address, ch->sample_count, ch->format == 1u,
                      ch->left_volume < 0 ? 0x8000 : ch->left_volume,
                      ch->right_volume < 0 ? 0x8000 : ch->right_volume);
-    channel_start(*ch, ch->sample_count, now);
+    channel_start(*ch, ch->sample_count, start);
     set_ret(ctx, ch->sample_count);
     return 0;
 }
