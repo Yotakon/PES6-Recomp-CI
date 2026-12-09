@@ -120,6 +120,16 @@ Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) y los datos medidos en
 [docs/AUDIO.md](docs/AUDIO.md); los mods por VFS en [docs/MODS.md](docs/MODS.md) y
 los hitos de aceptación en [docs/HITOS.md](docs/HITOS.md).
 
+## Créditos y referencias
+
+- [sp00nznet/psprecomp](https://github.com/sp00nznet/psprecomp): recompilador y runtime base (MIT).
+- [haveniiii/PES6ANDROIDPORT](https://github.com/haveniiii/PES6ANDROIDPORT) (GPL-3.0): otro port de
+  PES 6 PSP a Android por recompilación estática. Sus documentos técnicos (`docs/`) son una referencia
+  de diseño y de comportamiento observado del juego. No se ha copiado su código; ver
+  [docs/REFERENCIAS.md](docs/REFERENCIAS.md).
+- [PPSSPP](https://github.com/hrydgard/ppsspp): referencia de comportamiento.
+- [John-K/pspdecrypt](https://github.com/John-K/pspdecrypt): descifrado del EBOOT.
+
 ## Licencia
 
 MIT para el código propio. `tools/descifrar_eboot.sh` compila

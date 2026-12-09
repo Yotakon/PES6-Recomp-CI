@@ -638,11 +638,31 @@ struct GpuTexCache {
     TextureState state;
     bool attempted = false;
     std::uint32_t handle = 0;
+    // Memoria de las ultimas texturas de ESTA ejecucion de lista. La lista se
+    // ejecuta de forma sincrona en el hilo del juego, asi que la memoria de
+    // la CPU (pixeles y paleta) no cambia entre sus primitivas: identificar
+    // otra vez una textura ya vista no necesita volver a hashear sus bytes.
+    // Las texturas en VRAM se excluyen (el propio GE puede reescribirlas).
+    struct Memo {
+        TextureState state;
+        std::uint32_t handle = 0;
+    };
+    Memo memo[16];
+    unsigned memo_count = 0;
+    unsigned memo_next = 0;
 };
 
 // Sube (o reutiliza) la textura del estado actual; la clave es el contenido.
 std::uint32_t gpu_texture_handle(const TextureState &state, GpuTexCache &cache) {
     if (cache.attempted && same_texture(cache.state, state)) return cache.handle;
+    for (unsigned i = 0; i < cache.memo_count; ++i) {
+        if (same_texture(cache.memo[i].state, state)) {
+            cache.state = state;
+            cache.attempted = true;
+            cache.handle = cache.memo[i].handle;
+            return cache.handle;
+        }
+    }
     cache.state = state;
     cache.attempted = true;
     cache.handle = 0;
@@ -679,6 +699,11 @@ std::uint32_t gpu_texture_handle(const TextureState &state, GpuTexCache &cache) 
         handle = g_gpu->create_texture(key, state.width, state.height, tmp.rgba.data());
     }
     cache.handle = handle;
+    if (handle != 0u && (state.address & 0x3F800000u) != 0x04000000u) {
+        const unsigned slot = cache.memo_count < 16u ? cache.memo_count++ : (cache.memo_next++ & 15u);
+        cache.memo[slot].state = state;
+        cache.memo[slot].handle = handle;
+    }
     if (std::getenv("PES6_GPU_TEX") != nullptr) {
         static int n = 0;
         if (n++ < 8) {
