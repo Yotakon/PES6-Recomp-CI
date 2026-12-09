@@ -1185,3 +1185,23 @@ plataforma no tiene MediaCodec).
   columnas (imagen comprimida un 6,7 % y 32 px de padding a la derecha). Ahora
   se inicializa en 480x272 y lee con `stride_` (la ruta GPU ya recortaba a
   480xscale). `ge_present_test` usa 480x272 con stride 512.
+
+## Video negro: hilos psmf sin turno (2026-12-09)
+
+Emulador (run 48280873618, `PES6_MPEG_TRACE=1`): los tres hilos `psmf sound`
+(prio 61), `psmf display` (62) y `psmf fileRead` (64) se crean y arrancan pero
+`[seq]` muestra `corridas=0` durante los 190 s, mientras `user_main` (prio 32)
+acumula ~80.000 slices en `0x08821628`/`0x088224D4`: sondea
+`sceMpegRingbufferAvailableSize` (`0x08821460..`, funcion `0x088215F8`: «flag 4
+o anillo lleno») sin ceder. Sin `psmf display` no hay `sceDmacMemcpy` ni
+`SetFrameBuf` de formato 3: pantalla negra.
+
+Causa: desde el scheduler por prioridad real (5b09858) el hilo de menor numero
+siempre gana; antes el orden por tamano de pila (psmf = 2 KB) los adelantaba por
+casualidad. Arreglo: anti-inanicion en `run_slice` (`play.cpp`): tras 200 slices
+seguidos del mismo hilo, un slice al listo que lleva mas sin correr (log
+`[sched] anti-inanicion`). Otros arreglos del mismo analisis: alfa opaco al
+presentar frames de video (el decoder deja A=0 como el hardware),
+`sceAudioOutputBlocking` sin espera activa y `env.txt` para activar trazas en el
+APK. Referencia consultada: PES6ANDROIDPORT (`docs/11-audio.md`, intro negra por
+`sceDisplayGetFramePerSec` entero; ya corregido aqui el 2026-12-09).
