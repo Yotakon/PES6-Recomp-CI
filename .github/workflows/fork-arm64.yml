@@ -165,7 +165,7 @@ jobs:
       # anterior. Es obligatoria: sin el secreto la corrida falla (nunca se firma con la clave debug).
       - name: Clave de firma (ANDROID_KEY)
         env:
-          ANDROID_KEY: ${{ secrets.ANDROID_KEY_V1 }}
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY_V1 || secrets.ANDROID_KEY }}
         run: |
           set -euo pipefail
           if [ -z "$ANDROID_KEY" ]; then echo "::error::falta el secret ANDROID_KEY_V1: el APK debe firmarse con la clave de la 1.0.0"; exit 1; fi
