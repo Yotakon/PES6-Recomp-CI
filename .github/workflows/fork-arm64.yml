@@ -167,7 +167,7 @@ jobs:
           ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "$ANDROID_KEY" ]; then echo "::warning::sin ANDROID_KEY: se firma con la clave debug"; exit 0; fi
+          if [ -z "$ANDROID_KEY" ]; then echo "::error::falta el secret ANDROID_KEY: el APK debe firmarse con la clave del proyecto"; exit 1; fi
           printf '%s' "$ANDROID_KEY" | base64 -d > /tmp/android_key.json
           python3 - <<'PY'
           import base64, json, os
@@ -219,6 +219,16 @@ jobs:
           mkdir -p build/android
           bash tools/android_build.sh 2>&1 | tail -40
           ls -l build/android/*.apk
+
+      - name: Verificar firma (ANDROID_KEY)
+        run: |
+          set -euo pipefail
+          AS=$(ls /usr/local/lib/android/sdk/build-tools/34.0.0/apksigner)
+          apk=$(ls fork/build/android/*.apk | head -1)
+          "$AS" verify --print-certs "$apk" | tee /tmp/cert.txt
+          want=$(keytool -list -v -keystore "$SIGN_KS" -storepass "$SIGN_PASS" -alias "$SIGN_ALIAS" | sed -n 's/.*SHA-256: *//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+          grep -qi "SHA-256 digest: $want" /tmp/cert.txt || { echo "::error::el APK no esta firmado con ANDROID_KEY"; exit 1; }
+          echo "Firmado con ANDROID_KEY (SHA-256 ${want:0:16}...)"
 
       - name: Nombrar APK
         id: apk
