@@ -14,10 +14,12 @@ adb push /tmp/env.txt $D/env.txt
 adb shell ls -l $D
 adb logcat -c
 adb logcat -v time > /tmp/logcat.txt 2>&1 &
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb shell am start -n $PKG/android.app.NativeActivity
 mkdir -p /tmp/shots; t=0
 while [ $t -lt "$ESPERA" ]; do
   sleep 10; t=$((t+10))
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
   adb exec-out screencap -p > /tmp/shots/s_$(printf %03d $t).png 2>/dev/null || true
 done
 echo "=== logcat (juego/vulkan/crash) ==="
