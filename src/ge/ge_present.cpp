@@ -83,7 +83,10 @@ void Presenter::set_framebuffer(std::uint32_t address, std::uint32_t stride,
 
 bool Presenter::present(const std::uint8_t *vram, std::size_t vram_size) {
     if (!enabled_ || vram == nullptr) return false;
-    if (gpu_ != nullptr) {
+    // El video (formato 8888, buffers 0x040CC000/0x04154000) lo escribe el
+    // decodificador en VRAM, no el GE: se presenta por CPU aunque haya backend.
+    const bool force_cpu = format_ == 3u;
+    if (gpu_ != nullptr && !force_cpu) {
         if (!gpu_->ok()) {
             std::fprintf(stderr, "[gpu] error del backend GPU: vuelve la ruta CPU\n");
             ge_raster_set_gpu(nullptr);

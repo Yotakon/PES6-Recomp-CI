@@ -15,6 +15,10 @@ void main() {
     vec4 c = col;
     if ((pc.flags & 1u) != 0u) {
         vec4 t = texture(tex, uv);
+        // El raster CPU descarta los texeles con alfa 0 (mascara de fuente y
+        // sprites); los clears sin textura con alfa 0 si se escriben. Sin esto,
+        // los cuadros de glifo salen como barras solidas.
+        if (t.a <= 0.0) discard;
         if (pc.tex_func == 0u) {
             c = c * t;
         } else if (pc.tex_func == 1u) {

@@ -619,6 +619,18 @@ void GpuRenderer::begin_target(std::uint32_t address, std::uint32_t stride, std:
 void GpuRenderer::draw_triangles(const GpuDrawState &state, const GpuVertex *verts,
                                  std::size_t count) {
     Impl &v = *impl_;
+    if (std::getenv("PES6_GPU_TRACE") != nullptr) {
+        static int n = 0;
+        static int nonzero = 0;
+        ++n;
+        if (verts[0].rgba != 0u && nonzero < 6) {
+            ++nonzero;
+            std::fprintf(stderr,
+                "[gpu-tri] #%d v0=(%.1f,%.1f) uv=(%.3f,%.3f) color=%08X blend=%d tex=%u\n",
+                n, verts[0].x, verts[0].y, verts[0].u, verts[0].v, verts[0].rgba,
+                state.blend ? 1 : 0, state.texture);
+        }
+    }
     if (broken_ || v.cur == nullptr || count == 0u) return;
     if (v.vused + count > v.vcap) flush();
     if (broken_ || v.vused + count > v.vcap) return;
@@ -723,8 +735,13 @@ VkPipeline get_pipeline(GpuRenderer::Impl &v, const GpuDrawState &st, bool &uses
     gp.renderPass = v.pass;
     gp.subpass = 0;
     VkPipeline pipeline = VK_NULL_HANDLE;
-    if (vkCreateGraphicsPipelines(v.device, VK_NULL_HANDLE, 1, &gp, nullptr, &pipeline) != VK_SUCCESS)
+    const VkResult pipe_result =
+        vkCreateGraphicsPipelines(v.device, VK_NULL_HANDLE, 1, &gp, nullptr, &pipeline);
+    if (pipe_result != VK_SUCCESS) {
+        std::fprintf(stderr, "[gpu] vkCreateGraphicsPipelines fallo (%d) key=%X\n",
+                     static_cast<int>(pipe_result), key);
         return VK_NULL_HANDLE;
+    }
     v.pipelines[key] = pipeline;
     return pipeline;
 }
@@ -766,6 +783,16 @@ void GpuRenderer::flush() {
         v.vused = 0;
         return;
     }
+    if (std::getenv("PES6_GPU_TRACE") != nullptr) {
+        static int n = 0;
+        if (n < 6) {
+            ++n;
+            std::size_t with_tex = 0;
+            for (const Draw &d : v.draws) if (d.state.texture != 0u) ++with_tex;
+            std::fprintf(stderr, "[gpu-flush] draws=%zu tex_draws=%zu vused=%u target=%X\n",
+                         v.draws.size(), with_tex, v.vused, v.cur_addr);
+        }
+    }
     vkResetCommandBuffer(v.cmd, 0);
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -783,7 +810,12 @@ void GpuRenderer::flush() {
     VkDescriptorSet bound_set = VK_NULL_HANDLE;
     const float s = static_cast<float>(scale_);
     for (const Draw &d : v.draws) {
-        const GpuDrawState &st = d.state;
+        GpuDrawState st_override = d.state;
+        if (std::getenv("PES6_GPU_NOBLEND") != nullptr) st_override.blend = false;
+        if (std::getenv("PES6_GPU_NOTEX") != nullptr) st_override.texture = 0;
+        if (std::getenv("PES6_GPU_NOATEST") != nullptr) st_override.alpha_test = false;
+        if (std::getenv("PES6_GPU_NEAREST") != nullptr) st_override.linear = false;
+        const GpuDrawState &st = st_override;
         bool uses_const = false;
         std::uint32_t const_rgb = 0u;
         const VkPipeline pipe = get_pipeline(v, st, uses_const, const_rgb);
@@ -856,6 +888,155 @@ void GpuRenderer::flush() {
 bool GpuRenderer::has_target(std::uint32_t address) const {
     const Impl &v = *impl_;
     return v.targets.find(address) != v.targets.end();
+}
+
+bool GpuRenderer::read_target(std::uint32_t address, std::vector<std::uint8_t> &rgba) {
+    Impl &v = *impl_;
+    if (broken_) return false;
+    auto it = v.targets.find(address);
+    if (it == v.targets.end()) return false;
+    flush();
+    if (v.cur == nullptr) return false;
+    const VkImage image = v.cur->image;
+    const VkDeviceSize bytes = static_cast<VkDeviceSize>(v.width) * v.height * 4u;
+    VkBuffer staging = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkBufferCreateInfo bci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bci.size = bytes;
+    bci.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    if (vkCreateBuffer(v.device, &bci, nullptr, &staging) != VK_SUCCESS) return false;
+    VkMemoryRequirements req{};
+    vkGetBufferMemoryRequirements(v.device, staging, &req);
+    VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    mai.allocationSize = req.size;
+    mai.memoryTypeIndex = find_memory(v.gpu, req.memoryTypeBits,
+                                      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                          VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (mai.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(v.device, &mai, nullptr, &memory) != VK_SUCCESS ||
+        vkBindBufferMemory(v.device, staging, memory, 0) != VK_SUCCESS) {
+        vkDestroyBuffer(v.device, staging, nullptr);
+        return false;
+    }
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    if (vkBeginCommandBuffer(v.cmd, &bi) != VK_SUCCESS) return false;
+    if (const char *hex = std::getenv("PES6_GPU_CLEAR")) {
+        const std::uint32_t rgba = static_cast<std::uint32_t>(std::strtoul(hex, nullptr, 16));
+        VkClearColorValue cc{};
+        cc.float32[0] = ((rgba >> 24) & 0xFFu) / 255.0f;
+        cc.float32[1] = ((rgba >> 16) & 0xFFu) / 255.0f;
+        cc.float32[2] = ((rgba >> 8) & 0xFFu) / 255.0f;
+        cc.float32[3] = 1.0f;
+        VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        vkCmdClearColorImage(v.cmd, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                             &cc, 1, &range);
+        VkImageMemoryBarrier b = barrier(image,
+                                         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                         VK_ACCESS_TRANSFER_WRITE_BIT,
+                                         VK_ACCESS_TRANSFER_READ_BIT);
+        vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
+    }
+    auto to_src = barrier(image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                          VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                          VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
+                         &to_src);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {v.width, v.height, 1};
+    vkCmdCopyImageToBuffer(v.cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           staging, 1, &copy);
+    auto to_color = barrier(image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                            VK_ACCESS_TRANSFER_READ_BIT,
+                            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0,
+                         nullptr, 1, &to_color);
+    vkEndCommandBuffer(v.cmd);
+    const bool ok = submit_wait(v.device, v.queue, v.cmd, v.fence);
+    if (ok) {
+        void *ptr = nullptr;
+        if (vkMapMemory(v.device, memory, 0, bytes, 0, &ptr) == VK_SUCCESS) {
+            rgba.resize(static_cast<std::size_t>(bytes));
+            std::memcpy(rgba.data(), ptr, static_cast<std::size_t>(bytes));
+            vkUnmapMemory(v.device, memory);
+        } else {
+            rgba.clear();
+        }
+    }
+    vkDestroyBuffer(v.device, staging, nullptr);
+    vkFreeMemory(v.device, memory, nullptr);
+    return ok && !rgba.empty();
+}
+
+bool GpuRenderer::read_texture(std::uint32_t handle, std::vector<std::uint8_t> &rgba) {
+    Impl &v = *impl_;
+    if (broken_ || handle == 0u || handle > v.texs.size()) return false;
+    const Tex &t = v.texs[handle - 1u];
+    if (t.image == VK_NULL_HANDLE) return false;
+    const std::uint32_t w = t.w, h = t.h;
+    const VkDeviceSize bytes = static_cast<VkDeviceSize>(w) * h * 4u;
+    VkBuffer staging = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkBufferCreateInfo bci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bci.size = bytes;
+    bci.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    if (vkCreateBuffer(v.device, &bci, nullptr, &staging) != VK_SUCCESS) return false;
+    VkMemoryRequirements req{};
+    vkGetBufferMemoryRequirements(v.device, staging, &req);
+    VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    mai.allocationSize = req.size;
+    mai.memoryTypeIndex = find_memory(v.gpu, req.memoryTypeBits,
+                                      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                          VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (mai.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(v.device, &mai, nullptr, &memory) != VK_SUCCESS ||
+        vkBindBufferMemory(v.device, staging, memory, 0) != VK_SUCCESS) {
+        vkDestroyBuffer(v.device, staging, nullptr);
+        return false;
+    }
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    vkBeginCommandBuffer(v.cmd, &bi);
+    auto to_src = barrier(t.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                          VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                          VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
+                         &to_src);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {w, h, 1};
+    vkCmdCopyImageToBuffer(v.cmd, t.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           staging, 1, &copy);
+    auto to_read = barrier(t.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                           VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_SHADER_READ_BIT);
+    vkCmdPipelineBarrier(v.cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
+                         nullptr, 1, &to_read);
+    vkEndCommandBuffer(v.cmd);
+    const bool ok = submit_wait(v.device, v.queue, v.cmd, v.fence);
+    if (ok) {
+        void *ptr = nullptr;
+        if (vkMapMemory(v.device, memory, 0, bytes, 0, &ptr) == VK_SUCCESS) {
+            rgba.resize(static_cast<std::size_t>(bytes));
+            std::memcpy(rgba.data(), ptr, static_cast<std::size_t>(bytes));
+            vkUnmapMemory(v.device, memory);
+        }
+    }
+    vkDestroyBuffer(v.device, staging, nullptr);
+    vkFreeMemory(v.device, memory, nullptr);
+    return ok && !rgba.empty();
+}
+
+bool GpuRenderer::read_current(std::vector<std::uint8_t> &rgba) {
+    Impl &v = *impl_;
+    if (v.cur == nullptr) return false;
+    return read_target(v.cur_addr, rgba);
 }
 
 bool GpuRenderer::present(std::uint32_t address) {

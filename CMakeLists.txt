@@ -117,7 +117,76 @@ add_executable(ge_formats_test tools/ge_formats_test.cpp src/ge/ge_formats.cpp)
 target_include_directories(ge_formats_test PRIVATE src)
 add_test(NAME ge_formats_test COMMAND ge_formats_test)
 
+# Relacion de aspecto de la presentacion (fit/fill/stretch)
+add_executable(ge_aspect_test tools/ge_aspect_test.cpp)
+target_include_directories(ge_aspect_test PRIVATE src)
+add_test(NAME ge_aspect_test COMMAND ge_aspect_test)
+
+# Video: decoder AVC (MediaCodec) sobre un PMF real
+add_executable(pmf_decode_test tools/pmf_decode_test.cpp
+    profiles/pes6/host/avc_decoder.cpp profiles/pes6/host/pmf_demux.cpp)
+target_include_directories(pmf_decode_test PRIVATE profiles/pes6/host)
+if(ANDROID)
+    target_link_libraries(pmf_decode_test PRIVATE mediandk)
+endif()
+add_test(NAME pmf_decode_test COMMAND pmf_decode_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/pes6.pmf" 30)
+set_tests_properties(pmf_decode_test PROPERTIES SKIP_RETURN_CODE 77)
+
+# Decodificador ATRAC3+ standalone (FFmpeg via PPSSPP), compartido por las
+# pruebas de audio.
+set(AT3_STANDALONE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/at3_standalone")
+
+# Audio del PMF (ATRAC3+): bloques, duracion y estereo real
+add_executable(pmf_audio_test tools/pmf_audio_test.cpp
+    profiles/pes6/host/pmf_demux.cpp profiles/pes6/host/pmf_audio.cpp
+    profiles/pes6/host/atrac_decoder.cpp
+    "${AT3_STANDALONE_DIR}/atrac3plus.cpp"
+    "${AT3_STANDALONE_DIR}/atrac3plusdec.cpp"
+    "${AT3_STANDALONE_DIR}/atrac3plusdsp.cpp"
+    "${AT3_STANDALONE_DIR}/atrac.cpp"
+    "${AT3_STANDALONE_DIR}/atrac3.cpp"
+    "${AT3_STANDALONE_DIR}/compat.cpp"
+    "${AT3_STANDALONE_DIR}/fft.cpp"
+    "${AT3_STANDALONE_DIR}/get_bits.cpp"
+    "${AT3_STANDALONE_DIR}/mem.cpp")
+target_include_directories(pmf_audio_test PRIVATE profiles/pes6/host
+    "${AT3_STANDALONE_DIR}")
+add_test(NAME pmf_audio_test COMMAND pmf_audio_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/pes6.pmf")
+
+# Audio: decodificador ATRAC3+ contra un AFS real (0_sound.afs)
+add_executable(atrac_test tools/atrac_test.cpp
+    profiles/pes6/host/atrac_decoder.cpp
+    "${AT3_STANDALONE_DIR}/atrac3plus.cpp"
+    "${AT3_STANDALONE_DIR}/atrac3plusdec.cpp"
+    "${AT3_STANDALONE_DIR}/atrac3plusdsp.cpp"
+    "${AT3_STANDALONE_DIR}/atrac.cpp"
+    "${AT3_STANDALONE_DIR}/atrac3.cpp"
+    "${AT3_STANDALONE_DIR}/compat.cpp"
+    "${AT3_STANDALONE_DIR}/fft.cpp"
+    "${AT3_STANDALONE_DIR}/get_bits.cpp"
+    "${AT3_STANDALONE_DIR}/mem.cpp")
+target_include_directories(atrac_test PRIVATE profiles/pes6/host
+    "${AT3_STANDALONE_DIR}")
+add_test(NAME atrac_test COMMAND atrac_test
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/0_sound.afs" 0 4)
+
 # GE fase G1: catalogo de opcodes (tamano y papel)
+# Replay offline de un frame capturado del oraculo
+add_executable(ge_replay_frame tools/ge_replay_frame.cpp
+    src/ge/ge_raster.cpp src/ge/ge_state.cpp src/ge/ge_decode.cpp
+    src/ge/ge_opcodes.cpp src/ge/ge_list.cpp src/ge/ge_formats.cpp)
+target_include_directories(ge_replay_frame PRIVATE src)
+if(GE_VULKAN_INCLUDE AND GE_VULKAN_LIBRARY AND GLSLANG_VALIDATOR)
+    target_sources(ge_replay_frame PRIVATE src/ge/ge_gpu_vk.cpp src/ge/ge_vulkan.cpp
+        src/ge/ge_perf.cpp "${CMAKE_CURRENT_BINARY_DIR}/ge_shaders.hpp")
+    target_include_directories(ge_replay_frame PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
+        "${GE_VULKAN_INCLUDE}")
+    target_link_libraries(ge_replay_frame PRIVATE "${GE_VULKAN_LIBRARY}" ${CMAKE_DL_LIBS})
+    target_compile_definitions(ge_replay_frame PRIVATE PES6_HAVE_VULKAN=1)
+endif()
+
 # Banco de acceso a memoria del AOT (fastmem vs puntero crudo)
 add_executable(mem_bench tools/mem_bench.cpp
     third_party/PSPRecomp/src/guest_memory.cpp)

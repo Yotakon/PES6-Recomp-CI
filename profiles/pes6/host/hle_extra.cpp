@@ -774,8 +774,8 @@ void write_black_rgba(Runtime &rt, std::uint32_t buffer, std::uint32_t frame_wid
     AvcFrame black;
     black.width = 480u;
     black.height = kFrameHeight;
+    // Negro con alfa 0, como el buffer real de sceMpegAvcDecode.
     black.rgba.assign(std::size_t(black.width) * black.height * 4u, 0u);
-    for (std::size_t i = 3; i < black.rgba.size(); i += 4) black.rgba[i] = 255u;
     write_rgba_frame(rt, buffer, frame_width, black);
 }
 

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "ge/ge_gpu.hpp"
 #include "ge/ge_vulkan.hpp"
@@ -29,6 +30,18 @@ public:
     // Hay imagen GPU para esa direccion (aunque este vieja). Sirve para decidir
     // entre "target obsoleto" (presentar el ultimo bueno) y "sin target" (CPU).
     [[nodiscard]] bool has_target(std::uint32_t address) const;
+
+    // Copia el target GPU a RGBA8 (filas de arriba abajo) para volcarlo a PPM o
+    // compararlo con el raster CPU. Solo para depuracion.
+    bool read_target(std::uint32_t address, std::vector<std::uint8_t> &rgba);
+
+    // Lee el target del ultimo dibujo (v.cur). Es el que interesa al reproducir
+    // un frame: el GE puede haber dibujado en un buffer distinto del mostrado.
+    bool read_current(std::vector<std::uint8_t> &rgba);
+
+    // Copia una textura subida (handle) a RGBA8 para compararla con el decode
+    // de la CPU. Solo depuracion.
+    bool read_texture(std::uint32_t handle, std::vector<std::uint8_t> &rgba);
 
     void begin_target(std::uint32_t address, std::uint32_t stride,
                       std::uint32_t format) override;

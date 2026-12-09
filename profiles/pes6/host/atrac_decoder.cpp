@@ -225,6 +225,7 @@ Stream &Stream::operator=(Stream &&other) noexcept {
     if (this == &other) return *this;
     close();
     decoder_ = other.decoder_;
+    decoder3_ = other.decoder3_;
     info_ = other.info_;
     decode_pos_ = other.decode_pos_;
     valid_end_ = other.valid_end_;

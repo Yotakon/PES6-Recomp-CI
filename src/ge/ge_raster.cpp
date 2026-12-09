@@ -679,6 +679,16 @@ std::uint32_t gpu_texture_handle(const TextureState &state, GpuTexCache &cache) 
         handle = g_gpu->create_texture(key, state.width, state.height, tmp.rgba.data());
     }
     cache.handle = handle;
+    if (std::getenv("PES6_GPU_TEX") != nullptr) {
+        static int n = 0;
+        if (n++ < 8) {
+            std::fprintf(stderr,
+                         "[gpu-tex] addr=%08X %ux%u fmt=%u sw=%d key=%016llX handle=%u\n",
+                         state.address, state.width, state.height, state.format,
+                         state.swizzled ? 1 : 0,
+                         static_cast<unsigned long long>(key), handle);
+        }
+    }
     return handle;
 }
 
@@ -923,6 +933,19 @@ bool decode_vertex(const std::uint8_t *p, const VertexLayout &layout,
             }
         }
         out.has_uv = std::isfinite(out.u) && std::isfinite(out.v);
+        if (std::getenv("PES6_GE_UV_TRACE") != nullptr) {
+            static int n = 0;
+            if (n < 24 && out.has_uv) {
+                ++n;
+                std::fprintf(stderr,
+                             "[uv] tc=%u through=%d pos=%u col=%u u=%.3f v=%.3f "
+                             "tex=%ux%u scale=%.3f/%.3f off=%.3f/%.3f\n",
+                             layout.tc_type, layout.through ? 1 : 0, layout.position_type,
+                             layout.color_type, out.u, out.v, texture.width, texture.height,
+                             float24(regs[0x48] & 0xFFFFFFu), float24(regs[0x49] & 0xFFFFFFu),
+                             float24(regs[0x4A] & 0xFFFFFFu), float24(regs[0x4B] & 0xFFFFFFu));
+            }
+        }
     }
 
     if (layout.color_type >= 4u) {
@@ -1413,7 +1436,10 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                     GpuDrawState &gs = ctx.gstate;
                     gs = GpuDrawState{};
                     const bool clear_mode = (regs[0xD3] & 1u) != 0u;
-                    gs.texture = (tex_ready && !clear_mode) ? gpu_tex : 0u;
+                    // El bit de clear (0xD3 & 1) solo debe saltarse el blend,
+                    // no la textura: el raster CPU texturiza siempre y si aqui
+                    // se apaga, el texto/UI sale como bloques de color plano.
+                    gs.texture = tex_ready ? gpu_tex : 0u;
                     ctx.gtex_w = texture.width;
                     ctx.gtex_h = texture.height;
                     const std::uint32_t tfunc = regs[0xC9] & 7u;
@@ -1425,17 +1451,18 @@ void ge_raster_list(GeState &state, const std::uint8_t *cmds, std::size_t len,
                     gs.clamp_u = gs.wrap_u == 1u;
                     gs.clamp_v = gs.wrap_v == 1u;
                     gs.linear = (regs[0xC6] & 1u) != 0u;
-                    if (!clear_mode) {
-                        gs.blend = (regs[0x21] & 1u) != 0u;
-                        gs.blend_src = static_cast<std::uint8_t>(regs[0xDF] & 0xFu);
-                        gs.blend_dst = static_cast<std::uint8_t>((regs[0xDF] >> 4u) & 0xFu);
-                        gs.blend_eq = static_cast<std::uint8_t>((regs[0xDF] >> 8u) & 7u);
-                        gs.blend_fix_a = regs[0xE0] & 0x00FFFFFFu;
-                        gs.blend_fix_b = regs[0xE1] & 0x00FFFFFFu;
-                        gs.alpha_test = (regs[0x22] & 1u) != 0u;
-                        gs.atest_func = static_cast<std::uint8_t>(regs[0xDB] & 7u);
-                        gs.atest_ref = static_cast<std::uint8_t>((regs[0xDB] >> 8u) & 0xFFu);
-                    }
+                    // El estado se lee siempre, como la ruta CPU: el bit de
+                    // clear no debe cambiar blend/alpha test de los draws.
+                    gs.blend = (regs[0x21] & 1u) != 0u;
+                    gs.blend_src = static_cast<std::uint8_t>(regs[0xDF] & 0xFu);
+                    gs.blend_dst = static_cast<std::uint8_t>((regs[0xDF] >> 4u) & 0xFu);
+                    gs.blend_eq = static_cast<std::uint8_t>((regs[0xDF] >> 8u) & 7u);
+                    gs.blend_fix_a = regs[0xE0] & 0x00FFFFFFu;
+                    gs.blend_fix_b = regs[0xE1] & 0x00FFFFFFu;
+                    gs.alpha_test = (regs[0x22] & 1u) != 0u;
+                    gs.atest_func = static_cast<std::uint8_t>(regs[0xDB] & 7u);
+                    gs.atest_ref = static_cast<std::uint8_t>((regs[0xDB] >> 8u) & 0xFFu);
+                    (void)clear_mode;
                     const std::int32_t sx0 = static_cast<std::int32_t>(regs[0xD4] & 0x3FFu);
                     const std::int32_t sy0 = static_cast<std::int32_t>((regs[0xD4] >> 10u) & 0x3FFu);
                     const std::int32_t sx1 = static_cast<std::int32_t>(regs[0xD5] & 0x3FFu);

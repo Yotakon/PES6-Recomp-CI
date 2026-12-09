@@ -1,5 +1,7 @@
 #include "ge/ge_vulkan.hpp"
 
+#include "ge/ge_aspect.hpp"
+
 #include <utility>
 #include <vulkan/vulkan.h>
 
@@ -908,12 +910,12 @@ bool VulkanOffscreen::present() {
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
                          1, &to_dst);
     // La pantalla visible de la PSP es de 480x272 dentro de un buffer de 512:
-    // se recorta a 480 y se estira a toda la pantalla.
-    const std::int32_t src_w = static_cast<std::int32_t>(width_ >= 480u ? 480u : width_);
-    const std::int32_t sw = static_cast<std::int32_t>(v.swap_extent.width);
-    const std::int32_t sh = static_cast<std::int32_t>(v.swap_extent.height);
-    // Rellena toda la pantalla (la imagen de 480x272 es 16:9).
-    const std::int32_t dx = 0, dy = 0, dw = sw, dh = sh;
+    // se recorta a 480 y se presenta con relacion de aspecto 16:9 centrada (sin
+    // deformar), con bandas negras si la pantalla del movil es mas alargada.
+    const std::uint32_t src_w = width_ >= 480u ? 480u : width_;
+    const FitRect fit = fit_aspect(src_w, height_, v.swap_extent.width,
+                                   v.swap_extent.height);
+    const std::int32_t dx = fit.x, dy = fit.y, dw = fit.w, dh = fit.h;
     VkClearColorValue black{};
     VkImageSubresourceRange clear_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     vkCmdClearColorImage(v.cmd, v.swap_images[index],
@@ -921,7 +923,8 @@ bool VulkanOffscreen::present() {
     VkImageBlit blit{};
     blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     blit.srcOffsets[0] = {0, 0, 0};
-    blit.srcOffsets[1] = {src_w, static_cast<std::int32_t>(height_), 1};
+    blit.srcOffsets[1] = {static_cast<std::int32_t>(src_w),
+                          static_cast<std::int32_t>(height_), 1};
     blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     blit.dstOffsets[0] = {dx, dy, 0};
     blit.dstOffsets[1] = {dx + dw, dy + dh, 1};
@@ -1007,14 +1010,20 @@ bool VulkanOffscreen::present_image(std::uint64_t vk_image, std::uint32_t src_w,
                                     VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 2,
                          first);
+    // Fondo negro en las bandas y presentacion 16:9 centrada.
+    VkClearColorValue black{};
+    VkImageSubresourceRange clear_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCmdClearColorImage(v.cmd, v.swap_images[index],
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &clear_range);
+    const FitRect fit = fit_aspect(src_w, src_h, v.swap_extent.width,
+                                   v.swap_extent.height);
     VkImageBlit blit{};
     blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     blit.srcOffsets[0] = {0, 0, 0};
     blit.srcOffsets[1] = {static_cast<std::int32_t>(src_w), static_cast<std::int32_t>(src_h), 1};
     blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    blit.dstOffsets[0] = {0, 0, 0};
-    blit.dstOffsets[1] = {static_cast<std::int32_t>(v.swap_extent.width),
-                          static_cast<std::int32_t>(v.swap_extent.height), 1};
+    blit.dstOffsets[0] = {fit.x, fit.y, 0};
+    blit.dstOffsets[1] = {fit.x + fit.w, fit.y + fit.h, 1};
     vkCmdBlitImage(v.cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                    v.swap_images[index], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit,
                    VK_FILTER_LINEAR);

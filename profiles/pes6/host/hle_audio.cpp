@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -37,6 +38,8 @@ namespace psprecomp {
 
 // hle_core.cpp: bloquea al hilo actual del guest hasta `us` microsegundos.
 void pes6_delay_us(Runtime &rt, std::uint64_t us);
+// hle_core.cpp: reloj emulado (el mismo que usan delays y vblank).
+std::uint64_t pes6_now_us();
 
 namespace {
 
@@ -57,6 +60,8 @@ constexpr std::uint32_t kAudioErrSize = 0x80260006u;
 constexpr std::uint32_t kAudioErrInvalidFormat = 0x80260007u;
 constexpr std::uint32_t kAudioErrNotReserved = 0x80260008u;
 constexpr std::uint32_t kAudioErrInvalidVolume = 0x8026000Bu;
+// Mismo codigo que PPSSPP/hardware: el canal ya tiene un buffer sonando.
+constexpr std::uint32_t kAudioErrBusy = 0x80260004u;
 
 // sceSasCore
 constexpr std::uint32_t kSasErrBadAddress = 0x80420005u;
@@ -121,6 +126,8 @@ std::FILE *g_dump = nullptr;
 bool g_dump_checked = false;
 std::uint64_t g_dump_frames = 0;
 std::uint64_t g_dump_limit = 0;
+std::uint64_t g_dump_peak = 0;    // pico absoluto del PCM volcado
+std::uint64_t g_dump_energy = 0;  // suma de cuadrados (para el RMS)
 std::uint64_t g_frames_emitted = 0;
 std::vector<std::int16_t> g_emit_buffer;
 
@@ -129,9 +136,16 @@ void close_dump() {
     std::fflush(g_dump);
     std::fclose(g_dump);
     g_dump = nullptr;
-    std::fprintf(stderr, "[audio] dump: %llu frames (%.2f s) en %s\n",
+    const std::uint64_t samples = g_dump_frames * 2u;
+    const double rms = samples != 0u
+                           ? std::sqrt(static_cast<double>(g_dump_energy) /
+                                       static_cast<double>(samples))
+                           : 0.0;
+    std::fprintf(stderr,
+                 "[audio] dump: %llu frames (%.2f s), pico=%llu, rms=%.1f en %s\n",
                  static_cast<unsigned long long>(g_dump_frames),
                  static_cast<double>(g_dump_frames) / kSampleRate,
+                 static_cast<unsigned long long>(g_dump_peak), rms,
                  std::getenv("PES6_AUDIO_DUMP") ? std::getenv("PES6_AUDIO_DUMP") : "?");
 }
 
@@ -168,6 +182,13 @@ void emit_frames(const std::int16_t *interleaved, std::size_t frames) {
     const std::size_t n = std::min(frames, left);
     std::fwrite(interleaved, sizeof(std::int16_t) * 2u, n, g_dump);
     g_dump_frames += n;
+    for (std::size_t i = 0; i < n * 2u; ++i) {
+        const std::int64_t value = interleaved[i];
+        const std::uint64_t magnitude =
+            static_cast<std::uint64_t>(value < 0 ? -value : value);
+        if (magnitude > g_dump_peak) g_dump_peak = magnitude;
+        g_dump_energy += static_cast<std::uint64_t>(value * value);
+    }
 }
 
 void emit_guest_audio(Runtime &rt, std::uint32_t address, std::size_t frames,
@@ -184,11 +205,16 @@ void emit_guest_audio(Runtime &rt, std::uint32_t address, std::size_t frames,
 
     g_emit_buffer.resize(frames * 2u);
     const bool unity = left_volume == 0x8000 && right_volume == 0x8000;
+    // PPSSPP/hardware: volumen de canal con `(s64)sample * vol >> 15` (0x8000 =
+    // unidad, redondeo hacia -infinito), no una division que trunca hacia cero.
+    const auto scale = [](int sample, int volume) -> int {
+        return static_cast<int>((static_cast<std::int64_t>(sample) * volume) >> 15);
+    };
     if (mono) {
         for (std::size_t i = 0; i < frames; ++i) {
             const int s = src[i];
-            const int l = unity ? s : (s * left_volume) / 0x8000;
-            const int r = unity ? s : (s * right_volume) / 0x8000;
+            const int l = unity ? s : scale(s, left_volume);
+            const int r = unity ? s : scale(s, right_volume);
             g_emit_buffer[i * 2u] = static_cast<std::int16_t>(std::clamp(l, -32768, 32767));
             g_emit_buffer[i * 2u + 1u] = static_cast<std::int16_t>(std::clamp(r, -32768, 32767));
         }
@@ -196,8 +222,8 @@ void emit_guest_audio(Runtime &rt, std::uint32_t address, std::size_t frames,
         std::memcpy(g_emit_buffer.data(), src, frames * 2u * sizeof(std::int16_t));
     } else {
         for (std::size_t i = 0; i < frames; ++i) {
-            const int l = (src[i * 2u] * left_volume) / 0x8000;
-            const int r = (src[i * 2u + 1u] * right_volume) / 0x8000;
+            const int l = scale(src[i * 2u], left_volume);
+            const int r = scale(src[i * 2u + 1u], right_volume);
             g_emit_buffer[i * 2u] = static_cast<std::int16_t>(std::clamp(l, -32768, 32767));
             g_emit_buffer[i * 2u + 1u] = static_cast<std::int16_t>(std::clamp(r, -32768, 32767));
         }
@@ -213,9 +239,29 @@ struct AudioChannel {
     std::uint32_t format = 0;  // 0 = estereo, 1 = mono
     int left_volume = 0x8000;
     int right_volume = 0x8000;
+    // Reproduccion tipo DMA (como PPSSPP): un solo buffer por canal. Mientras
+    // `end_us` este en el futuro el canal esta ocupado; `sceAudioOutput`
+    // devuelve CHANNEL_BUSY y las variantes *Blocking esperan a que termine.
+    std::uint64_t end_us = 0;
 };
 
 std::array<AudioChannel, kMaxChannels> g_channels{};
+
+std::uint32_t channel_remaining_frames(const AudioChannel &ch, std::uint64_t now) {
+    if (ch.end_us <= now) return 0u;
+    const std::uint64_t us = ch.end_us - now;
+    // Redondeo hacia arriba: cualquier resto audible cuenta como frame.
+    return static_cast<std::uint32_t>((us * kSampleRate + 999999u) / 1000000u);
+}
+
+bool channel_busy(const AudioChannel &ch, std::uint64_t now) {
+    return ch.end_us > now;
+}
+
+// Marca el buffer como sonando durante su duracion real (44.1 kHz).
+void channel_start(AudioChannel &ch, std::uint32_t frames, std::uint64_t now) {
+    ch.end_us = now + static_cast<std::uint64_t>(frames) * 1000000ull / kSampleRate;
+}
 
 AudioChannel *channel_at(std::uint32_t index) {
     return index < kMaxChannels ? &g_channels[index] : nullptr;
@@ -226,9 +272,16 @@ std::uint32_t audio_ch_reserve(Runtime &, AllegrexContext &ctx) {
     const std::uint32_t sample_count = ctx.gpr[5];
     const std::uint32_t format = ctx.gpr[6];
     if (requested < 0) {
+        // PPSSPP/hardware: busca de 7 hacia abajo y solo cuenta un canal como
+        // libre cuando no esta reservado y ya ha terminado de sonar.
         requested = -1;
-        for (std::size_t i = 0; i < kMaxChannels; ++i) {
-            if (!g_channels[i].reserved) { requested = static_cast<std::int32_t>(i); break; }
+        const std::uint64_t now = pes6_now_us();
+        for (int i = static_cast<int>(kMaxChannels) - 1; i >= 0; --i) {
+            if (!g_channels[static_cast<std::size_t>(i)].reserved &&
+                !channel_busy(g_channels[static_cast<std::size_t>(i)], now)) {
+                requested = i;
+                break;
+            }
         }
         if (requested < 0) { set_ret(ctx, kAudioErrNoChannels); return 0; }
     }
@@ -256,7 +309,10 @@ std::uint32_t audio_ch_reserve(Runtime &, AllegrexContext &ctx) {
 std::uint32_t audio_ch_release(Runtime &, AllegrexContext &ctx) {
     AudioChannel *ch = channel_at(ctx.gpr[4]);
     if (ch == nullptr || !ch->reserved) { set_ret(ctx, kAudioErrNotReserved); return 0; }
+    // Como PPSSPP: solo se libera la reserva. El buffer que ya suena termina
+    // (end_us se mantiene) y el canal no vuelve a estar libre hasta entonces.
     ch->reserved = false;
+    ch->sample_count = 0;
     set_ret(ctx, 0u);
     return 0;
 }
@@ -288,6 +344,23 @@ std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned
     AudioChannel *ch = channel_at(index);
     if (ch == nullptr) { set_ret(ctx, kAudioErrInvalidChannel); return 0; }
     if (!ch->reserved) { set_ret(ctx, kAudioErrNotInit); return 0; }
+    // Un solo buffer por canal, como PPSSPP: si aun suena el anterior, la
+    // variante no bloqueante devuelve CHANNEL_BUSY (el juego lo sondea con
+    // GetChannelRestLength) y la bloqueante espera a que termine.
+    std::uint64_t now = pes6_now_us();
+    if (channel_busy(*ch, now)) {
+        static unsigned busy_log = 0;
+        if (busy_log++ < 20u) {
+            std::fprintf(stderr, "[audio] busy ch=%u rest=%u frames%s\n", index,
+                         channel_remaining_frames(*ch, now),
+                         blocking ? " (espera)" : " (devuelve 0x80260004)");
+        }
+        if (!blocking) { set_ret(ctx, kAudioErrBusy); return 0; }
+        while (channel_busy(*ch, now)) {
+            pes6_delay_us(rt, ch->end_us - now);
+            now = pes6_now_us();
+        }
+    }
     if (left >= 0) ch->left_volume = left;
     if (right >= 0) ch->right_volume = right;
     {
@@ -312,16 +385,17 @@ std::uint32_t audio_output_common(Runtime &rt, AllegrexContext &ctx, bool panned
     emit_guest_audio(rt, address, ch->sample_count, ch->format == 1u,
                      ch->left_volume < 0 ? 0x8000 : ch->left_volume,
                      ch->right_volume < 0 ? 0x8000 : ch->right_volume);
-    if (blocking && ch->sample_count != 0u) {
-        pes6_delay_us(rt, static_cast<std::uint64_t>(ch->sample_count) * 1000000ull /
-                              kSampleRate);
-    }
+    channel_start(*ch, ch->sample_count, now);
     set_ret(ctx, ch->sample_count);
     return 0;
 }
 
 std::uint32_t audio_output_blocking(Runtime &rt, AllegrexContext &ctx) {
     return audio_output_common(rt, ctx, false, true);
+}
+
+std::uint32_t audio_output(Runtime &rt, AllegrexContext &ctx) {
+    return audio_output_common(rt, ctx, false, false);
 }
 
 std::uint32_t audio_output_panned(Runtime &rt, AllegrexContext &ctx) {
@@ -340,6 +414,7 @@ std::uint32_t audio_set_data_len(Runtime &, AllegrexContext &ctx) {
         set_ret(ctx, kAudioErrSize);
         return 0;
     }
+    if (channel_busy(*ch, pes6_now_us())) { set_ret(ctx, kAudioErrBusy); return 0; }
     if (!ch->reserved) { set_ret(ctx, kAudioErrNotInit); return 0; }
     ch->sample_count = length;
     set_ret(ctx, 0u);
@@ -349,6 +424,7 @@ std::uint32_t audio_set_data_len(Runtime &, AllegrexContext &ctx) {
 std::uint32_t audio_change_config(Runtime &, AllegrexContext &ctx) {
     AudioChannel *ch = channel_at(ctx.gpr[4]);
     if (ch == nullptr) { set_ret(ctx, kAudioErrInvalidChannel); return 0; }
+    if (channel_busy(*ch, pes6_now_us())) { set_ret(ctx, kAudioErrBusy); return 0; }
     if (!ch->reserved) { set_ret(ctx, kAudioErrNotReserved); return 0; }
     if (ctx.gpr[5] > 1u) { set_ret(ctx, kAudioErrInvalidFormat); return 0; }
     ch->format = ctx.gpr[5];
@@ -371,9 +447,10 @@ std::uint32_t audio_change_volume(Runtime &, AllegrexContext &ctx) {
 std::uint32_t audio_rest_length(Runtime &, AllegrexContext &ctx) {
     AudioChannel *ch = channel_at(ctx.gpr[4]);
     if (ch == nullptr) { set_ret(ctx, kAudioErrInvalidChannel); return 0; }
-    // El bloque se entrega al sink de forma sincrona: al volver no queda audio
-    // pendiente en el canal.
-    set_ret(ctx, 0u);
+    // Frames que le quedan al buffer en curso (PPSSPP: remainingSamples, mas el
+    // buffer en espera si hay un hilo bloqueado; aqui el modelo es de un solo
+    // buffer por canal). 0 = canal libre.
+    set_ret(ctx, channel_remaining_frames(*ch, pes6_now_us()));
     return 0;
 }
 
@@ -1277,10 +1354,12 @@ void pes6_install_audio_hle(Runtime &rt) {
     rt.register_hle("sceAudio", 0x5EC81C55u, audio_ch_reserve);          // ChReserve
     rt.register_hle("sceAudio", 0x6FC46853u, audio_ch_release);          // ChRelease
     rt.register_hle("sceAudio", 0x136CAF51u, audio_output_blocking);     // OutputBlocking
+    rt.register_hle("sceAudio", 0x8C1009B2u, audio_output);              // Output
     rt.register_hle("sceAudio", 0x13F592BCu, audio_output_panned_blocking);
     rt.register_hle("sceAudio", 0xE2D56B2Du, audio_output_panned);
     rt.register_hle("sceAudio", 0x95FD0C2Du, audio_change_config);
     rt.register_hle("sceAudio", 0xB011922Fu, audio_rest_length);
+    rt.register_hle("sceAudio", 0xE9D97901u, audio_rest_length);
     rt.register_hle("sceAudio", 0xB7E1D8E7u, audio_change_volume);
     rt.register_hle("sceAudio", 0xCB2E439Eu, audio_set_data_len);
 

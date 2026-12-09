@@ -30,10 +30,55 @@ constexpr std::uint32_t kSampleRate = 44100u;
 // del juego (se midieron slices de 20 s en el hilo de audio). Se escribe sin
 // esperar; el ritmo lo marca el propio guest con sceAudioOutput*Blocking.
 constexpr std::int64_t kWriteTimeoutNs = 0;
+// Capacidad por defecto del stream (frames). Se puede cambiar con
+// PES6_AUDIO_BUFFER=<frames> sin recompilar (256..16384).
+constexpr std::uint32_t kDefaultBufferFrames = 4096u;
 
 AAudioStream *g_stream = nullptr;
 std::atomic<bool> g_failed{false};
 std::atomic<bool> g_open{false};
+
+// Diagnostico de la salida real: PES6_AUDIO_STATS=1 imprime cada 5 s cuantos
+// frames llegan del guest, su pico/RMS y cuantos bloques descarta el sink.
+// Sirve para separar "el juego no emite audio" de "AAudio no da espacio".
+struct Stats {
+    std::uint64_t frames = 0;  // frames entregados por el guest
+    std::uint64_t peak = 0;    // pico absoluto (0..32768)
+    std::uint64_t energy = 0;  // suma de cuadrados (para el RMS)
+    std::uint64_t drops = 0;   // bloques descartados por falta de espacio
+};
+
+Stats g_stats;
+std::uint64_t g_stats_next = 0;
+
+bool stats_enabled() {
+    static const bool enabled = std::getenv("PES6_AUDIO_STATS") != nullptr;
+    return enabled;
+}
+
+void report_stats(const char *motivo, bool force) {
+    if (!force && !stats_enabled()) return;
+    if (g_stats.frames == 0u) return;
+    const std::uint64_t samples = g_stats.frames * 2u;
+    const double rms = std::sqrt(static_cast<double>(g_stats.energy) /
+                                 static_cast<double>(samples));
+    std::fprintf(stderr,
+                 "[audio] %s: %llu frames (%.2f s), pico=%llu, rms=%.1f, "
+                 "descartes=%llu\n",
+                 motivo, static_cast<unsigned long long>(g_stats.frames),
+                 static_cast<double>(g_stats.frames) / 44100.0,
+                 static_cast<unsigned long long>(g_stats.peak), rms,
+                 static_cast<unsigned long long>(g_stats.drops));
+}
+
+std::uint32_t env_u32(const char *name, std::uint32_t fallback) {
+    const char *value = std::getenv(name);
+    if (value == nullptr || *value == '\0') return fallback;
+    char *end = nullptr;
+    const unsigned long parsed = std::strtoul(value, &end, 0);
+    if (end == value || parsed == 0) return fallback;
+    return static_cast<std::uint32_t>(parsed);
+}
 
 // Resampler lineal por bloques para admitir dispositivos a 48 kHz. El estado
 // sobrevive entre llamadas: prev/cur son muestras consecutivas y phase esta en
@@ -81,6 +126,7 @@ void write_frames(const std::int16_t *frames, std::size_t frame_count) {
             }
             if (++zero_retries > 3) {
                 static bool avisado = false;
+                ++g_stats.drops;
                 if (!avisado) {
                     std::fprintf(stderr,
                                  "[audio] AAudio sin espacio; se descartan bloques (aviso unico)\n");
@@ -99,6 +145,27 @@ void write_frames(const std::int16_t *frames, std::size_t frame_count) {
 void device_sink(const std::int16_t *frames, std::size_t frame_count,
                  std::uint32_t, void *) {
     if (g_stream == nullptr || g_failed.load(std::memory_order_relaxed)) return;
+    {
+        // Contadores siempre activos (coste despreciable): el resumen de cierre
+        // sale siempre y la traza periodica solo con PES6_AUDIO_STATS.
+        std::uint64_t peak = 0;
+        std::uint64_t energy = 0;
+        const std::size_t samples = frame_count * 2u;
+        for (std::size_t i = 0; i < samples; ++i) {
+            const std::int64_t value = frames[i];
+            const std::uint64_t magnitude =
+                static_cast<std::uint64_t>(value < 0 ? -value : value);
+            if (magnitude > peak) peak = magnitude;
+            energy += static_cast<std::uint64_t>(value * value);
+        }
+        g_stats.frames += static_cast<std::uint64_t>(frame_count);
+        if (peak > g_stats.peak) g_stats.peak = peak;
+        g_stats.energy += energy;
+        if (g_stats.frames >= g_stats_next) {
+            report_stats("estadisticas", false);
+            g_stats_next = g_stats.frames + 44100ull * 5ull;
+        }
+    }
     if (g_stream_rate == static_cast<std::int32_t>(kSampleRate)) {
         write_frames(frames, frame_count);
         return;
@@ -172,13 +239,19 @@ bool pes6_audio_open_device() {
         log_once("no se pudo crear el builder", result);
         return false;
     }
+    const std::uint32_t buffer_frames =
+        std::clamp(env_u32("PES6_AUDIO_BUFFER", kDefaultBufferFrames), 256u, 16384u);
+    const bool low_latency = std::getenv("PES6_AUDIO_LOW_LATENCY") != nullptr;
     AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
-    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_NONE);
+    AAudioStreamBuilder_setPerformanceMode(
+        builder, low_latency ? AAUDIO_PERFORMANCE_MODE_LOW_LATENCY
+                             : AAUDIO_PERFORMANCE_MODE_NONE);
     AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
     AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
     AAudioStreamBuilder_setChannelCount(builder, 2);
     AAudioStreamBuilder_setSampleRate(builder, static_cast<std::int32_t>(kSampleRate));
-    AAudioStreamBuilder_setBufferCapacityInFrames(builder, 4096);
+    AAudioStreamBuilder_setBufferCapacityInFrames(builder,
+                                                  static_cast<std::int32_t>(buffer_frames));
     AAudioStreamBuilder_setErrorCallback(builder, error_callback, nullptr);
 
     g_stream = nullptr;
@@ -207,7 +280,8 @@ bool pes6_audio_open_device() {
     // El tamano de buffer solo se puede fijar en el stream ya abierto (el
     // builder no tiene setBufferSizeInFrames en NDK 26/27). Un buffer grande
     // evita que el motor de audio se quede sin espacio en el moto g.
-    (void)AAudioStream_setBufferSizeInFrames(g_stream, 4096);
+    (void)AAudioStream_setBufferSizeInFrames(g_stream,
+                                             static_cast<std::int32_t>(buffer_frames));
 
     result = AAudioStream_requestStart(g_stream);
     if (result != AAUDIO_OK) {
@@ -240,11 +314,16 @@ bool pes6_audio_open_device() {
     g_phase = 0.0;
     g_has_cur = false;
     g_prev_l = g_prev_r = 0;
+    g_stats = Stats{};
+    g_stats_next = 44100ull * 5ull;
     pes6_audio_set_sink(device_sink, nullptr);
     std::fprintf(stderr,
-                 "[audio] dispositivo AAudio abierto: %d Hz, 2 canales, s16, estandar%s\n",
-                 g_stream_rate,
-                 g_stream_rate == static_cast<std::int32_t>(kSampleRate) ? "" : " (resample 44,1k)");
+                 "[audio] dispositivo AAudio abierto: %d Hz, 2 canales, s16, "
+                 "%s, buffer %u frames%s\n",
+                 g_stream_rate, low_latency ? "low-latency" : "estandar",
+                 buffer_frames,
+                 g_stream_rate == static_cast<std::int32_t>(kSampleRate) ? ""
+                                                                        : " (resample 44,1k)");
     return true;
 #endif
 }
@@ -253,6 +332,7 @@ void pes6_audio_close_device() {
 #if defined(PES6_HAVE_AAUDIO)
     if (!g_open.exchange(false)) return;
     pes6_audio_set_sink(nullptr, nullptr);
+    report_stats("resumen del dispositivo", true);
     if (g_stream != nullptr) {
         AAudioStream_requestStop(g_stream);
         AAudioStream_close(g_stream);

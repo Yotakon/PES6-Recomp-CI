@@ -331,9 +331,11 @@ int main(int argc, char **argv) {
 
 #ifdef PES6_HAVE_VULKAN
         if (std::getenv("PES6_PRESENT") != nullptr) {
-            if (g_presenter.init(512, 272)) {
+            // La PSP muestra siempre 480x272; el buffer puede tener stride 512
+            // (video y menus), asi que se leen 480 columnas con ese stride.
+            if (g_presenter.init(480, 272)) {
                 g_present_runtime = &runtime;
-                std::fprintf(stderr, "[ge] present 512x272 swapchain=%s\n",
+                std::fprintf(stderr, "[ge] present 480x272 swapchain=%s\n",
                              g_presenter.has_swapchain() ? "si" : "no");
             } else {
                 std::fprintf(stderr, "[ge] backend Vulkan no disponible\n");
