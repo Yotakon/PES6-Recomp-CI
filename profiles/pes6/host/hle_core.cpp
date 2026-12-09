@@ -1498,11 +1498,20 @@ void pes6_delay_us(Runtime &rt, std::uint64_t us) {
 std::size_t pes6_dropped_threads() { return g_pending_dropped; }
 
 bool event_matches(std::uint32_t value, std::uint32_t bits, std::uint32_t wait) {
-    // Flags de sceKernelWaitEventFlag: WAITAND=0x00, WAITOR=0x20,
-    // WAITCLEAR=0x40. El bit 0 de `wait` no significa OR; antes se miraba ahi
-    // y ademas se limpiaban los bits con 0x20 (que es WAITOR, no WAITCLEAR),
-    // lo que rompia el handshake de los hilos psmf del video.
-    return (wait & 0x20u) != 0u ? (value & bits) != 0u : (value & bits) == bits;
+    // Modos de sceKernelWaitEventFlag, como en la PSP (pspthreadman.h y
+    // PPSSPP): WAITAND=0x00, WAITOR=0x01, WAITCLEARALL=0x10, WAITCLEAR=0x20.
+    // Antes se tomaba 0x20 como OR y 0x40 como "limpiar": con 0x20 (limpiar)
+    // el flag nunca se limpiaba, la espera del juego (bit 2, modo 0x20) volvia
+    // siempre al instante y `user_main` giraba sin bloquear en el bucle del
+    // video, dejando sin turno a los hilos `psmf`.
+    return (wait & 0x01u) != 0u ? (value & bits) != 0u : (value & bits) == bits;
+}
+
+// Limpieza al cumplirse la espera: WAITCLEARALL borra todo el flag y WAITCLEAR
+// solo los bits esperados.
+void event_clear(std::uint32_t &value, std::uint32_t bits, std::uint32_t wait) {
+    if ((wait & 0x10u) != 0u) value = 0u;
+    else if ((wait & 0x20u) != 0u) value &= ~bits;
 }
 
 // Diagnostico acotado de eventos (los psmf usan 437/438/441): primeras 300
@@ -1522,7 +1531,7 @@ void install_thread_extras(Runtime &rt) {
     const auto wake_events = [](EventFlagState &flag) {
         for (auto it = flag.waiters.begin(); it != flag.waiters.end();) {
             if (event_matches(flag.bits, it->bits, it->wait)) {
-                if ((it->wait & 0x40u) != 0u) flag.bits &= ~it->bits;
+                event_clear(flag.bits, it->bits, it->wait);
                 g_woken.push_back(it->uid);
                 it = flag.waiters.erase(it);
             } else {
@@ -1575,7 +1584,7 @@ void install_thread_extras(Runtime &rt) {
         }
         if (listo) {
             if (c.gpr[7]) rt.memory().store32(c.gpr[7], flag.bits);
-            if ((wait & 0x40u) != 0u) flag.bits &= ~bits;
+            event_clear(flag.bits, bits, wait);
             c.gpr[2] = 0u;
             return;
         }
