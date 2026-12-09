@@ -1568,7 +1568,9 @@ void install_thread_extras(Runtime &rt) {
     });
     rt.register_hle("ThreadManForUser", 0x812346E4u, [](Runtime &, AllegrexContext &c) {
         auto it = g_events.find(c.gpr[4]);
-        if (it != g_events.end()) it->second.bits &= ~c.gpr[5];
+        // sceKernelClearEventFlag(id, bits): en la PSP el argumento es la
+        // MASCARA que se conserva (flag &= bits), no los bits a borrar.
+        if (it != g_events.end()) it->second.bits &= c.gpr[5];
         c.gpr[2] = 0u;
     });
     rt.register_hle("ThreadManForUser", 0x402FCF22u, [](Runtime &rt, AllegrexContext &c) {
