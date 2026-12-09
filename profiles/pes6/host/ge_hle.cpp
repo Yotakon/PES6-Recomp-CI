@@ -11,12 +11,20 @@
 //   PES6_GE_WORDS=N  imprime las N primeras palabras de cada lista
 //   PES6_GE_STATE_LOG=1 aplica el estado de cada lista y resume comandos/PRIM
 //   PES6_GE_RASTER_LOG=1 rasteriza en CPU y registra triangulos/pixeles por lista
+#include <pthread.h>
+
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -90,13 +98,20 @@ struct CapturedList {
 };
 
 // Rasteriza la lista capturada en el framebuffer que dejo sceDisplaySetFrameBuf.
+struct FbSnapshot {
+    std::uint32_t address = 0, stride = 0, format = 0;
+};
+
 void rasterize_captured(psprecomp::Runtime &rt, const CapturedList &captured,
-                        std::uint32_t id, std::uint32_t list) {
+                        std::uint32_t id, std::uint32_t list, const FbSnapshot &fb) {
     if (captured.data == nullptr || captured.length < 4u) return;
     std::uint32_t address = 0, stride = 0, format = 0;
 #ifdef PES6_HAVE_VULKAN
-    pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+    address = fb.address;
+    stride = fb.stride;
+    format = fb.format;
 #else
+    (void)fb;
     // Sin backend Vulkan no hay `ge_present` enlazado (CI x86_64 sin Vulkan).
     // Con PES6_GE_RASTER_SCRATCH=1 se sigue en modo de prueba (sin presentador).
 #endif
@@ -295,45 +310,9 @@ const std::uint8_t *read_guest(Runtime &rt, std::uint32_t address,
     return nullptr;
 }
 
-CapturedList capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
-                          const char *tag, std::uint32_t id) {
-    init_config();
-    std::size_t wanted = pes6::ge::guess_length(list, stall, kMaxListBytes);
-    if (wanted <= 4u) wanted = kDefaultListBytes;
-    std::size_t got = 0;
-    const std::uint8_t *data = read_guest(rt, list, wanted, got);
-    if (data == nullptr) {
-        std::fprintf(stderr, "[ge] %s id=%u lista 0x%08X no legible\n", tag, id,
-                     list);
-        return {};
-    }
-    // Con stall=0 no hay longitud: se corta en el terminador habitual de una
-    // display list (0x0C000000 fin / 0x0D000000 fin con interrupcion) para no
-    // analizar 16 KB de relleno.
-    if (stall == 0u) {
-        const std::size_t words = got / 4u;
-        for (std::size_t i = 0; i < words; ++i) {
-            std::uint32_t w = 0u;
-            std::memcpy(&w, data + i * 4u, 4u);
-            if (w == 0x0C000000u || w == 0x0D000000u) {
-                got = (i + 1u) * 4u;
-                break;
-            }
-        }
-    }
-    if (const char *at = std::getenv("PES6_GE_VRAM_AT")) {
-        // Depuracion: vuelca la VRAM al encolar la lista N-esima de VRAM.
-        static unsigned s_vram_lists = 0;
-        if ((list & 0x1F000000u) == 0x04000000u &&
-            ++s_vram_lists == static_cast<unsigned>(std::strtoul(at, nullptr, 0))) {
-            if (FILE *fv = std::fopen("/tmp/enq_vram.bin", "wb")) {
-                std::fwrite(rt.memory().vram_bytes().data(), 1,
-                            rt.memory().vram_bytes().size(), fv);
-                std::fclose(fv);
-                std::fprintf(stderr, "[ge] VRAM volcada al encolar 0x%08X got=%zu stall=0x%08X\n", list, got, stall);
-            }
-        }
-    }
+// Resumen/volcado/traza de una lista (solo diagnostico). Corre en el hilo GE.
+void describe_list(const std::uint8_t *data, std::size_t got, const char *tag,
+                   std::uint32_t id, std::uint32_t list, std::uint32_t stall) {
     const auto stats = pes6::ge::scan(data, got);
     if (g_dump_enabled) {
         std::string path;
@@ -378,7 +357,148 @@ CapturedList capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
         std::fprintf(stderr, "\n");
     }
     ++g_list_index;
+}
+
+CapturedList capture_list(Runtime &rt, std::uint32_t list, std::uint32_t stall,
+                          const char *tag, std::uint32_t id, bool describe) {
+    init_config();
+    std::size_t wanted = pes6::ge::guess_length(list, stall, kMaxListBytes);
+    if (wanted <= 4u) wanted = kDefaultListBytes;
+    std::size_t got = 0;
+    const std::uint8_t *data = read_guest(rt, list, wanted, got);
+    if (data == nullptr) {
+        std::fprintf(stderr, "[ge] %s id=%u lista 0x%08X no legible\n", tag, id,
+                     list);
+        return {};
+    }
+    // Con stall=0 no hay longitud: se corta en el terminador habitual de una
+    // display list (0x0C000000 fin / 0x0D000000 fin con interrupcion) para no
+    // analizar 16 KB de relleno.
+    if (stall == 0u) {
+        const std::size_t words = got / 4u;
+        for (std::size_t i = 0; i < words; ++i) {
+            std::uint32_t w = 0u;
+            std::memcpy(&w, data + i * 4u, 4u);
+            if (w == 0x0C000000u || w == 0x0D000000u) {
+                got = (i + 1u) * 4u;
+                break;
+            }
+        }
+    }
+    if (const char *at = std::getenv("PES6_GE_VRAM_AT")) {
+        // Depuracion: vuelca la VRAM al encolar la lista N-esima de VRAM.
+        static unsigned s_vram_lists = 0;
+        if ((list & 0x1F000000u) == 0x04000000u &&
+            ++s_vram_lists == static_cast<unsigned>(std::strtoul(at, nullptr, 0))) {
+            if (FILE *fv = std::fopen("/tmp/enq_vram.bin", "wb")) {
+                std::fwrite(rt.memory().vram_bytes().data(), 1,
+                            rt.memory().vram_bytes().size(), fv);
+                std::fclose(fv);
+                std::fprintf(stderr, "[ge] VRAM volcada al encolar 0x%08X got=%zu stall=0x%08X\n", list, got, stall);
+            }
+        }
+    }
+    if (describe) describe_list(data, got, tag, id, list, stall);
     return {data, got};
+}
+
+// ---- Hilo GE -----------------------------------------------------------------
+// Una sola cola con un solo consumidor: listas y presentaciones salen en el
+// orden en que las encolo el juego. El hilo del juego solo copia la lista y
+// vuelve; decodificar, aplicar estado, rasterizar/enviar a Vulkan y presentar
+// ocurre aqui. DrawSync/ListSync esperan a que la cola se vacie y entonces
+// entregan los FINISH en el hilo del juego (el guest no puede correr aqui).
+// PES6_GE_ASYNC=0 deja todo inline como antes.
+class GeWorker {
+public:
+    void post(std::function<void()> fn, bool present) {
+        std::unique_lock<std::mutex> lock(mu_);
+        if (!started_) {
+            started_ = true;
+            pthread_attr_t attr;
+            pthread_attr_init(&attr);
+            pthread_attr_setstacksize(&attr, 4u * 1024u * 1024u);
+            pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+            pthread_t tid;
+            pthread_create(&tid, &attr, &GeWorker::entry, this);
+            pthread_attr_destroy(&attr);
+        }
+        if (present) {
+            idle_.wait(lock, [&] { return presents_ < 2; });
+            ++presents_;
+        }
+        queue_.push_back({std::move(fn), present});
+        job_.notify_one();
+    }
+    void drain() {
+        std::unique_lock<std::mutex> lock(mu_);
+        if (!started_) return;
+        idle_.wait(lock, [&] { return queue_.empty() && !busy_; });
+    }
+
+private:
+    struct Item {
+        std::function<void()> fn;
+        bool present;
+    };
+    static void *entry(void *self) {
+        static_cast<GeWorker *>(self)->loop();
+        return nullptr;
+    }
+    void loop() {
+        std::unique_lock<std::mutex> lock(mu_);
+        for (;;) {
+            job_.wait(lock, [&] { return !queue_.empty(); });
+            Item item = std::move(queue_.front());
+            queue_.pop_front();
+            busy_ = true;
+            lock.unlock();
+            item.fn();
+            lock.lock();
+            busy_ = false;
+            if (item.present) --presents_;
+            idle_.notify_all();
+        }
+    }
+    std::mutex mu_;
+    std::condition_variable job_, idle_;
+    std::deque<Item> queue_;
+    bool started_ = false;
+    bool busy_ = false;
+    int presents_ = 0;
+};
+
+GeWorker &ge_worker() {
+    static GeWorker *worker = new GeWorker();  // nunca se destruye (hilo desacoplado)
+    return *worker;
+}
+
+bool ge_async() {
+    static const bool enabled = [] {
+        const char *env = std::getenv("PES6_GE_ASYNC");
+        const bool on = env == nullptr || *env == '\0' || *env != '0';
+        std::fprintf(stderr, "[ge] hilo GE %s\n", on ? "activado" : "desactivado (inline)");
+        return on;
+    }();
+    return enabled;
+}
+
+// Todo lo que sigue a leer la lista del guest: diagnostico, estado, raster/GPU.
+void process_list(psprecomp::Runtime &rt, const std::uint8_t *data, std::size_t length,
+                  const char *tag, std::uint32_t id, std::uint32_t list,
+                  std::uint32_t stall, const FbSnapshot &fb) {
+    describe_list(data, length, tag, id, list, stall);
+    const CapturedList captured{data, length};
+    const auto decoded = pes6::ge::decode(captured.data, captured.length);
+    pes6::ge::ge_state_begin_list(g_ge_state);
+    pes6::ge::ge_state_apply_list(g_ge_state, decoded);
+    if (state_log_enabled()) {
+        std::fprintf(stderr, "[ge] state id=%u list=0x%08X %s\n", id, list,
+                     pes6::ge::ge_state_summary(g_ge_state).c_str());
+    }
+    // Paso 2: rasterizar en CPU sobre el framebuffer actual (sin texturas,
+    // blending ni depth) para que el PPM deje de ser negro.
+    rasterize_captured(rt, captured, id, list, fb);
 }
 
 }  // namespace
@@ -408,22 +528,40 @@ void pes6_install_ge(Runtime &rt) {
             const std::uint32_t arg = 0u;
             const std::uint32_t id = g_next_list_id++;
             g_list_stall[id] = stall;
+            const char *tag = nid == 0xAB49E76Au ? "enqueue" : "enqueue-head";
+            const bool async = ge_async();
             const CapturedList captured =
-                capture_list(rt_, list, stall,
-                             nid == 0xAB49E76Au ? "enqueue" : "enqueue-head", id);
+                capture_list(rt_, list, stall, tag, id, !async);
             if (captured.data != nullptr) {
                 // El estado se aplica siempre (los registros persisten como en
                 // el hardware); el resumen solo se imprime con el log activo.
-                const auto decoded = pes6::ge::decode(captured.data, captured.length);
-                pes6::ge::ge_state_begin_list(g_ge_state);
-                pes6::ge::ge_state_apply_list(g_ge_state, decoded);
-                if (state_log_enabled()) {
-                    std::fprintf(stderr, "[ge] state id=%u list=0x%08X %s\n", id, list,
-                                 pes6::ge::ge_state_summary(g_ge_state).c_str());
+                FbSnapshot fb;
+#ifdef PES6_HAVE_VULKAN
+                pes6::ge::pes6_ge_get_framebuffer(fb.address, fb.stride, fb.format);
+#endif
+                if (async) {
+                    // La lista se copia: el juego puede reescribir el buffer en
+                    // cuanto vuelva de aqui.
+                    std::vector<std::uint8_t> copy(captured.data,
+                                                   captured.data + captured.length);
+                    Runtime *rt_ptr = &rt_;
+                    ge_worker().post(
+                        [rt_ptr, copy = std::move(copy), tag, id, list, stall, fb]() {
+                            process_list(*rt_ptr, copy.data(), copy.size(), tag, id,
+                                         list, stall, fb);
+                        },
+                        false);
+                } else {
+                    // Sin hilo: el describe ya corrio en capture_list.
+                    const auto decoded = pes6::ge::decode(captured.data, captured.length);
+                    pes6::ge::ge_state_begin_list(g_ge_state);
+                    pes6::ge::ge_state_apply_list(g_ge_state, decoded);
+                    if (state_log_enabled()) {
+                        std::fprintf(stderr, "[ge] state id=%u list=0x%08X %s\n", id, list,
+                                     pes6::ge::ge_state_summary(g_ge_state).c_str());
+                    }
+                    rasterize_captured(rt_, captured, id, list, fb);
                 }
-                // Paso 2: rasterizar en CPU sobre el framebuffer actual (sin
-                // texturas, blending ni depth) para que el PPM deje de ser negro.
-                rasterize_captured(rt_, captured, id, list);
             }
             // El finish no se dispara aqui: en hardware llega cuando el GE
             // termina la lista, y el juego lo observa con ListSync/DrawSync.
@@ -449,6 +587,7 @@ void pes6_install_ge(Runtime &rt) {
     rt.register_hle("sceGe_user", 0x03444EB4u, [](Runtime &rt_, AllegrexContext &c) {
         const std::uint32_t id = c.gpr[4];
         if (log_event()) std::fprintf(stderr, "[ge] sync id=%u mode=%u\n", id, c.gpr[5]);
+        ge_worker().drain();
         const auto it = g_pending_lists.find(id);
         if (it != g_pending_lists.end()) {
             const PendingList pending = it->second;
@@ -463,6 +602,7 @@ void pes6_install_ge(Runtime &rt) {
     });
     rt.register_hle("sceGe_user", 0xB287BD61u, [](Runtime &rt_, AllegrexContext &c) {
         if (log_event()) std::fprintf(stderr, "[ge] draw-sync mode=%u\n", c.gpr[4]);
+        ge_worker().drain();
         auto pending = std::move(g_pending_lists);
         g_pending_lists.clear();
         for (const auto &entry : pending) {
@@ -515,5 +655,12 @@ void pes6_install_ge(Runtime &rt) {
     // `tools/registro_aot.py --tablas` da de alta los destinos de tabla en el
     // wrapper de la funcion que los contiene.
 }
+
+// Interfaz para el bucle del host (play.cpp).
+bool pes6_ge_async_enabled() { return ge_async(); }
+void pes6_ge_post_present(std::function<void()> job) {
+    ge_worker().post(std::move(job), true);
+}
+void pes6_ge_drain() { ge_worker().drain(); }
 
 }  // namespace psprecomp

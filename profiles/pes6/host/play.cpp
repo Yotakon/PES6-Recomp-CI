@@ -23,6 +23,7 @@
 #include <array>
 #include <sys/stat.h>
 #include <atomic>
+#include <functional>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -71,6 +72,9 @@ bool pes6_alarms_idle(Runtime &rt, std::uint64_t *next_due);
 void pes6_vblank_tick(Runtime &rt);
 std::uint64_t pes6_time_scale();
 bool pes6_take_frame_pending();
+bool pes6_ge_async_enabled();
+void pes6_ge_post_present(std::function<void()> job);
+void pes6_ge_drain();
 bool pes6_take_block(std::uint32_t *uid, std::uint32_t *sema, bool *is_delay,
                      std::uint64_t *wake_us);
 bool pes6_take_woken(std::uint32_t *uid);
@@ -99,7 +103,7 @@ std::atomic<bool> g_paused{false};
 std::string g_base_dir;
 
 std::unique_ptr<pes6::ge::Presenter> g_presenter;
-bool g_recreate_presenter = false;
+std::atomic<bool> g_recreate_presenter{false};
 std::uint32_t g_gamepad_mask = 0;
 std::uint32_t g_gamepad_trigger_mask = 0;
 SDL_Gamepad *g_gamepad = nullptr;
@@ -119,9 +123,8 @@ std::string status_copy() {
     return g_status;
 }
 
-void present_frame(psprecomp::Runtime &runtime) {
-    std::uint32_t address = 0, stride = 0, format = 0;
-    pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+void present_job(psprecomp::Runtime &runtime, std::uint32_t address, std::uint32_t stride,
+                 std::uint32_t format) {
     if (stride == 0 || !g_presenter) return;
     const std::uint32_t canon = address & 0x1FFFFFFFu;
     const std::uint8_t *base = nullptr;
@@ -144,6 +147,21 @@ void present_frame(psprecomp::Runtime &runtime) {
         // siguiente vuelta; si falla repetidamente, el bucle no se bloquea.
         g_recreate_presenter = true;
     }
+}
+
+// Con hilo GE la presentacion (raster pendiente + Vulkan + vsync) corre en el
+// hilo GE, en orden con las listas; el juego solo se frena con 2 pendientes.
+void present_frame(psprecomp::Runtime &runtime) {
+    std::uint32_t address = 0, stride = 0, format = 0;
+    pes6::ge::pes6_ge_get_framebuffer(address, stride, format);
+    if (stride == 0 || !g_presenter) return;
+    if (!psprecomp::pes6_ge_async_enabled()) {
+        present_job(runtime, address, stride, format);
+        return;
+    }
+    psprecomp::Runtime *rt = &runtime;
+    psprecomp::pes6_ge_post_present(
+        [rt, address, stride, format]() { present_job(*rt, address, stride, format); });
 }
 
 bool init_presenter(SDL_Window *window) {
@@ -278,6 +296,7 @@ void pump_events(SDL_Window *window) {
     }
     if (g_recreate_presenter) {
         g_recreate_presenter = false;
+        psprecomp::pes6_ge_drain();
         g_presenter.reset();
         init_presenter(window);
     }
@@ -545,6 +564,7 @@ void start_game() {
 }
 
 void stop_game() {
+    psprecomp::pes6_ge_drain();  // el hilo GE usa el Runtime del juego
     if (g_audio_open) {
         psprecomp::pes6_audio_close_device();
         g_audio_open = false;
@@ -1138,6 +1158,7 @@ static int run_main() {
         }
     }
 
+    psprecomp::pes6_ge_drain();
     stop_game();
     g_presenter.reset();
     pes6_set_buttons(0);
