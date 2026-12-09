@@ -112,16 +112,25 @@ jobs:
           bash tools/android_build.sh 2>&1 | tail -40
           ls -l build/android/*.apk
 
+      - name: Nombrar APK
+        id: apk
+        run: |
+          set -euo pipefail
+          V=$(tr -d ' \n' < fork/VERSION)
+          mkdir -p out
+          cp "$(ls fork/build/android/*.apk | head -1)" "out/PES6-Recomp-$V.apk"
+          echo "name=PES6-Recomp-$V" >> "$GITHUB_OUTPUT"
+          ls -l out
+
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
-          name: pes6-arm64-apk
-          path: fork/build/android/*.apk
+          name: ${{ steps.apk.outputs.name }}
+          path: out/*.apk
 
       - name: Publicar en release privado
         run: |
           set -euo pipefail
-          APK=$(ls fork/build/android/*.apk | head -1)
-          cp "$APK" /tmp/PES6-arm64.apk
           gh release view apk-arm64 -R "$PRIV_REPO" >/dev/null 2>&1 || gh release create apk-arm64 -R "$PRIV_REPO" -t "APK ARM64" -n "APK arm64-v8a del fork (privado: contiene codigo derivado del juego)"
-          gh release upload apk-arm64 /tmp/PES6-arm64.apk -R "$PRIV_REPO" --clobber
+          gh release delete-asset apk-arm64 PES6-arm64.apk -R "$PRIV_REPO" -y 2>/dev/null || true
+          gh release upload apk-arm64 out/*.apk -R "$PRIV_REPO" --clobber
